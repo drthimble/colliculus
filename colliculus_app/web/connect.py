@@ -60,10 +60,6 @@ def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, li
         ],
         "env": {"COLLICULUS_AUTH": bearer},
     }
-    hermes = (
-        f"mcp_servers:\n  {NAME}:\n    url: {url}\n    headers:\n"
-        "      Authorization: Bearer ${MCP_COLLICULUS_API_KEY}\n    enabled: true"
-    )
     return {
         "claude_code": [Snippet(label, code, (terminal,))],
         "claude_desktop": [
@@ -77,17 +73,18 @@ def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, li
                 ),
             )
         ],
+        # Without the token: the command has no option for it. Hermes asks for it in the terminal, its
+        # app has a field.
         "hermes": [
             Snippet(
-                "connect.snippet.hermes_config",
-                hermes,
-                ("connect.notes.hermes_config", "connect.notes.hermes_reload"),
-            ),
-            Snippet(
-                "connect.snippet.hermes_env",
-                f"MCP_COLLICULUS_API_KEY={token}",
-                ("connect.notes.hermes_env",),
-            ),
+                "connect.snippet.command",
+                f"hermes mcp add {NAME} --url {url}",
+                (
+                    "connect.notes.hermes_app",
+                    "connect.notes.hermes_terminal",
+                    "connect.notes.hermes_address",
+                ),
+            )
         ],
         "other": [
             Snippet(

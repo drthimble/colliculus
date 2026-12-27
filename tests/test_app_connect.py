@@ -12,9 +12,9 @@ async def test_the_token_shows_only_on_a_click(web, page, post):
     response = await post(client, "/connect/show")
     assert response.headers["Cache-Control"] == "no-store"
     text = html.unescape(response.text)
-    assert text.count(state.mcp_token.value) == 5  # the token and four snippets
+    assert text.count(state.mcp_token.value) == 4  # the token and every snippet but Hermes'
     add = "add --transport http" if sys.platform == "win32" else "add-json"
-    assert f"claude mcp {add} colliculus" in text and "MCP_COLLICULUS_API_KEY=" in text
+    assert f"claude mcp {add} colliculus" in text and "hermes mcp add colliculus" in text
     block = json.loads(re.search(r'<pre id="claude-desktop">(.*?)</pre>', text, re.DOTALL)[1])
     assert block["mcpServers"]["colliculus"]["args"][2] == "http://127.0.0.1:8750/mcp"
 
@@ -52,3 +52,11 @@ async def test_what_the_address_reaches_is_said(web, page):
     assert "die Adresse dieses Rechners" in await page("/connect", "de")
 
 
+def test_hermes_gets_one_command_without_the_token():
+    (shown,) = snippets("http://127.0.0.1:8720/mcp", "tok", "darwin")["hermes"]
+    assert shown.text == "hermes mcp add colliculus --url http://127.0.0.1:8720/mcp"
+    assert shown.notes == (
+        "connect.notes.hermes_app",
+        "connect.notes.hermes_terminal",
+        "connect.notes.hermes_address",
+    )

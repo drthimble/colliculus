@@ -15,9 +15,9 @@ def config(tmp_path, monkeypatch):
     (tmp_path / "spine.toml").write_text(SPINE, encoding="utf-8")
     path = tmp_path / "own" / "colliculus.toml"
     path.parent.mkdir()
-    path.write_text('include = "../spine.toml"\nrecurring_months = 1200\n', encoding="utf-8")
+    path.write_text('include = "../spine.toml"\n', encoding="utf-8")
     found = {"questions": [{"id": "", "question": "Better drill by now?", "about": "", "chats": ["1", "2", "3"]}]}
-    monkeypatch.setattr(runner.Runner.__init__, "__defaults__", (lambda llm: FakeModel(found, found),))
+    monkeypatch.setattr(runner.Runner.__init__, "__defaults__", (lambda llm: FakeModel(found, {"again": [], "new": []}),))
     return path
 
 

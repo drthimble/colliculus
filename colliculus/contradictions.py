@@ -3,17 +3,19 @@ while no source says which one does. The entries come from the page data Spine k
 page (`_meta/pages/**/*.json`), read only, so neither the language nor the look of a page matters.
 
 An entry is judged once: the language model says whether the user has to decide it. It is known again
-by its topic and sources, not by its words, which a page written anew changes. When it leaves the page,
-its question leaves too, unless the user answered it. What became of a question waits for Spine
-meanwhile (corrections.py)."""
+by its topic and sources, not by its words, which a page written anew changes; its subject tells it
+from another one with the same sources, and a source that is the correction of a question says whose
+it is. When it leaves the page, its question leaves too, unless the user answered it. What became of
+a question waits for Spine meanwhile (corrections.py)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -22,11 +24,15 @@ from pydantic import BaseModel
 
 from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.material import Outcome, fenced, in_parts, packets, plain
-from colliculus.store import Evidence, Judged, Store
+from colliculus.store import Evidence, Judged, Store, subject_key
 from colliculus.taste import Taste
 
 PACKET = 30_000  # characters of entries in one call
 PAGES = "_meta/pages"
+# Spine takes an entry off the page data while it builds the page anew, longer when that fails
+GONE_AFTER = timedelta(hours=24)
+# Spine's name for the answer to a question of ours, a further one to the same question numbered
+OURS = re.compile(r"corrections/.*-colliculus-([a-z0-9]+)(?:-\d+)?")
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,12 @@ class Conflict:
             for claim in self.claims
             for source in claim.sources
         )
+
+    @property
+    def settled_by(self) -> frozenset[str]:
+        """The questions whose corrections it cites."""
+        refs = (source.ref for claim in self.claims for source in claim.sources)
+        return frozenset(f"q-{ours[1]}" for ref in refs if (ours := OURS.fullmatch(ref)))
 
     @property
     def data(self) -> dict[str, Any]:
@@ -167,9 +179,10 @@ def _front(folder: Path, path: str) -> Mapping[str, Any]:
     return front if isinstance(front, dict) else {}
 
 
-def sync(store: Store, wiki: str, folder: Path) -> list[Conflict]:
+def sync(store: Store, wiki: str, folder: Path, now: str) -> list[Conflict]:
     """Bring the store in line with the pages of `wiki` in `folder`, without the language model; the
-    entries nobody judged yet. While a page cannot be read, or there is none, nothing leaves."""
+    entries nobody judged yet. One has left its page once every look for GONE_AFTER missed it. While
+    a page cannot be read, or there is none, nothing leaves."""
     read = read_conflicts(folder)
     with store.transaction():
         pairs, gone, new = _matched(store.judged(wiki), read.conflicts)
@@ -177,7 +190,8 @@ def sync(store: Store, wiki: str, folder: Path) -> list[Conflict]:
             store.renew(judged, conflict.marks, conflict.data)
         if read.pages and not read.unreadable:
             for judged in gone:
-                store.unjudge(judged)
+                if store.missed(judged, now) >= GONE_AFTER:
+                    store.unjudge(judged)
             store.forget_sources(wiki, lambda path: (folder / path).exists())
     return new
 
@@ -185,16 +199,15 @@ def sync(store: Store, wiki: str, folder: Path) -> list[Conflict]:
 def _matched(
     known: Sequence[Judged], conflicts: Sequence[Conflict]
 ) -> tuple[list[tuple[Judged, Conflict]], list[Judged], list[Conflict]]:
-    """Which entry is which: the same marks, else two of them in common. The best fit first, each
-    once."""
+    """Which entry is which. The best fit first, each once."""
     fits = [
-        (judged.marks == conflict.marks, len(judged.marks & conflict.marks), i, j)
+        (fit, i, j)
         for i, judged in enumerate(known)
         for j, conflict in enumerate(conflicts)
-        if judged.marks == conflict.marks or len(judged.marks & conflict.marks) >= 2
+        if (fit := _fit(judged, conflict)) is not None
     ]
     pairs: dict[int, int] = {}
-    for _, _, i, j in sorted(fits, key=lambda fit: (-fit[0], -fit[1], fit[2], fit[3])):
+    for _, i, j in sorted(fits, key=lambda found: ([-n for n in found[0]], found[1], found[2])):
         if i not in pairs and j not in pairs.values():
             pairs[i] = j
     taken = set(pairs.values())
@@ -203,6 +216,20 @@ def _matched(
         [judged for i, judged in enumerate(known) if i not in pairs],
         [conflict for j, conflict in enumerate(conflicts) if j not in taken],
     )
+
+
+def _fit(judged: Judged, conflict: Conflict) -> tuple[int, ...] | None:
+    """How well they fit, the greater the better; None: not at all. They fit with the same marks or
+    two in common, with one and the same subject, and when the entry cites the correction of the
+    question. The same subject counts most: entries of a topic may have the same sources, and one
+    may cite the correction of another."""
+    common = len(judged.marks & conflict.marks)
+    equal = judged.marks == conflict.marks
+    subject = judged.subject == subject_key(conflict.subject)
+    cited = judged.topic == conflict.topic and judged.question in conflict.settled_by
+    if not (equal or cited or common >= (1 if subject else 2)):
+        return None
+    return subject and equal, subject, cited, equal, common
 
 
 def find_contradictions(

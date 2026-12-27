@@ -215,6 +215,7 @@ async def test_deleting_a_settled_contradiction_says_so_only_while_it_stands(web
     state.runner.store.answer(id, "Off.", NOW)
     assert "aus dem Wiki" in await page("/done", "de")
     write_conflicts(folder / "full", "diy/shed")
-    sync(state.runner.store, "full", folder / "full")
+    for now in (NOW, "2026-05-12T10:00:00+02:00"):
+        sync(state.runner.store, "full", folder / "full", now)
     assert shown(await page("/done")) == ["Heat the shed or not?"]
     assert "aus dem Wiki" not in await page("/done", "de")

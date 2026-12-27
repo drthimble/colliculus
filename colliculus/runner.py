@@ -98,12 +98,13 @@ class Runner:
     def due(self, now: datetime) -> set[str]:
         """What waits for a run: "answers", "recurring", "news", "contradictions"."""
         due = self._due(self._look(now), now)
-        return due | {"contradictions"} if self._unjudged(self.spine()) else due
+        return due | {"contradictions"} if self._unjudged(self.spine(), now) else due
 
-    def _unjudged(self, spine: Spine) -> dict[str, list[Conflict]]:
+    def _unjudged(self, spine: Spine, now: datetime) -> dict[str, list[Conflict]]:
         """The contradictions nobody judged yet, by wiki; those gone from their page are forgotten."""
         found = {
-            name: sync(self.store, name, folder) for name, folder in self._chosen(spine).items()
+            name: sync(self.store, name, folder, now.isoformat())
+            for name, folder in self._chosen(spine).items()
         }
         return {name: conflicts for name, conflicts in found.items() if conflicts}
 
@@ -221,7 +222,9 @@ class Runner:
             news = way("news", lambda: read_news(self.store, model, wiki.chats, now=at, **texts))
         read = before - len(self.store.waiting())
         unjudged: dict[str, list[Conflict]] = {}
-        opened = way("contradictions", lambda: unjudged.update(self._unjudged(spine)) or Outcome())
+        opened = way(
+            "contradictions", lambda: unjudged.update(self._unjudged(spine, now)) or Outcome()
+        )
         for name, conflicts in unjudged.items():
 
             def judge(name: str = name, conflicts: list[Conflict] = conflicts) -> Outcome:

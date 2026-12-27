@@ -101,5 +101,5 @@ def ask_about_shed(store, wiki: str, folder: Path, now: str) -> str:
     from colliculus.taste import Taste
 
     reply = Reply(questions=[Found(number=1, question="Heat the shed or not?", about="you")])
-    _take(store, wiki, reply, sync(store, wiki, folder), Taste("", "", ()), now, Outcome())
+    _take(store, wiki, reply, sync(store, wiki, folder, now), Taste("", "", ()), now, Outcome())
     return store.questions(wiki=wiki)[0].id

@@ -50,6 +50,7 @@ def as_before(store, *, table=True):
     """Bring the database into the form the version before the reports left it in."""
     if table:
         store._con.execute("DROP TABLE correction")
+        store._con.execute("DROP TABLE look")
     for row in store._con.execute("SELECT id, data FROM conflict WHERE data <> ''").fetchall():
         data = json.loads(row["data"])
         del data["topic"], data["sources"]
@@ -99,19 +100,22 @@ def test_it_is_reported_until_the_entry_has_left_its_page(store, wiki, id, repor
     write_conflicts(
         wiki, "home/diy/shed", ("Heat", ("15.", "2026/s-1"), ("None.", "2026/s-2", "2026/s-3"))
     )
-    sync(store, "full", wiki)
+    sync(store, "full", wiki, NOW)
     text = "Off." if act == "answer" else None
     sources = ["2026/s-1", "2026/s-2", "2026/s-3"]
     assert reported() == [entry(id, NOW, text, subject="Heat", sources=sources)]
     write_conflicts(wiki, "home/diy/shed")
-    sync(store, "full", wiki)
+    sync(store, "full", wiki, NOW)
+    assert len(reported()) == 1  # Spine may be rebuilding the page
+    sync(store, "full", wiki, LATER)
     assert reported() == []
     assert store._con.execute("SELECT COUNT(*) FROM correction").fetchone()[0] == 0
 
 
 def test_an_entry_that_leaves_before_anything_was_said_is_not_reported(store, wiki, id, reported):
     write_conflicts(wiki, "home/diy/shed")
-    sync(store, "full", wiki)
+    for now in (NOW, LATER):
+        sync(store, "full", wiki, now)
     assert store.get(id) is None and reported() == []
 
 
@@ -129,7 +133,7 @@ def test_an_answer_from_before_is_reported_after_the_next_sync(store, wiki, id, 
     store = Store(tmp_path / "colliculus.db")
     assert reported() == []
     for _ in range(2):
-        sync(store, "full", wiki)
+        sync(store, "full", wiki, NOW)
         assert reported() == [entry(id, NOW, "Off.")]
     store.close()
 
@@ -139,14 +143,14 @@ def test_a_row_from_before_is_reported_once_its_entry_is_read_again(store, wiki,
     as_before(store, table=False)
     store.answer(id, "Off.", NOW) if act == "answer" else store.delete(id, NOW)
     assert reported() == []
-    sync(store, "full", wiki)
+    sync(store, "full", wiki, NOW)
     assert reported() == [entry(id, NOW, "Off." if act == "answer" else None)]
 
 
 def test_a_question_deleted_before_is_not_known_any_more(store, wiki, id, reported):
     store.delete(id, NOW)
     store._con.execute("DELETE FROM correction")
-    sync(store, "full", wiki)
+    sync(store, "full", wiki, NOW)
     assert reported() == []
 
 

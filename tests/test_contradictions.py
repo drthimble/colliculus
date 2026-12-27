@@ -1,9 +1,13 @@
 """colliculus.contradictions: what Spine's topic pages list as open becomes questions, once each, and
 leaves with its entry."""
 
+from itertools import permutations
+from pathlib import Path
+
 import pytest
 
 from colliculus.contradictions import find_contradictions, read_conflicts, sync
+from colliculus.corrections import read_corrections
 from colliculus.llm import InvalidAnswer, LLMTally, Unreachable
 from colliculus.store import HOME
 from colliculus.taste import Taste
@@ -11,6 +15,7 @@ from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat, write_conflicts
 
 NOW = "2026-09-10T10:00:00+02:00"
+NEXT_DAY = "2026-09-11T10:00:00+02:00"
 HEAT = ("Heating the shed", ("The shed stays at 15 degrees.", "2026/s-1"), ("No heating.", "2026/s-2"))
 GLUE = ("Which glue", ("Wood glue.", "2026/s-1"), ("Epoxy.", "2026/s-3"))
 
@@ -33,13 +38,19 @@ def search(store, folder, *replies, never=()):
         store,
         model,
         "full",
-        sync(store, "full", folder),
+        sync(store, "full", folder, NOW),
         likes=lambda: Taste("", "", tuple(never)),
         language="English",
         now=NOW,
         tally=LLMTally(),
     )
     return outcome, model
+
+
+def leave(store, folder):
+    """What is missing now is missing a day later too."""
+    for now in (NOW, NEXT_DAY):
+        sync(store, "full", folder, now)
 
 
 def test_an_entry_is_read_with_its_sources(wiki):
@@ -82,7 +93,7 @@ def test_reworded_or_with_one_more_source_it_is_the_same_entry(store, wiki):
     write_conflicts(
         wiki, "diy/shed", ("Shed heating", ("Kept at 15.", "2026/s-1"), ("Cold.", "2026/s-2", "2026/s-4"))
     )
-    assert sync(store, "full", wiki) == []
+    assert sync(store, "full", wiki, NOW) == []
     (question,) = store.questions(wiki="full")
     assert question.claims[0]["text"] == "Kept at 15."
 
@@ -93,7 +104,7 @@ def test_a_question_leaves_with_its_entry_but_not_once_answered(store, wiki):
     heat, glue = store.questions(wiki="full")
     store.answer(glue.id, "Epoxy.", NOW)
     write_conflicts(wiki, "diy/shed")
-    sync(store, "full", wiki)
+    leave(store, wiki)
     assert store.get(heat.id) is None and store.get(glue.id) is not None
 
 
@@ -102,9 +113,9 @@ def test_nothing_leaves_while_a_page_cannot_be_read_or_all_are_gone(store, wiki)
     search(store, wiki, found(1))
     path.write_text("{", encoding="utf-8")
     assert read_conflicts(wiki).unreadable == ("_meta/pages/diy/shed.json",)
-    sync(store, "full", wiki)
+    leave(store, wiki)
     path.unlink()
-    sync(store, "full", wiki)
+    leave(store, wiki)
     assert len(store.questions(wiki="full")) == 1
 
 
@@ -132,12 +143,12 @@ def test_a_deleted_question_does_not_come_back_and_leaves_no_text(store, wiki, t
     search(store, wiki, found(1))
     (question,) = store.questions(wiki="full")
     store.delete(question.id, NOW)
-    assert sync(store, "full", wiki) == []
+    assert sync(store, "full", wiki, NOW) == []
     # subject, topic and sources stay for Spine until the entry has left its page
     assert b"15 degrees" not in files() and b"Heat the shed" not in files()
     assert b"Heating the shed" in files() and b"s-1" in files()
     write_conflicts(wiki, "diy/shed")
-    sync(store, "full", wiki)
+    leave(store, wiki)
     assert b"Heating the shed" not in files() and b"s-1" not in files()
 
 
@@ -150,9 +161,9 @@ def test_never_again_holds(store, wiki):
 def test_unreachable_leaves_it_for_the_next_run_no_usable_answer_leaves_it_out(store, wiki):
     write_conflicts(wiki, "diy/shed", HEAT)
     outcome, _ = search(store, wiki, Unreachable("away"))
-    assert outcome.errors == ["away"] and len(sync(store, "full", wiki)) == 1
+    assert outcome.errors == ["away"] and len(sync(store, "full", wiki, NOW)) == 1
     outcome, _ = search(store, wiki, InvalidAnswer("nonsense"))
-    assert outcome.errors == ["nonsense"] and sync(store, "full", wiki) == []
+    assert outcome.errors == ["nonsense"] and sync(store, "full", wiki, NOW) == []
 
 
 def test_tidying_the_home_wiki_does_not_touch_the_others(store, wiki):
@@ -162,7 +173,7 @@ def test_tidying_the_home_wiki_does_not_touch_the_others(store, wiki):
     (question,) = store.questions(wiki="full")
     assert len(question.evidence) == 2
     (wiki / "chats/2026/s-1.md").unlink()
-    sync(store, "full", wiki)
+    sync(store, "full", wiki, NOW)
     (question,) = store.questions(wiki="full")
     assert [e.chat_id for e in question.evidence] == ["s:2"]
 
@@ -173,3 +184,117 @@ def test_a_follow_up_stays_in_the_list_of_its_wiki(store, wiki):
     (question,) = store.questions(wiki="full")
     (new,) = store.answer(question.id, "No heating.", NOW, ["Where does the glue go in winter?"])
     assert store.get(new).wiki == "full" and store.get(question.id).state == "done"
+
+
+THREE = tuple(
+    (subject, (f"{subject}: yes.", "2026/s-1"), (f"{subject}: no.", "2026/s-2"))
+    for subject in ("Heating", "Glue", "Lamp")
+)
+
+
+@pytest.mark.parametrize("order", [o for n in (2, 3) for o in permutations(range(n))])
+def test_entries_with_the_same_sources_keep_their_questions_in_any_order(store, wiki, order):
+    write_conflicts(wiki, "diy/shed", *THREE[: len(order)])
+    search(store, wiki, found(*range(1, len(order) + 1)))
+    ids = {q.subject: q.id for q in store.questions(wiki="full")}
+    store.answer(ids["Heating"], "Off.", NOW)
+    store.delete(ids["Glue"], NOW)
+    # the subject is the same whatever its case and blanks
+    write_conflicts(
+        wiki, "diy/shed", *((THREE[n][0].upper() + "  ", *THREE[n][1:]) for n in order)
+    )
+    assert sync(store, "full", wiki, NOW) == []
+    assert store.get(ids["Heating"]).subject == "HEATING"
+    assert store.get(ids["Heating"]).claims[0]["text"] == "Heating: yes."
+    if len(order) == 3:
+        assert store.get(ids["Lamp"]).claims[0]["text"] == "Lamp: yes."
+    path = store._con.execute("PRAGMA database_list").fetchone()["file"]
+    assert {(c["id"], c["subject"], c["text"]) for c in read_corrections(Path(path), ("full",))} == {
+        (ids["Heating"], "HEATING", "Off."),
+        (ids["Glue"], "GLUE", None),
+    }
+
+
+@pytest.mark.parametrize("numbers", [(1,), (2,)])
+def test_one_that_leaves_does_not_take_the_entry_of_one_that_was_left_out(store, wiki, numbers):
+    # both have the same sources; only one of them became a question
+    write_conflicts(wiki, "diy/shed", *THREE[:2])
+    search(store, wiki, found(*numbers))
+    (question,) = store.questions(wiki="full")
+    write_conflicts(wiki, "diy/shed", THREE[2 - numbers[0]])
+    sync(store, "full", wiki, NOW)
+    assert store.get(question.id).subject == question.subject
+    leave(store, wiki)
+    assert store.get(question.id) is None and sync(store, "full", wiki, NEXT_DAY) == []
+
+
+def test_one_source_in_common_is_enough_with_the_same_subject_only(store, wiki):
+    write_conflicts(wiki, "diy/shed", HEAT)
+    search(store, wiki, found(1))
+    claims = (("Kept at 15.", "2026/s-1"), ("Cold.", "2026/s-3"))
+    write_conflicts(wiki, "diy/shed", ("Another", *claims))
+    assert len(sync(store, "full", wiki, NOW)) == 1
+    write_conflicts(wiki, "diy/shed", ("heating  the shed", *claims))
+    assert sync(store, "full", wiki, NOW) == []
+
+
+@pytest.mark.parametrize("act", ["answer", "delete"])
+@pytest.mark.parametrize("suffix", ["", "-2"])
+def test_an_entry_that_cites_the_correction_of_a_question_is_its_entry(store, wiki, act, suffix):
+    write_conflicts(wiki, "diy/shed", HEAT)
+    search(store, wiki, found(1))
+    (question,) = store.questions(wiki="full")
+    if act == "answer":
+        store.answer(question.id, "Off.", NOW)
+    else:
+        store.delete(question.id, NOW)
+    ref = f"corrections/2026-09-10-colliculus-{question.id[2:]}{suffix}"
+    entry = ("Warmth", ("15.", "@home/shed.md"), ("Off.", ref))
+    write_conflicts(wiki, "diy/shed", entry)
+    assert sync(store, "full", wiki, NOW) == []
+    write_conflicts(wiki, "diy/shed", ("Cold", ("16.", "@home/shed.md"), ("Off.", ref)))
+    leave(store, wiki)
+    assert sync(store, "full", wiki, NEXT_DAY) == [] and len(store.judged("full")) == 1
+
+
+def test_a_correction_is_no_sign_of_the_entry_in_another_topic_or_of_another_known_one(store, wiki):
+    write_conflicts(wiki, "diy/shed", HEAT, GLUE)
+    search(store, wiki, found(1, 2))
+    heat, glue = store.questions(wiki="full")
+    store.answer(heat.id, "Off.", NOW)
+    ref = f"corrections/2026-09-10-colliculus-{heat.id[2:]}"
+    write_conflicts(wiki, "diy/garden", ("Hose", ("Long.", ref), ("Short.", "2026/s-4")))
+    assert [c.subject for c in sync(store, "full", wiki, NOW)] == ["Hose"]
+    write_conflicts(wiki, "diy/shed", (*GLUE, ("Neither.", ref)))
+    sync(store, "full", wiki, NOW)
+    assert (store.get(heat.id).subject, store.get(glue.id).subject) == (HEAT[0], GLUE[0])
+
+
+def test_an_entry_is_gone_only_after_a_day_of_looks_without_it(store, wiki):
+    def there(moment, *entries):
+        write_conflicts(wiki, "diy/shed", *entries)
+        new = sync(store, "full", wiki, moment)
+        return store.get(question.id) is not None, len(new)
+
+    write_conflicts(wiki, "diy/shed", HEAT)
+    search(store, wiki, found(1))
+    (question,) = store.questions(wiki="full")
+    assert there("2026-09-10T11:00:00+02:00") == (True, 0)
+    assert there("2026-09-11T10:59:00+02:00") == (True, 0)
+    # a look that finds it starts the day anew
+    assert there("2026-09-11T10:59:30+02:00", HEAT) == (True, 0)
+    assert there("2026-09-11T12:00:00+02:00") == (True, 0)
+    # a clock that went back does too; the offset does not matter
+    assert there("2026-09-01T12:00:00+02:00") == (True, 0)
+    assert there("2026-09-02T10:59:00+01:00") == (True, 0)
+    assert there("2026-09-02T11:00:00+01:00") == (False, 0)
+
+
+def test_a_day_without_a_whole_wiki_does_not_count_as_gone(store, wiki):
+    path = write_conflicts(wiki, "diy/shed", HEAT)
+    search(store, wiki, found(1))
+    path.write_text("{", encoding="utf-8")
+    leave(store, wiki)
+    write_conflicts(wiki, "diy/shed")
+    sync(store, "full", wiki, NEXT_DAY)
+    assert len(store.questions(wiki="full")) == 1

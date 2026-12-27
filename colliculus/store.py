@@ -6,6 +6,7 @@ lock lets one in at a time."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -14,7 +15,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from statistics import median
@@ -53,6 +54,10 @@ CREATE TABLE IF NOT EXISTS correction (  -- what became of a contradiction, for 
   question TEXT NOT NULL, wiki TEXT NOT NULL,
   topic TEXT NOT NULL, subject TEXT NOT NULL, sources TEXT NOT NULL,  -- "", "", "[]" until renew knows them
   date TEXT NOT NULL, text TEXT);  -- what the agent reported; NULL: deleted, or never again
+CREATE TABLE IF NOT EXISTS look (  -- how the last look at the pages found a contradiction
+  conflict INTEGER PRIMARY KEY REFERENCES conflict(id) ON DELETE CASCADE,
+  subject TEXT NOT NULL,  -- its subject_key; "" when it was never seen since this table is there
+  missing TEXT);  -- since when no look found it; NULL: it is there
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -110,17 +115,26 @@ class Question:
 
 @dataclass(frozen=True)
 class Judged:
-    """A contradiction the language model has judged; `marks` tell it from the others."""
+    """A contradiction the language model has judged; `marks` and `subject` tell it from the
+    others."""
 
     id: int
     marks: frozenset[str]
-    question: str | None
+    question: str | None  # also one the user deleted, while Spine is told
+    subject: str = ""  # its subject_key, "" when it is not known
+    topic: str = ""  # known for one with a question
 
 
 def clean_id(text: str) -> str:
     """The id as it is stored, from the ways agents and people write it: "Q-7F3K", "7f3k"."""
     text = text.strip().lower()
     return text if text.startswith("q-") else f"q-{text}"
+
+
+def subject_key(text: str) -> str:
+    """A subject to compare, whatever its case and blanks; hashed, so that it may stay as `marks`
+    do."""
+    return hashlib.sha256(" ".join(text.split()).casefold().encode()).hexdigest()[:16]
 
 
 def _draw() -> str:
@@ -499,25 +513,62 @@ class Store:
     def judged(self, wiki: str) -> list[Judged]:
         with self.transaction():
             rows = self._con.execute(
-                "SELECT id, marks, question FROM conflict WHERE wiki = ? ORDER BY id", (wiki,)
+                "SELECT c.id, c.marks, c.data, COALESCE(c.question, r.question) AS question,"
+                " r.topic, r.subject, look.subject AS key FROM conflict c"
+                " LEFT JOIN correction r ON r.conflict = c.id LEFT JOIN look ON look.conflict = c.id"
+                " WHERE c.wiki = ? ORDER BY c.id",
+                (wiki,),
             )
-            return [
-                Judged(row["id"], frozenset(json.loads(row["marks"])), row["question"])
-                for row in rows
-            ]
+            return [self._judged(row) for row in rows]
+
+    def _judged(self, row: sqlite3.Row) -> Judged:
+        data = json.loads(row["data"] or "{}")
+        subject = data.get("subject") or row["subject"]
+        return Judged(
+            id=row["id"],
+            marks=frozenset(json.loads(row["marks"])),
+            question=row["question"],
+            subject=row["key"] or (subject_key(subject) if subject else ""),
+            topic=row["topic"] or data.get("topic", ""),
+        )
 
     def judge(
         self, wiki: str, marks: Collection[str], question: str | None, data: Mapping[str, Any]
     ) -> None:
         """Note a contradiction as judged; without a question nothing of its text is kept."""
         with self.transaction():
-            self._con.execute(
+            id = self._con.execute(
                 "INSERT INTO conflict (wiki, marks, question, data) VALUES (?, ?, ?, ?)",
                 (wiki, json.dumps(sorted(marks)), question, _dumped(data) if question else ""),
+            ).lastrowid
+            self._found(id, data)
+
+    def _found(self, id: int, data: Mapping[str, Any]) -> None:
+        self._con.execute(
+            "INSERT OR REPLACE INTO look (conflict, subject) VALUES (?, ?)",
+            (id, subject_key(data["subject"])),
+        )
+
+    def missed(self, judged: Judged, now: str) -> timedelta:
+        """A look did not find it on its page: for how long none has. renew ends that; it begins
+        anew when the clock went back."""
+        with self.transaction():
+            row = self._con.execute(
+                "SELECT missing FROM look WHERE conflict = ?", (judged.id,)
+            ).fetchone()
+            if row is not None and row["missing"] is not None:
+                since = datetime.fromisoformat(now) - datetime.fromisoformat(row["missing"])
+                if since >= timedelta(0):
+                    return since
+            self._con.execute(
+                "INSERT INTO look VALUES (?, ?, ?)"
+                " ON CONFLICT DO UPDATE SET missing = excluded.missing",
+                (judged.id, judged.subject, now),
             )
+            return timedelta(0)
 
     def renew(self, judged: Judged, marks: Collection[str], data: Mapping[str, Any]) -> None:
-        """The page words it anew, or names other sources; what is noted for Spine follows. An
+        """It stands on its page, maybe worded anew or with other sources; what is noted for Spine follows. An
         answer from before Colliculus noted them is noted now."""
         with self.transaction():
             self._con.execute(
@@ -525,6 +576,7 @@ class Store:
                 " WHERE id = ?",
                 (json.dumps(sorted(marks)), _dumped(data), judged.id),
             )
+            self._found(judged.id, data)
             noted = self._con.execute(
                 "UPDATE correction SET topic = ?, subject = ?, sources = ? WHERE conflict = ?",
                 (data["topic"], data["subject"], _dumped(data["sources"]), judged.id),

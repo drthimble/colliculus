@@ -91,7 +91,8 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 
 - Colliculus writes to no wiki and to no file of Spine. Spine fetches the corrections, as often as
   it likes; `colli corrections` only reads, takes no lock and creates nothing.
-- A correction leaves only with its entry, not because it was fetched.
+- A correction leaves only with its entry, not because it was fetched; an entry has left once it has
+  been missing for a day.
 - A chat never changes the text of a question; only the user's answers lead one on.
 - A question is answered through an agent only, never in the browser.
 - Of a deleted question nothing stays in the database once the language model has taken note of the

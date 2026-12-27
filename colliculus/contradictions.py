@@ -3,9 +3,9 @@ while no source says which one does. The entries come from the page data Spine k
 page (`_meta/pages/**/*.json`), read only, so neither the language nor the look of a page matters.
 
 An entry is judged once: the language model says whether the user has to decide it. It is known again
-by its topic and sources, not by its words, which a page written anew changes; its subject tells it
-from another one with the same sources, and a source that is the correction of a question says whose
-it is. When it leaves the page, its question leaves too, unless the user answered it. What became of
+by its topic and sources, and by a likeness of its words, which a page written anew changes; its
+subject tells it from another one with the same sources, and a source that is the correction of a
+question says whose it is. When it leaves the page, its question leaves too, unless the user answered it. What became of
 a question waits for Spine meanwhile (corrections.py)."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -220,16 +221,34 @@ def _matched(
 
 def _fit(judged: Judged, conflict: Conflict) -> tuple[int, ...] | None:
     """How well they fit, the greater the better; None: not at all. They fit with the same marks or
-    two in common, with one and the same subject, and when the entry cites the correction of the
-    question. The same subject counts most: entries of a topic may have the same sources, and one
+    two in common when the words are alike too (_alike), with one and the same subject, and when the
+    entry cites the correction of the question. Of an entry the model left out the words are not
+    known, so its sources decide. The same subject counts most: entries of a topic may have the same sources, and one
     may cite the correction of another."""
     common = len(judged.marks & conflict.marks)
     equal = judged.marks == conflict.marks
     subject = judged.subject == subject_key(conflict.subject)
     cited = judged.topic == conflict.topic and judged.question in conflict.settled_by
-    if not (equal or cited or common >= (1 if subject else 2)):
+    sources = equal or common >= (1 if subject else 2)
+    alike = subject or not judged.text or _alike(judged.text, conflict)
+    if not (cited or (sources and alike)):
         return None
-    return subject and equal, subject, cited, equal, common
+    return subject and equal, subject, cited, equal, bool(judged.text), common
+
+
+def _alike(subject: str, conflict: Conflict) -> bool:
+    """Whether more than half of the words of `subject` that say something, those with four letters
+    or a digit, stand in the entry; one in another form counts, by its first five letters. Spine
+    tells by the same rule which entry a correction is about (spine/wiki/corrections.py)."""
+    said = _words(" ".join([conflict.subject, *(claim.text for claim in conflict.claims)]))
+    starts = {word[:5] for word in said if len(word) >= 5}
+    words = {word for word in _words(subject) if len(word) >= 4 or any(map(str.isdigit, word))}
+    hits = sum(word in said or (len(word) >= 5 and word[:5] in starts) for word in words)
+    return 2 * hits > len(words)
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[^\W_]+", unicodedata.normalize("NFC", text).casefold()))
 
 
 def find_contradictions(

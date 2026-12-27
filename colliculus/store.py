@@ -11,6 +11,7 @@ import json
 import secrets
 import sqlite3
 import threading
+import unicodedata
 from collections import Counter
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -122,7 +123,8 @@ class Judged:
     marks: frozenset[str]
     question: str | None  # also one the user deleted, while Spine is told
     subject: str = ""  # its subject_key, "" when it is not known
-    topic: str = ""  # known for one with a question
+    topic: str = ""  # this and `text` are known for one with a question
+    text: str = ""  # its subject as the page words it
 
 
 def clean_id(text: str) -> str:
@@ -134,7 +136,8 @@ def clean_id(text: str) -> str:
 def subject_key(text: str) -> str:
     """A subject to compare, whatever its case and blanks; hashed, so that it may stay as `marks`
     do."""
-    return hashlib.sha256(" ".join(text.split()).casefold().encode()).hexdigest()[:16]
+    text = " ".join(unicodedata.normalize("NFC", text).split()).casefold()
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
 def _draw() -> str:
@@ -532,13 +535,14 @@ class Store:
 
     def _judged(self, row: sqlite3.Row) -> Judged:
         data = json.loads(row["data"] or "{}")
-        subject = data.get("subject") or row["subject"]
+        subject = data.get("subject") or row["subject"] or ""
         return Judged(
             id=row["id"],
             marks=frozenset(json.loads(row["marks"])),
             question=row["question"],
             subject=row["key"] or (subject_key(subject) if subject else ""),
             topic=row["topic"] or data.get("topic", ""),
+            text=subject,
         )
 
     def judge(

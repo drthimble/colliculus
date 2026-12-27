@@ -98,12 +98,12 @@ def test_it_is_reported_until_the_entry_has_left_its_page(store, wiki, id, repor
     store.answer(id, "Off.", NOW) if act == "answer" else store.delete(id, NOW)
     # worded anew it is the same entry, reported as the page has it now
     write_conflicts(
-        wiki, "home/diy/shed", ("Heat", ("15.", "2026/s-1"), ("None.", "2026/s-2", "2026/s-3"))
+        wiki, "home/diy/shed", ("Heating it", ("15.", "2026/s-1"), ("None.", "2026/s-2", "2026/s-3"))
     )
     sync(store, "full", wiki, NOW)
     text = "Off." if act == "answer" else None
     sources = ["2026/s-1", "2026/s-2", "2026/s-3"]
-    assert reported() == [entry(id, NOW, text, subject="Heat", sources=sources)]
+    assert reported() == [entry(id, NOW, text, subject="Heating it", sources=sources)]
     write_conflicts(wiki, "home/diy/shed")
     sync(store, "full", wiki, NOW)
     assert len(reported()) == 1  # Spine may be rebuilding the page

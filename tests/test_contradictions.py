@@ -298,3 +298,63 @@ def test_a_day_without_a_whole_wiki_does_not_count_as_gone(store, wiki):
     write_conflicts(wiki, "diy/shed")
     sync(store, "full", wiki, NEXT_DAY)
     assert len(store.questions(wiki="full")) == 1
+
+
+@pytest.mark.parametrize("act", ["open", "answer", "delete"])
+@pytest.mark.parametrize("more", [(), ("2026/s-4",)])
+def test_another_contradiction_from_the_same_chats_is_a_new_one(store, wiki, act, more):
+    write_conflicts(wiki, "diy/shed", THREE[0])
+    search(store, wiki, found(1))
+    (question,) = store.questions(wiki="full")
+    if act == "answer":
+        store.answer(question.id, "Off.", NOW)
+    elif act == "delete":
+        store.delete(question.id, NOW)
+    lamp = ("Lamp", ("Lamp: yes.", "2026/s-1"), ("Lamp: no.", "2026/s-2", *more))
+    write_conflicts(wiki, "diy/shed", lamp)
+    assert [c.subject for c in sync(store, "full", wiki, NOW)] == ["Lamp"]
+    if act != "delete":
+        assert store.get(question.id).subject == "Heating"
+    path = Path(store._con.execute("PRAGMA database_list").fetchone()["file"])
+    reported = [c["subject"] for c in read_corrections(path, ("full",))]
+    assert reported == ([] if act == "open" else ["Heating"])
+    # the old one is missing from then on
+    assert len(sync(store, "full", wiki, NEXT_DAY)) == 1
+    assert store.judged("full") == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "claim", "same"),
+    [
+        ("Heating the shed", "Warmth", "Heated, the shed stays dry; heating is on.", True),  # in the claims
+        ("Heating the shed", "The shed", "Paint.", False),  # one of two is not more than half
+        ("Port 80", "Which port", "80 it is.", True),
+        ("Port 80", "Which port", "81 it is.", False),
+        ("Oil", "Oil or gas", "Oil.", False),  # nothing significant: the same subject only
+        ("Oil", "OIL", "Gas.", True),
+        ("K\u00fcche streichen", "Streichen der Ku\u0308che", "Bald.", True),
+    ],
+)
+def test_worded_anew_it_shares_more_than_half_of_its_words(
+    store, wiki, before, after, claim, same
+):
+    write_conflicts(wiki, "diy/shed", (before, ("One.", "2026/s-1"), ("Two.", "2026/s-2")))
+    search(store, wiki, found(1))
+    write_conflicts(wiki, "diy/shed", (after, (claim, "2026/s-1"), ("Two.", "2026/s-2")))
+    assert (sync(store, "full", wiki, NOW) == []) is same
+
+
+def test_an_entry_that_was_left_out_is_known_by_its_sources_alone(store, wiki):
+    write_conflicts(wiki, "diy/shed", THREE[0])
+    search(store, wiki, found())
+    write_conflicts(wiki, "diy/shed", THREE[2])
+    assert sync(store, "full", wiki, NOW) == []
+
+
+def test_likeness_counts_more_than_the_sources_of_one_that_was_left_out(store, wiki):
+    write_conflicts(wiki, "diy/shed", *THREE[:2])
+    search(store, wiki, found(2))
+    (glue,) = store.questions(wiki="full")
+    write_conflicts(wiki, "diy/shed", ("Which glue", *THREE[1][1:]))
+    assert sync(store, "full", wiki, NOW) == []
+    assert store.get(glue.id).subject == "Which glue"

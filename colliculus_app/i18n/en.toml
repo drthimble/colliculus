@@ -17,7 +17,7 @@ done = "Settled"
 taste = "What you like"
 connect = "Access"
 settings = "Settings"
-spine = "Spine"
+spine = "Spine ↗"
 
 [ui]
 more = "More"

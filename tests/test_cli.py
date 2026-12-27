@@ -3,8 +3,8 @@ import pytest
 from colliculus.app.instance import open_instance, try_lock
 from colliculus.cli import main
 from colliculus.core import runner
-from fakes import FakeModel
-from wiki import write_chat
+from tests.fakes import FakeModel
+from tests.wiki_helpers import write_chat
 
 SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "http://llm.test"\nmodel = "m"\n'
 

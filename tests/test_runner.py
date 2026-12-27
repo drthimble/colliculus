@@ -9,8 +9,8 @@ from colliculus.core.llm import Unreachable
 from colliculus.core.runner import Busy, Runner
 from colliculus.core.spine import SpineError
 from colliculus.core.taste import never_again, read_taste, write_taste
-from fakes import FakeModel
-from wiki import write_chat
+from tests.fakes import FakeModel
+from tests.wiki_helpers import write_chat
 
 NOW = datetime.fromisoformat("2026-09-10T10:00:00+02:00")
 NONE = {"questions": []}

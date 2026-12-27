@@ -4,7 +4,7 @@ from colliculus.core.chats import Chat
 from colliculus.core.followup import follow_up
 from colliculus.core.llm import LLMTally, Unreachable
 from colliculus.core.taste import Taste
-from fakes import FakeModel
+from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"
 

@@ -1,4 +1,4 @@
-"""Fixtures of the web pages: `web` is (state, client) of an app on a small wiki in tmp_path; the worker does not run by
+"""Fixtures for the tests of several modules: `store` is an empty one, `web` is (state, client) of an app on a small wiki in tmp_path; the worker does not run by
 itself. `await login(client, state)` opens the start URL, `await post(client, path, data)` sends a form as the app's own
 pages do (with Origin). A page that renders a key without a text fails its test."""
 
@@ -16,8 +16,8 @@ from colliculus.core.worker import Worker
 from colliculus.interfaces.mcp import build_server
 from colliculus.interfaces.web import build_app, render
 from colliculus.interfaces.web.state import WebState
-from fakes import FakeModel
-from wiki import write_chat
+from tests.fakes import FakeModel
+from tests.wiki_helpers import write_chat
 
 PORT = 8750
 OWN = f"http://127.0.0.1:{PORT}"
@@ -28,6 +28,13 @@ SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "ht
 @pytest.fixture(autouse=True)
 def strict_texts(monkeypatch):
     monkeypatch.setattr(render, "STRICT", True)
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = Store(tmp_path / "colliculus.db")
+    yield store
+    store.close()
 
 
 @pytest.fixture

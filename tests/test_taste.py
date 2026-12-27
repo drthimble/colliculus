@@ -4,7 +4,7 @@ import pytest
 
 from colliculus.core.llm import LLMCallError, LLMTally
 from colliculus.core.taste import care, never_again, read_taste, write_taste
-from fakes import FakeModel
+from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"
 

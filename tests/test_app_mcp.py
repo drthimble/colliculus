@@ -9,7 +9,7 @@ from colliculus.core.runner import Runner
 from colliculus.core.store import Store
 from colliculus.core.taste import read_taste, write_taste
 from colliculus.interfaces.mcp import INSTRUCTIONS, build_server
-from wiki import write_chat
+from tests.wiki_helpers import write_chat
 
 NOW = "2026-09-10T10:00:00+02:00"
 SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "http://llm.test"\nmodel = "m"\n'

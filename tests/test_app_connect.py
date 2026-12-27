@@ -26,7 +26,7 @@ async def test_a_new_token_locks_the_old_one_out_at_once(web, page, post):
     assert state.mcp_token.matches(old)
     response = await post(client, "/connect/renew")
     assert "The old one no longer works" in response.text and state.mcp_token.value in response.text
-    assert await status(old) == 401  # a real client gets in: tests/app/test_launcher.py
+    assert await status(old) == 401  # a real client gets in: tests/test_app_launcher.py
 
 
 async def test_what_the_address_reaches_is_said(web, page):

@@ -3,7 +3,7 @@ from colliculus.core.chats import Chat
 from colliculus.core.llm import InvalidAnswer, LLMTally, Unreachable
 from colliculus.core.news import read_news
 from colliculus.core.taste import Taste
-from fakes import FakeModel
+from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"
 NOTHING = {"again": [], "new": []}

@@ -19,8 +19,8 @@ from colliculus.app.instance import load_or_create_secret, open_instance
 from colliculus.app.launcher import PortTaken, bind_port, find_running, main, run_app, start_url, stop_running
 from colliculus.app.token import McpToken
 from colliculus.core.config import load_config
-from fakes import FakeModel
-from wiki import write_chat
+from tests.fakes import FakeModel
+from tests.wiki_helpers import write_chat
 
 SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "http://llm.test"\nmodel = "m"\n'
 

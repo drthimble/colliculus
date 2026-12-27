@@ -36,8 +36,7 @@ packages = ["src/colliculus"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-pythonpath = ["tests"]  # shared helpers such as tests/wiki.py
-addopts = "--import-mode=importlib"
+pythonpath = ["."]  # the shared helpers are imported as tests.fakes, tests.wiki_helpers
 faulthandler_timeout = 120  # a hanging test dumps every thread's stack
 filterwarnings = ["error"]
 
@@ -53,7 +52,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["colliculus", "wiki", "fakes"]  # the helpers of tests/ are found by pytest's pythonpath
+known-first-party = ["colliculus", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "icon/**" = ["C408"]  # copied from Dr.Thimble

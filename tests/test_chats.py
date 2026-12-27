@@ -1,7 +1,7 @@
 import pytest
 
 from colliculus.core.chats import read_wiki
-from wiki import DE, EN, write_chat
+from tests.wiki_helpers import DE, EN, write_chat
 
 
 @pytest.mark.parametrize("headings", [DE, EN])

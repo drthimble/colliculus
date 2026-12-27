@@ -4,8 +4,9 @@ from datetime import date, timedelta
 
 import pytest
 
+from colliculus.contradictions import sync
 from colliculus.taste import read_taste
-from tests.wiki_helpers import add_wiki, ask_about_shed
+from tests.wiki_helpers import add_wiki, ask_about_shed, write_conflicts
 
 NOW = "2026-05-10T10:00:00+02:00"
 
@@ -88,7 +89,7 @@ async def test_a_question_put_off_can_be_offered_again(web, page, post):
 async def test_a_question_that_is_gone_and_a_state_that_is_none(web, page, post):
     state, client = web
     id = add(state, "Once?", 1)
-    state.runner.store.delete(id)
+    state.runner.store.delete(id, NOW)
     response = await post(client, f"/questions/{id}", {"state": "later"})
     assert response.headers["location"] == "/questions?said=gone"
     assert "gone already" in await page("/questions?said=gone")
@@ -189,3 +190,31 @@ async def test_each_wiki_has_its_list(web, page, post):
     assert shown(text) == [] and "Put off" in text
     response = await post(client, f"/questions/{id}/show")
     assert response.headers["location"] == "/questions?wiki=full"
+
+
+@pytest.mark.parametrize("mark", ["delete", "never"])
+async def test_putting_a_contradiction_away_says_that_it_leaves_the_wiki_too(web, page, post, mark):
+    state, client = web
+    folder, path = state.instance.home.parent, state.instance.config_path
+    add(state, "Once?", 1)
+    add_wiki(folder, folder / "spine.toml", "full")
+    path.write_text('contradictions = ["full"]\n' + path.read_text(encoding="utf-8"), encoding="utf-8")
+    id = ask_about_shed(state.runner.store, "full", folder / "full", NOW)
+    assert "aus dem Wiki" not in await page("/questions", "de")
+    assert (await page("/questions?wiki=full", "de")).count("aus dem Wiki") == 2
+    response = await post(client, f"/questions/{id}", {"state": mark})
+    assert response.headers["location"] == f"/questions?wiki=full&said={mark}_wiki"
+    assert "aus dem Wiki" in await page(response.headers["location"], "de")
+
+
+async def test_deleting_a_settled_contradiction_says_so_only_while_it_stands(web, page):
+    state, _ = web
+    folder = state.instance.home.parent
+    add_wiki(folder, folder / "spine.toml", "full")
+    id = ask_about_shed(state.runner.store, "full", folder / "full", NOW)
+    state.runner.store.answer(id, "Off.", NOW)
+    assert "aus dem Wiki" in await page("/done", "de")
+    write_conflicts(folder / "full", "diy/shed")
+    sync(state.runner.store, "full", folder / "full")
+    assert shown(await page("/done")) == ["Heat the shed or not?"]
+    assert "aus dem Wiki" not in await page("/done", "de")

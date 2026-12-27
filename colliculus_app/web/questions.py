@@ -25,7 +25,8 @@ from colliculus_app.web.state import AppState, app_state
 
 # shown at once; the rest is behind a link that names no number, so that it does not weigh on anyone
 FIRST = 10
-SAID = ("later", "delete", "never", "gone")  # what a redirect may say
+# what a redirect may say; "_wiki": of a question from a contradiction
+SAID = ("later", "delete", "never", "delete_wiki", "never_wiki", "gone")
 STATES = ("later", "delete", "never")
 
 
@@ -102,7 +103,11 @@ async def put(request: Request) -> Response:
     runner, id = app_state(request).runner, request.path_params["id"]
     question = runner.store.get(id)
     done = await asyncio.to_thread(mark, runner, id, wanted)
-    return RedirectResponse(address(question, wanted if done["ok"] else "gone"), status_code=303)
+    if not done["ok"]:
+        said = "gone"
+    else:
+        said = f"{wanted}_wiki" if question.claims and wanted != "later" else wanted
+    return RedirectResponse(address(question, said), status_code=303)
 
 
 async def show(request: Request) -> Response:

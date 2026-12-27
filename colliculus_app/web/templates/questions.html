@@ -8,7 +8,7 @@
    folded. #}
 {% block head %}{{ page_head(t("questions.title")) }}{% endblock %}
 {% block main %}
-{% if said in ("later", "delete", "never") %}{{ note("ok", text=t("questions.marked_" ~ said)) }}
+{% if said and said != "gone" %}{{ note("ok", text=t("questions.marked_" ~ said)) }}
 {% elif said == "gone" %}{{ note("info", text=t("questions.gone")) }}{% endif %}
 {% if view.lists | length > 1 %}<div class="tabs" role="navigation" aria-label="{{ t('questions.lists') }}">
   {%- for name in view.lists %}
@@ -36,8 +36,8 @@
     <button class="btn primary" type="button" title="{{ t('questions.item.talk_hint') }}" data-copy="talk-{{ q.id }}" data-copy-label="{{ t('questions.item.talk') }}" data-copied-label="{{ t('ui.copied') }}">{{ t("questions.item.talk") }}</button>
     <form method="post" action="/questions/{{ q.id }}">
       <button class="btn plain" type="submit" name="state" value="later">{{ t("questions.item.later") }}</button>
-      <button class="btn plain" type="submit" name="state" value="delete">{{ t("questions.item.delete") }}</button>
-      <button class="btn plain" type="submit" name="state" value="never" title="{{ t('questions.item.never_hint') }}">{{ t("questions.item.never") }}</button>
+      <button class="btn plain" type="submit" name="state" value="delete"{% if q.claims %} title="{{ t('questions.item.delete_wiki_hint') }}"{% endif %}>{{ t("questions.item.delete") }}</button>
+      <button class="btn plain" type="submit" name="state" value="never" title="{{ t('questions.item.never_wiki_hint') if q.claims else t('questions.item.never_hint') }}">{{ t("questions.item.never") }}</button>
     </form>
   </div>
 </article>

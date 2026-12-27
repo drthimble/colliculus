@@ -46,7 +46,7 @@ def test_when_questions_last_came_up_and_when_one_was_answered(store):
     store.answer(new[0], "Fine too.", "2026-09-13T10:00:00+02:00")
     assert store.last_answered() == "2026-09-13T10:00:00+02:00"
     for id in new:
-        store.delete(id)
+        store.delete(id, NOW)
     # nothing is kept of what was deleted
     assert (store.last_born(), store.last_answered()) == ((NOW, 1), "2026-09-12T10:00:00+02:00")
 
@@ -143,8 +143,8 @@ def test_deleting_leaves_nothing_of_the_question(store, tmp_path):
     id = store.add("secret drill?", "drilling", [chat(1)], now=NOW)
     store.answer(id, "secret answer", NOW, followups=("next?",))
     child = store.questions()[0].id
-    assert store.delete(id) == "secret drill?"
-    assert (store.get(id), store.delete(id), store.get(child).parent) == (None, None, None)
+    assert store.delete(id, NOW) == "secret drill?"
+    assert (store.get(id), store.delete(id, NOW), store.get(child).parent) == (None, None, None)
     rows = sqlite3.connect(tmp_path / "colliculus.db")
     dump = "\n".join(rows.iterdump())
     rows.close()
@@ -155,7 +155,7 @@ def test_a_result_for_a_deleted_question_changes_nothing(store):
     id = store.add("a?", "", [chat(1)], now=NOW)
     store.answer(id, "x", NOW)
     answer = store.pending()[0][1].id
-    store.delete(id)
+    store.delete(id, NOW)
     assert store.ask_again(id, [chat(2)]) is False
     assert store.settle(answer, "x", [("b?", "")], NOW) == []
     assert store.answer(id, "x", NOW) is None
@@ -233,7 +233,7 @@ def test_an_answer_is_settled_only_once(store):
 
 def test_a_deleted_text_is_gone_from_the_files_at_once(store, tmp_path):
     id = store.add("Uniquely secret?", "", [chat(1)], now=NOW)
-    store.delete(id)
+    store.delete(id, NOW)
     assert not [f.name for f in tmp_path.iterdir() if b"Uniquely secret" in f.read_bytes()]
 
 

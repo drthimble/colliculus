@@ -84,7 +84,7 @@ def test_the_same_chats_under_another_text_are_no_second_question(store):
 
 def test_a_deleted_question_does_not_come_back_from_old_chats_only(store):
     scan(store, FakeModel(found(1, 2, 3)))
-    store.delete(store.questions()[0].id)
+    store.delete(store.questions()[0].id, NOW)
     assert scan(store, FakeModel(found(1, 2, 3, 4)), now=LATER).new == 0
     # an old chat that Spine imported only now counts as new
     newer = [*CHATS, chat(5, "2026-08-15")]
@@ -115,7 +115,7 @@ def test_an_endpoint_that_is_down_ends_the_search_and_the_next_one_goes_on_from_
     monkeypatch.setattr(recurring, "PACKET", 250)
     outcome = scan(store, FakeModel(found(1, 2, 3), Unreachable("down")), MANY)
     assert (outcome.new, outcome.errors, store.get_meta("recurring_at")) == (1, ["down"], None)
-    store.delete(store.questions()[0].id)
+    store.delete(store.questions()[0].id, NOW)
     model = FakeModel(*[NONE] * 5)
     scan(store, model, MANY, now=LATER)
     # done, so what was deleted does not come back
@@ -138,7 +138,7 @@ def test_a_question_deleted_during_the_call_does_not_come_back(store):
     id = store.questions()[0].id
 
     def reply(system, user):
-        store.delete(id)
+        store.delete(id, NOW)
         return found(1, 2, 3, 4, id=id)
 
     newer = [*CHATS, chat(9, "2026-09-05")]

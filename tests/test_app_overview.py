@@ -48,7 +48,7 @@ async def test_the_question_that_comes_first(web, page):
     text = await page("/overview")
     assert tile(text, "next") == "Next question Often?"
     assert f'href="/questions#{often}"' in text
-    state.runner.store.delete(often)
+    state.runner.store.delete(often, EARLIER)
     assert tile(await page("/overview"), "next") == "Next question Once <b>?"
 
 

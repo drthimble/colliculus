@@ -3,6 +3,8 @@ that followed."""
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
@@ -32,7 +34,8 @@ async def page(request: Request) -> Response:
 
 
 async def delete(request: Request) -> Response:
-    app_state(request).runner.store.delete(request.path_params["id"])
+    now = datetime.now().astimezone().isoformat()
+    app_state(request).runner.store.delete(request.path_params["id"], now)
     return RedirectResponse("/done", status_code=303)
 
 

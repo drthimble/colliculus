@@ -68,7 +68,7 @@ def test_a_failed_call_leaves_the_answer_waiting(store, answered):
 
 def test_an_answer_deleted_during_the_call_brings_nothing(store, answered):
     def delete(system, user):
-        store.delete(answered)
+        store.delete(answered, NOW)
         return reply("Frost-free?")
 
     assert run(store, FakeModel(delete)).new == 0

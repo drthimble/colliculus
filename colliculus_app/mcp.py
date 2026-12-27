@@ -36,11 +36,15 @@ NO_WEB_SEARCH = (
     "send out, and wait for the user's yes. It holds for these searches only; if they change the text, use theirs as "
     "it is."
 )
+REACHES_THE_WIKI = (
+    "What you report with answer_question for a contradiction is taken into the wiki through Spine: say plainly what "
+    "holds and what is overtaken, and change no wiki yourself. delete and never take the contradiction off the page "
+    "without saying what holds: only when the user says so."
+)
 BOTH_SIDES = (
     "A question with contradiction: read both sources and look for anything newer before you ask. If it is settled, "
     "say what holds and since when, and ask whether to close it; else put both sides to the user. The user decides, "
-    "also about closing. Then have it said plainly in the talk what holds: the talk reaches the wiki through Spine, "
-    "and you change no wiki for it."
+    f"also about closing. {REACHES_THE_WIKI}"
 )
 INSTRUCTIONS = f"""\
 Colliculus keeps questions worth talking about, found in the user's own chats. When the user wants a question, call \
@@ -107,7 +111,8 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
 
     @mcp.tool(
         description="later: not now, it comes back in some days. delete: away with it; it may come back when new chats "
-        "ask it. never: away, and never ask it again. delete and never only when the user says so."
+        "ask it. never: away, and never ask it again. delete and never only when the user says so. "
+        f"{REACHES_THE_WIKI}"
     )
     async def mark_question(id: str, state: Literal["later", "delete", "never"]) -> dict[str, Any]:
         return await asyncio.to_thread(mark, runner, id, state)
@@ -230,7 +235,7 @@ def mark(runner: Runner, id: str, state: str) -> dict[str, Any]:
     else:
         if state == "never":
             never_again(runner.taste, question.text)
-        store.delete(question.id)
+        store.delete(question.id, now.isoformat())
     store.react(state, question.text, now.isoformat())
     return {"ok": True}
 

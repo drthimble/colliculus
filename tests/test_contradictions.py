@@ -108,14 +108,37 @@ def test_nothing_leaves_while_a_page_cannot_be_read_or_all_are_gone(store, wiki)
     assert len(store.questions(wiki="full")) == 1
 
 
+def test_a_correction_as_a_source(wiki):
+    folder = wiki / "_corrections"
+    folder.mkdir()
+    (folder / "shed.md").write_text(
+        '---\nauthor: "ada"\ntitle: "Heat"\nchat_date: "2026-05-05"\n---\n\nOff.\n', encoding="utf-8"
+    )
+    (folder / "2026-06-06-shed.md").write_text("Off again.\n", encoding="utf-8")
+    write_conflicts(
+        wiki, "diy/shed", ("S", ("Off.", "corrections/shed"), ("On.", "corrections/2026-06-06-shed"))
+    )
+    (conflict,) = read_conflicts(wiki).conflicts
+    first, second = (claim.sources[0] for claim in conflict.claims)
+    assert (first.path, first.date, first.title) == ("_corrections/shed.md", "2026-05-05", "Heat")
+    assert (second.path, second.date) == ("_corrections/2026-06-06-shed.md", "2026-06-06")
+
+
 def test_a_deleted_question_does_not_come_back_and_leaves_no_text(store, wiki, tmp_path):
+    def files():
+        return b"".join(p.read_bytes() for p in tmp_path.glob("colliculus.db*"))
+
     write_conflicts(wiki, "diy/shed", HEAT)
     search(store, wiki, found(1))
     (question,) = store.questions(wiki="full")
-    store.delete(question.id)
+    store.delete(question.id, NOW)
     assert sync(store, "full", wiki) == []
-    data = b"".join(p.read_bytes() for p in tmp_path.glob("colliculus.db*"))
-    assert b"15 degrees" not in data and b"s-1" not in data
+    # subject, topic and sources stay for Spine until the entry has left its page
+    assert b"15 degrees" not in files() and b"Heat the shed" not in files()
+    assert b"Heating the shed" in files() and b"s-1" in files()
+    write_conflicts(wiki, "diy/shed")
+    sync(store, "full", wiki)
+    assert b"Heating the shed" not in files() and b"s-1" not in files()
 
 
 def test_never_again_holds(store, wiki):

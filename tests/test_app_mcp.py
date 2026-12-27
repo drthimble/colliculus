@@ -5,6 +5,7 @@ from fastmcp import Client
 
 from colliculus.chats import read_wiki
 from colliculus.config import load_config
+from colliculus.corrections import read_corrections
 from colliculus.runner import Runner
 from colliculus.store import Store
 from colliculus.taste import read_taste, write_taste
@@ -144,7 +145,7 @@ async def test_mark_question_later_delete_never(mcp):
 
 async def test_an_unknown_or_deleted_id_says_so_and_changes_nothing(mcp):
     (id,) = fill(mcp, 1)
-    mcp.store.delete(id)
+    mcp.store.delete(id, NOW)
     for tool, args in (("answer_question", {"result": "x"}), ("mark_question", {"state": "never"})):
         said = await mcp.ask(tool, id=id, **args)
         assert said["ok"] is False and id in said["note"]
@@ -217,3 +218,27 @@ async def test_a_contradiction_comes_with_both_sides_and_the_order_to_check_them
     }  # fmt: skip
     note = (await mcp.ask("next_questions", wiki="nope"))["note"]
     assert "home, full" in note
+
+
+async def test_what_is_said_of_a_contradiction_reaches_the_wiki_and_the_agent_knows(mcp):
+    add_wiki(mcp.folder, mcp.folder / "spine.toml", "full")
+    first = ask_about_shed(mcp.store, "full", mcp.folder / "full", NOW)
+    (tool,) = [t for t in await mcp.list_tools() if t.name == "mark_question"]
+    rules = (await mcp.ask("next_questions", id=first))["rules"]
+    for text in (INSTRUCTIONS, tool.description, rules[-1]):
+        assert "what holds and what is overtaken" in text
+        assert "off the page without saying what holds" in text
+        assert "only when the user says so" in text
+    assert (await mcp.ask("answer_question", id=first, result=" Off. "))["ok"] is True
+    (reported,) = read_corrections(mcp.folder / "colliculus.db", ("full",))
+    assert (reported["id"], reported["text"]) == (first, "Off.")
+
+
+async def test_never_reports_a_contradiction_without_text(mcp):
+    add_wiki(mcp.folder, mcp.folder / "spine.toml", "full")
+    id = ask_about_shed(mcp.store, "full", mcp.folder / "full", NOW)
+    await mcp.ask("mark_question", id=id, state="later")
+    assert read_corrections(mcp.folder / "colliculus.db", ("full",)) == []
+    await mcp.ask("mark_question", id=id, state="never")
+    (reported,) = read_corrections(mcp.folder / "colliculus.db", ("full",))
+    assert (reported["id"], reported["text"]) == (id, None)

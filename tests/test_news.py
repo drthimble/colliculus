@@ -171,7 +171,7 @@ def test_a_question_deleted_during_the_call_does_not_come_back(store):
     id = store.add("Better drill?", "", [chat(1)], now=NOW)
 
     def reply(system, user):
-        store.delete(id)
+        store.delete(id, NOW)
         return {"again": [{"id": id, "chat": "c1"}], "new": []}
 
     assert read(store, FakeModel(reply), chat(2)).again == 0

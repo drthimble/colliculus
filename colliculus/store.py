@@ -1,7 +1,8 @@
 """The questions of one user, in one SQLite file: each with the chats it comes from and the answers
-to it, the chats read so far, and what the user did lately. Of a deleted question nothing stays. The
-web pages, the MCP tools and the run share one Store from several threads; a lock lets one in at a
-time."""
+to it, the chats read so far, and what the user did lately. Of a deleted question nothing stays,
+except of one from a contradiction: its subject, topic and sources, until the entry has left its page
+(table correction). The web pages, the MCP tools and the run share one Store from several threads; a
+lock lets one in at a time."""
 
 from __future__ import annotations
 
@@ -46,7 +47,12 @@ CREATE TABLE IF NOT EXISTS reaction (
 CREATE TABLE IF NOT EXISTS conflict (  -- the contradictions of a wiki that were judged
   id INTEGER PRIMARY KEY AUTOINCREMENT, wiki TEXT NOT NULL, marks TEXT NOT NULL,
   question TEXT REFERENCES question(id) ON DELETE SET NULL,  -- NULL: none became of it, or it was deleted
-  data TEXT NOT NULL);  -- its subject and claims, "" without a question
+  data TEXT NOT NULL);  -- its subject, topic, sources and claims, "" without a question
+CREATE TABLE IF NOT EXISTS correction (  -- what became of a contradiction, for Spine to fetch
+  conflict INTEGER PRIMARY KEY REFERENCES conflict(id) ON DELETE CASCADE,  -- goes when the entry leaves its page
+  question TEXT NOT NULL, wiki TEXT NOT NULL,
+  topic TEXT NOT NULL, subject TEXT NOT NULL, sources TEXT NOT NULL,  -- "", "", "[]" until renew knows them
+  date TEXT NOT NULL, text TEXT);  -- what the agent reported; NULL: deleted, or never again
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -131,6 +137,7 @@ class Store:
     def __init__(self, path: Path) -> None:
         self._lock = threading.RLock()
         self._depth = 0
+        self._deleted = False  # in this transaction
         self._con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._con.row_factory = sqlite3.Row
         self._con.execute("PRAGMA journal_mode = WAL")
@@ -145,9 +152,11 @@ class Store:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        """All or nothing; within another transaction it is part of that one."""
+        """All or nothing; within another transaction it is part of that one. What it deleted also
+        leaves the write-ahead log."""
         with self._lock:
             if self._depth == 0:
+                self._deleted = False
                 self._con.execute("BEGIN IMMEDIATE")
             self._depth += 1
             try:
@@ -160,6 +169,8 @@ class Store:
             self._depth -= 1
             if self._depth == 0:
                 self._con.execute("COMMIT")
+                if self._deleted:
+                    self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     # --- questions ---
 
@@ -174,8 +185,8 @@ class Store:
             return [self._question(row) for row in rows]
 
     def last_born(self) -> tuple[str, int] | None:
-        """When questions last came up, and how many of them came then; None without one. Of a
-        deleted question nothing is kept, so it does not count."""
+        """When questions last came up, and how many of them came then; None without one. A
+        deleted question does not count."""
         with self.transaction():
             row = self._con.execute(
                 "SELECT created, COUNT(*) AS number FROM question"
@@ -254,7 +265,9 @@ class Store:
     def _insert(
         self, wiki: str, text: str, about: str, parent: str | None, depth: int, now: str
     ) -> str:
-        while self._con.execute("SELECT 1 FROM question WHERE id = ?", (id := _draw(),)).fetchone():
+        # Spine knows a correction by the id of its question, so that one is not given again either
+        taken = "SELECT 1 FROM question WHERE id = ?1 UNION SELECT 1 FROM correction WHERE question = ?1"
+        while self._con.execute(taken, (id := _draw(),)).fetchone():
             pass
         self._con.execute(
             "INSERT INTO question (id, wiki, text, about, state, parent, depth, created) "
@@ -315,21 +328,34 @@ class Store:
                 [(now, clean_id(id)) for id in ids],
             )
 
-    def delete(self, id: str) -> str | None:
-        """Delete a question with all that belongs to it; its text, None when there is no such
-        question."""
+    def delete(self, id: str, now: str) -> str | None:
+        """Delete a question with all that belongs to it, as the user wants it; its text, None when
+        there is no such question. A contradiction it came from is to leave its page: that is noted
+        for Spine, with its subject, topic and sources."""
         with self.transaction():
             row = self._con.execute(
                 "SELECT text FROM question WHERE id = ?", (clean_id(id),)
             ).fetchone()
-            self._con.execute(
-                "UPDATE conflict SET data = '' WHERE question = ?", (clean_id(id),)
-            )
-            self._con.execute("DELETE FROM question WHERE id = ?", (clean_id(id),))
-        with self._lock:
-            if self._depth == 0:  # what is deleted also leaves the write-ahead log
-                self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        return None if row is None else row["text"]
+            self._correct(clean_id(id), now, None)
+            self._remove(clean_id(id))
+            return None if row is None else row["text"]
+
+    def _remove(self, id: str) -> None:
+        self._con.execute("UPDATE conflict SET data = '' WHERE question = ?", (id,))
+        self._con.execute("DELETE FROM question WHERE id = ?", (id,))
+        self._deleted = True
+
+    def _correct(self, id: str, date: str, text: str | None) -> None:
+        """Note for Spine what became of the question, in place of what was noted before; nothing
+        for one that came from no contradiction, or whose entry has left its page."""
+        self._con.execute(
+            "INSERT OR REPLACE INTO correction"
+            " (conflict, question, wiki, topic, subject, sources, date, text)"
+            " SELECT id, question, wiki, COALESCE(json_extract(data, '$.topic'), ''),"
+            " json_extract(data, '$.subject'), COALESCE(json_extract(data, '$.sources'), '[]'), ?, ?"
+            " FROM conflict WHERE question = ? AND data <> ''",
+            (date, text, id),
+        )
 
     # --- answers ---
 
@@ -337,8 +363,8 @@ class Store:
         self, id: str, text: str, now: str, followups: Sequence[str] = ()
     ) -> list[str] | None:
         """Note what came out of a talk. With `followups` (questions that came up in it) the answer
-        is settled at once and their ids are returned, else it waits for the run (pending). None:
-        the question is gone or done."""
+        is settled at once and their ids are returned, else it waits for the run (pending). For a
+        contradiction it is noted for Spine as well. None: the question is gone or done."""
         with self.transaction():
             question = self.get(id)
             if question is None or question.state != "open":
@@ -347,6 +373,7 @@ class Store:
                 "INSERT INTO answer (question, date, text, result, handled) VALUES (?, ?, ?, '', 0)",
                 (question.id, now, text),
             ).lastrowid
+            self._correct(question.id, now, text)
             wanted = [
                 (clean, question.about) for text_ in followups if (clean := " ".join(text_.split()))
             ]
@@ -490,21 +517,31 @@ class Store:
             )
 
     def renew(self, judged: Judged, marks: Collection[str], data: Mapping[str, Any]) -> None:
-        """The page words it anew, or names other sources."""
+        """The page words it anew, or names other sources; what is noted for Spine follows. An
+        answer from before Colliculus noted them is noted now."""
         with self.transaction():
             self._con.execute(
                 "UPDATE conflict SET marks = ?, data = CASE WHEN question IS NULL THEN '' ELSE ? END"
                 " WHERE id = ?",
                 (json.dumps(sorted(marks)), _dumped(data), judged.id),
             )
+            noted = self._con.execute(
+                "UPDATE correction SET topic = ?, subject = ?, sources = ? WHERE conflict = ?",
+                (data["topic"], data["subject"], _dumped(data["sources"]), judged.id),
+            )
+            question = self.get(judged.question) if judged.question else None
+            if not noted.rowcount and question is not None and question.answers:
+                self._correct(question.id, question.answers[-1].date, question.answers[-1].text)
 
     def unjudge(self, judged: Judged) -> None:
-        """It left its page: so does its question, unless the user answered it."""
+        """It left its page: so does its question, unless the user answered it, and what was noted
+        for Spine."""
         with self.transaction():
             question = self.get(judged.question) if judged.question else None
             if question is not None and not question.answers:
-                self.delete(question.id)
+                self._remove(question.id)
             self._con.execute("DELETE FROM conflict WHERE id = ?", (judged.id,))
+            self._deleted = True
 
     def forget_sources(self, wiki: str, there: Callable[[str], bool]) -> None:
         """Forget the sources of a wiki's questions whose file is gone."""
@@ -554,5 +591,5 @@ class Store:
             )
 
 
-def _dumped(data: Mapping[str, Any]) -> str:
+def _dumped(data: Mapping[str, Any] | Sequence[str]) -> str:
     return json.dumps(data, ensure_ascii=False)

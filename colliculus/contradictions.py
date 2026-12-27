@@ -4,7 +4,8 @@ page (`_meta/pages/**/*.json`), read only, so neither the language nor the look 
 
 An entry is judged once: the language model says whether the user has to decide it. It is known again
 by its topic and sources, not by its words, which a page written anew changes. When it leaves the page,
-its question leaves too, unless the user answered it."""
+its question leaves too, unless the user answered it. What became of a question waits for Spine
+meanwhile (corrections.py)."""
 
 from __future__ import annotations
 
@@ -30,9 +31,11 @@ PAGES = "_meta/pages"
 
 @dataclass(frozen=True)
 class Source:
-    ref: str  # as Spine names it: "2026/s-1" for a chat, "@home/shed.md" for a page
+    # as Spine names it: "2026/s-1" for a chat, "@home/shed.md" for a page, "corrections/shed" for
+    # what someone cleared up
+    ref: str
     path: str  # relative to the wiki
-    chat_id: str  # of a page: its ref
+    chat_id: str  # of a page or a correction: its ref
     date: str  # "" when it is not known
     title: str
 
@@ -51,8 +54,8 @@ class Conflict:
 
     @property
     def marks(self) -> frozenset[str]:
-        """What it is known by: its topic with each source, hashed, so that they may stay when the
-        user deletes the question."""
+        """What it is known by: its topic with each source, hashed, so that they may stay as long as
+        the entry stands, also when no question came of it."""
         return frozenset(
             hashlib.sha256(f"{self.topic}|{source.ref}".encode()).hexdigest()[:16]
             for claim in self.claims
@@ -61,9 +64,12 @@ class Conflict:
 
     @property
     def data(self) -> dict[str, Any]:
-        """What the agent and the pages show of it."""
+        """What the agent and the pages show of it, and what Spine knows it by."""
+        refs = dict.fromkeys(source.ref for claim in self.claims for source in claim.sources)
         return {
+            "topic": self.topic,
             "subject": self.subject,
+            "sources": list(refs),
             "claims": [
                 {
                     "text": claim.text,
@@ -124,9 +130,15 @@ def _conflicts(folder: Path, data: Mapping[str, Any]) -> list[Conflict]:
 
 
 def _source(folder: Path, ref: str) -> Source:
-    path = ref[1:] if ref.startswith("@") else f"chats/{ref}.md"
+    day = ""
+    if ref.startswith("@"):
+        path = ref[1:]
+    elif ref.startswith("corrections/"):
+        path, day = f"_{ref}.md", ref.removeprefix("corrections/")  # its name may start with the day
+    else:
+        path = f"chats/{ref}.md"
     front = _front(folder, path)
-    day = str(front.get("chat_date") or front.get("updated") or "")[:10]
+    day = str(front.get("chat_date") or front.get("updated") or day)[:10]
     try:
         day = date.fromisoformat(day).isoformat()
     except ValueError:

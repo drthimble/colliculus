@@ -40,10 +40,17 @@ in which you asked it, after four weeks at the earliest.
 
 Your agent gets both statements with their sources. It is told to read them and to look for anything
 newer before it asks, and then either proposes to close the question or puts both sides to you; you
-decide. Colliculus changes no wiki. Your talk comes back through Spine as a chat, and with it Spine
-takes the contradiction off the page and notes the change in the history; that takes the topic page
-prompt of Spine 2.3. A page a person wrote stays theirs to change. The question does not come back
-meanwhile, also when the page is worded anew.
+decide.
+
+Colliculus changes no wiki. It keeps what came out until Spine fetches it with `colli corrections`,
+which prints it with the topic, subject and sources of the contradiction. So the result reaches the
+very page it belongs to, wherever Spine files the talk itself. **Delete** and **Never again** reach
+Spine as well, without a text: it takes the contradiction off the page and leaves open what holds.
+**Later** tells it nothing. That takes a Spine that fetches corrections. A page a person wrote stays
+theirs to change.
+
+Colliculus forgets all this once the contradiction has left its page. The question does not come
+back meanwhile, also when the page is worded anew.
 
 ## Choosing
 

@@ -14,6 +14,9 @@ files; with an older Spine, Colliculus finds nothing.
 - Contradictions, if you want them: tick a wiki under **Settings › Contradictions**, and what its topic
   pages leave open becomes questions in a list of its own. Your agent reads both sides first. Best with
   Spine 2.3, whose topic pages list only what is still open.
+- What you settle reaches the page the contradiction stands on: Spine fetches it with
+  `colli corrections`, once it has a version that does. For a contradiction, **Delete** and **Never
+  again** also mean: take it off the wiki page.
 - Your agent asks them, over MCP: it takes a question with what is known about it, looks into your
   notes first, and notes what came out of the talk. It proposes a web search, but is told never to
   start one by itself.

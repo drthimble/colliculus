@@ -10,6 +10,7 @@ light or dark as your system is set.
   `/mcp`; the card **Companion apps** says whether Spine runs, and opens or starts it.
 - **Questions**: the open ones, the most fitting first. **Talk about it** copies a sentence for your
   agent; **Later**, **Delete** and **Never again** sort them.
+  For a contradiction, **Delete** and **Never again** also have Spine take it off its wiki page.
 - **Settled**: what you talked about, what came out, and which questions followed.
 - **What you like**: your own words, what the language model noted of your reactions, and the
   questions never to ask again.
@@ -33,6 +34,10 @@ Spine starts Colliculus as well, with `colli app --include <spine.toml> --no-bro
 Colliculus with Spine** is on in its settings. Quitting Spine does not stop Colliculus: your agents
 use it with Spine closed as well. The other way round, the overview starts Spine with
 `spine-app --config <spine.toml> --no-browser`, its output in `logs/spine.log`, and never stops it.
+
+`colli corrections [--config PATH]` is for Spine: it prints what became of the contradictions of the
+wikis ticked in **Settings**, as JSON, whether the app runs or not
+([how it works](how-it-works.md#settling-a-contradiction)).
 
 Colliculus reads **one Spine**: the path `--include` enters takes the place of the one before, and
 the pages only show it. A start from another Spine therefore turns Colliculus to that one, and the next
@@ -59,7 +64,8 @@ Without `--config` everything lies in one folder of your user: on macOS
 | `app.lock`, `app.json` | one app per instance, and where it runs |
 
 A deleted question leaves nothing in the database once the language model has taken note of your
-reaction (after five of them). A chat you delete in Spine disappears here as well at the next
+reaction (after five of them); of a contradiction, subject, topic and sources stay until it has left
+its wiki page. A chat you delete in Spine disappears here as well at the next
 search, with every question that came from it alone and was never answered. As long as a file of the
 wiki cannot be read, nothing disappears; the page says so.
 

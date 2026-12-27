@@ -17,8 +17,9 @@ the chats, and what that costs, is in [how-it-works.md](how-it-works.md); every 
                                                      ▼
                                  store (colliculus.db) and taste/ (three texts)
                                                      ▲
-                          ┌──────────────────────────┴──────────────────────────┐
-              /mcp: agents take and answer questions          pages: the user sorts them
+                          ┌──────────────────────────┼──────────────────────────┐
+         /mcp: agents take and answer     pages: the user sorts     colli corrections: Spine
+                 questions                         them              fetches what came out
 ```
 
 One process serves the pages and `/mcp` on one port and searches in a thread of its own. The core
@@ -38,11 +39,12 @@ one `Store`, which lets one thread in at a time.
 - `runner.py`: one run, what is due and in which order; `worker.py`: the thread that starts it.
 - The ways to questions, each a prompt in `prompts/` and a check of the answer: `recurring.py`,
   `news.py`, `contradictions.py`, `followup.py`; what they share is in `material.py`.
+- `corrections.py`: what became of the contradictions, read for Spine without a `Store`.
 - `llm.py`: one JSON call with one repair round. `choose.py`: which question comes first.
 
 **The app** (`colliculus_app/`; see [app.md](app.md))
-- `cli.py`: the command `colli`, with `app` and `run`. It is in the app, not in the core as
-  Spine's, since both commands work on an instance.
+- `cli.py`: the command `colli`, with `app`, `run` and `corrections`. It is in the app, not in the
+  core as Spine's, since all of them work on an instance.
 - `launcher.py`: the start of `colli app`, one app per instance; `instance.py`: the instance folder;
   `token.py`: the token of `/mcp`.
 - `mcp.py`: the three tools of the agents (FastMCP).
@@ -74,6 +76,8 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
   in its **rhythm**.
 - **Contradiction**: an entry of a topic page whose sides cannot both hold (`conflict` in the code,
   as in Spine); **judged** once the language model has said whether the user has to decide it.
+- **Correction**: what became of a contradiction's question, an answer or that the user put it away,
+  kept for Spine until the entry has left its page. In the wiki, Spine's file in `_corrections/`.
 - **List**: the open questions of one wiki; `home` for those from the chats.
 - **Follow-up**: a question that came from the answer to another one, its **parent**.
 - **Put off**: hidden until a day, by **Later** or by its rhythm.
@@ -85,11 +89,14 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 
 ## Invariants
 
-- Colliculus writes to no wiki and to no file of Spine.
+- Colliculus writes to no wiki and to no file of Spine. Spine fetches the corrections, as often as
+  it likes; `colli corrections` only reads, takes no lock and creates nothing.
+- A correction leaves only with its entry, not because it was fetched.
 - A chat never changes the text of a question; only the user's answers lead one on.
 - A question is answered through an agent only, never in the browser.
 - Of a deleted question nothing stays in the database once the language model has taken note of the
-  reaction; what is deleted in Spine disappears here, but never while a file of the wiki cannot be
+  reaction. Of one from a contradiction, subject, topic and sources stay until the entry has left its
+  page; its text and the claims are gone at once. What is deleted in Spine disappears here, but never while a file of the wiki cannot be
   read.
 - **Never again** goes into every prompt that makes questions, and is checked in code as well.
 - Texts of chats stand in a prompt between marks, as data.

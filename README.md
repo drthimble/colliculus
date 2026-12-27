@@ -82,6 +82,7 @@ you have a question for me?"*
 | `colli app --quit` | stops it |
 | `colli run` | searches once, now, without the app |
 | `colli run --dry` | the same on a copy: shows what it would find and changes nothing |
+| `colli corrections` | prints what became of the contradictions, as JSON for Spine |
 
 ## Documentation
 

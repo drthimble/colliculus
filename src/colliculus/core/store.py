@@ -294,6 +294,11 @@ class Store:
             rows = self._con.execute("SELECT chat_id, since FROM chat WHERE read = 0 ORDER BY chat_id")
             return {row["chat_id"]: row["since"] for row in rows}
 
+    def noticed_since(self, moment: str) -> set[str]:
+        """The chats that are new or changed since `moment` (excluded)."""
+        with self.transaction():
+            return {row["chat_id"] for row in self._con.execute("SELECT chat_id FROM chat WHERE since > ?", (moment,))}
+
     def mark_read(self, chats: Sequence[Chat]) -> None:
         with self.transaction():
             self._con.executemany(

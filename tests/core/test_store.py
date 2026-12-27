@@ -13,13 +13,6 @@ def chat(n, date="2026-06-01", topics=("diy/drill/bits",), fingerprint="fp"):
     return Chat(f"s:{n}", "s", f"Chat {n}", date, tuple(topics), fingerprint, f"chats/2026/s-{n}.md", ())
 
 
-@pytest.fixture
-def store(tmp_path):
-    store = Store(tmp_path / "colliculus.db")
-    yield store
-    store.close()
-
-
 def recurring(store, *dates):
     return store.add("Better drill?", "drilling", [chat(i, date) for i, date in enumerate(dates)], now=NOW)
 

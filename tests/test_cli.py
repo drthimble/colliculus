@@ -54,5 +54,5 @@ def test_what_is_missing_is_said_in_one_line(config, capsys):
 def test_a_run_beside_the_running_app_is_refused_a_dry_one_is_not(config, capsys):
     with try_lock(open_instance(str(config))):
         assert main(["run", "--config", str(config)]) == 2
-        assert "Search now" in capsys.readouterr().err
+        assert "Search now on its overview" in capsys.readouterr().err
         assert main(["run", "--dry", "--config", str(config)]) == 0

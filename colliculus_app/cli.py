@@ -66,7 +66,7 @@ def _run(config: str | None, *, dry: bool) -> int:
         instance = open_instance(config)
         lock = try_lock(instance)
         if lock is None:
-            print("colli run: the app is running; use Search now on its page Questions, or --dry", file=sys.stderr)
+            print("colli run: the app is running; use Search now on its overview, or --dry", file=sys.stderr)
             return 2
         with lock:
             return _once(instance.config_path, instance.db_path, instance.home)

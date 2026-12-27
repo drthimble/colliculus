@@ -66,7 +66,8 @@ def test_open_creates_minimal_config_once(tmp_path):
 
 
 def test_the_first_config_includes_the_spine_toml_beside_it(tmp_path):
-    spine = tmp_path / 'with "quotes"' / "spine" / "spine.toml"
+    quotes = "with 'quotes'" if os.name == "nt" else 'with "quotes"'  # Windows allows no " in a name
+    spine = tmp_path / quotes / "spine" / "spine.toml"
     spine.parent.mkdir(parents=True)
     spine.write_text("", encoding="utf-8")
     inst = open_instance(None, home=spine.parent.parent / "colliculus")

@@ -1,4 +1,5 @@
 import html
+import os
 import stat
 
 from colliculus.config import load_config
@@ -90,10 +91,9 @@ async def test_a_model_of_ones_own(web, page, post):
     own = {"base_url": "http://own.test/v1", "model": "big", "key": "s3cret"}
     await post(client, "/settings", data(state, **own))
     key = state.instance.secrets_dir / "llm.key"
-    assert (
-        key.read_text(encoding="utf-8").strip() == "s3cret"
-        and stat.S_IMODE(key.stat().st_mode) == 0o600
-    )
+    assert key.read_text(encoding="utf-8").strip() == "s3cret"
+    if os.name != "nt":  # POSIX modes
+        assert stat.S_IMODE(key.stat().st_mode) == 0o600
     llm = state.runner.spine().llm
     assert (llm.base_url, llm.model, llm.api_key) == ("http://own.test/v1", "big", "s3cret")
     text = await page("/settings")

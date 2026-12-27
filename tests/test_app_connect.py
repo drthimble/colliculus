@@ -1,6 +1,7 @@
 import html
 import json
 import re
+import sys
 
 from colliculus_app.web.connect import snippets
 
@@ -12,7 +13,8 @@ async def test_the_token_shows_only_on_a_click(web, page, post):
     assert response.headers["Cache-Control"] == "no-store"
     text = html.unescape(response.text)
     assert text.count(state.mcp_token.value) == 5  # the token and four snippets
-    assert "claude mcp add-json colliculus" in text and "MCP_COLLICULUS_API_KEY=" in text
+    add = "add --transport http" if sys.platform == "win32" else "add-json"
+    assert f"claude mcp {add} colliculus" in text and "MCP_COLLICULUS_API_KEY=" in text
     block = json.loads(re.search(r'<pre id="claude-desktop">(.*?)</pre>', text, re.DOTALL)[1])
     assert block["mcpServers"]["colliculus"]["args"][2] == "http://127.0.0.1:8750/mcp"
 

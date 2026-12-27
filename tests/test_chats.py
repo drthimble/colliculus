@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from colliculus.chats import read_wiki
@@ -96,6 +98,7 @@ def test_a_date_that_is_none_makes_the_file_unreadable(tmp_path):
     )
 
 
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="chmod 0 does not block reading here")
 def test_a_folder_that_cannot_be_read_is_named(tmp_path):
     write_chat(tmp_path, "s:1")
     folder = write_chat(tmp_path, "s:2", date="2025-01-01").parent

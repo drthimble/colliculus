@@ -20,7 +20,8 @@ def test_values_change_and_comments_stay(path):
     text = path.read_text(encoding="utf-8")
     assert "# mine" in text and "# Spine" in text and "# taken care of" in text
     config = load_config(path)
-    assert (str(config.include), config.later_days, config.port) == ("/b/spine.toml", 7, 9001)
+    include = path.parent / "/b/spine.toml"  # on Windows with the drive of the config file
+    assert (config.include, config.later_days, config.port) == (include, 7, 9001)
 
 
 def test_a_new_key_stands_before_the_first_table_and_a_new_table_is_made(path):

@@ -14,6 +14,10 @@ LANGUAGES = {"de": "German", "en": "English"}  # Spine's shipped language packs;
 SAMPLING = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty")
 TIMEOUT = 900.0
 MAX_OUTPUT_TOKENS = 8192
+# How an extra_body turns a model's thinking off (Spine's spine/enrich/thinking_off.json). For summaries that is right;
+# finding questions got much worse without: three recurring ones instead of eleven.
+THINKING_OFF = {"chat_template_kwargs": {"enable_thinking": False, "thinking": False}}
+NO_EFFORT = ("none", "minimal")
 
 
 class SpineError(Exception):
@@ -79,6 +83,8 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
     # The key belongs to one of the two blocks as a whole: an own one must not be mixed with Spine's.
     source, anchor = (own, config.path.parent) if own.keys() & {"api_key_file", "api_key_env"} else (enrich, folder)
     extra = both.get("extra_body")
+    if config.thinking and "extra_body" not in own and isinstance(extra, dict):
+        extra = _thinking(extra)
     return Llm(
         base_url=both["base_url"].rstrip("/"),
         model=both["model"],
@@ -88,6 +94,19 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
         sampling={key: both[key] for key in SAMPLING if both.get(key) is not None},
         extra_body=dict(extra) if isinstance(extra, dict) else {},
     )
+
+
+def _thinking(extra: Mapping[str, Any]) -> dict[str, Any]:
+    """`extra` without what turns thinking off; the model's own default holds then."""
+    kept = dict(extra)
+    if kept.get("reasoning_effort") in NO_EFFORT:
+        del kept["reasoning_effort"]
+    for block, switches in THINKING_OFF.items():
+        if isinstance(kept.get(block), dict):
+            kept[block] = {key: value for key, value in kept[block].items() if switches.get(key, ...) is not value}
+            if not kept[block]:
+                del kept[block]
+    return kept
 
 
 def _key(table: Mapping[str, Any], anchor: Path, environ: Mapping[str, str]) -> str | None:

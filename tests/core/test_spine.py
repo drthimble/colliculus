@@ -77,3 +77,31 @@ def test_two_wikis_and_none_marked_home_is_no_home(tmp_path):
     with pytest.raises(SpineError) as caught:
         read_spine(config_of(tmp_path, OTHER + HOME.replace("home = true\n", "") + ENRICH), {})
     assert caught.value.code == "no_home_wiki"
+
+
+OFF = """extra_body = { chat_template_kwargs = { enable_thinking = false, x = 1 }, reasoning_effort = "none", a = 1 }"""
+
+
+@pytest.mark.parametrize(
+    ("own", "extra"),
+    [
+        ("", {"chat_template_kwargs": {"x": 1}, "a": 1}),
+        (
+            "thinking = false\n",
+            {"chat_template_kwargs": {"enable_thinking": False, "x": 1}, "reasoning_effort": "none", "a": 1},
+        ),
+    ],
+)
+def test_the_model_thinks_although_spine_turned_it_off(tmp_path, own, extra):
+    text = HOME + ENRICH.replace("extra_body = { a = 1 }", OFF)
+    assert read_spine(config_of(tmp_path, text, own=own), {}).llm.extra_body == extra
+
+
+def test_an_extra_body_of_its_own_is_left_as_it_is(tmp_path):
+    own = "[llm]\nextra_body = { think = false }\n"
+    assert read_spine(config_of(tmp_path, own=own), {}).llm.extra_body == {"think": False}
+
+
+def test_nothing_is_left_of_a_block_that_only_turned_thinking_off(tmp_path):
+    text = HOME + ENRICH.replace("{ a = 1 }", "{ chat_template_kwargs = { enable_thinking = false } }")
+    assert read_spine(config_of(tmp_path, text), {}).llm.extra_body == {}

@@ -27,12 +27,13 @@ class Config:
     later_days: int  # "later" hides a question this long
     recurring_every_weeks: int  # how often the whole history is searched for recurring questions
     recurring_months: int  # how far back that search looks
+    thinking: bool  # let the model think, also when Spine turned it off for its summaries
     llm: dict[str, Any]  # the keys of [llm]; each wins over the same key of Spine's [enrich]
 
 
 def load_config(path: Path) -> Config:
     data = read_toml(path)
-    unknown = sorted(set(data) - {"include", "server", "llm", *SETTINGS})
+    unknown = sorted(set(data) - {"include", "server", "llm", "thinking", *SETTINGS})
     if unknown:
         raise ConfigError(f"unknown key: {', '.join(unknown)}")
     include = data.get("include")
@@ -42,11 +43,15 @@ def load_config(path: Path) -> Config:
     host = server.get("host", DEFAULT_HOST)
     if not isinstance(host, str) or not host:
         raise ConfigError("server.host: must be an address")
+    thinking = data.get("thinking", True)
+    if not isinstance(thinking, bool):
+        raise ConfigError("thinking: must be true or false")
     return Config(
         path=path,
         include=None if include is None else anchored(include, path.parent),
         host=host,
         port=_number(server.get("port", DEFAULT_PORT), "server.port", 1, 65535),
+        thinking=thinking,
         llm=dict(_table(data, "llm")),
         **{key: _number(data.get(key, default), key, 1) for key, default in SETTINGS.items()},
     )

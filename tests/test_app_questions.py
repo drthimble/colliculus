@@ -15,7 +15,10 @@ def add(state, text, *numbers, about="drilling"):
 
 
 def shown(page):
-    return [html.unescape(text) for text in re.findall(r'data-question="[^"]+">\s*<h3>([^<]*)</h3>', page)]
+    return [
+        html.unescape(text)
+        for text in re.findall(r'data-question="[^"]+">\s*<h3>([^<]*)</h3>', page)
+    ]
 
 
 async def test_the_questions_in_their_order_with_how_often_and_what_came_out(web, page):
@@ -26,7 +29,10 @@ async def test_the_questions_in_their_order_with_how_often_and_what_came_out(web
     state.runner.store.later(often, "2026-01-01")  # its rhythm has brought it back
     text = await page("/questions", "de")
     assert shown(text) == ["Often?", "Which bits?", "Once?"]
-    assert "an 4 Tagen gefragt, zuletzt am 1. April 2026" in text and "einmal gefragt, am 1. April 2026" in text
+    assert (
+        "an 4 Tagen gefragt, zuletzt am 1. April 2026" in text
+        and "einmal gefragt, am 1. April 2026" in text
+    )
     assert "Zuletzt herausgekommen, am 10. Mai 2026: The old one is fine." in text
     assert "Folgt aus: Often?" in text
     assert "Chat 1" in text and "1. Januar 2026" in text
@@ -37,7 +43,11 @@ async def test_only_the_first_ten_and_the_rest_without_a_number(web, page):
     for n in range(13):
         add(state, f"Question {n}?", 1)
     text = await page("/questions")
-    assert len(shown(text)) == 10 and "Show all" in text and "13" not in re.sub(r"<[^>]*>|Question 1\d\?", "", text)
+    assert (
+        len(shown(text)) == 10
+        and "Show all" in text
+        and "13" not in re.sub(r"<[^>]*>|Question 1\d\?", "", text)
+    )
     assert len(shown(await page("/questions?all=1"))) == 13
 
 
@@ -111,7 +121,10 @@ async def test_what_spine_lacks_is_said_with_a_way_to_mend_it(web, page):
 async def test_chats_without_the_section_are_said(web, page):
     state, _ = web
     for file in (state.instance.home.parent / "home").glob("chats/*/*.md"):
-        file.write_text(file.read_text(encoding="utf-8").replace("## Fragen des Nutzers", "## X"), encoding="utf-8")
+        file.write_text(
+            file.read_text(encoding="utf-8").replace("## Fragen des Nutzers", "## X"),
+            encoding="utf-8",
+        )
     assert "summarize your chats once more" in await page("/questions")
 
 

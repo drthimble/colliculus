@@ -1,5 +1,6 @@
-"""The page Settings: where Spine lies and what comes from there, the three numbers, the address, and a language model of
-one's own. It edits colliculus.toml, keeping its comments; a value that is the default is left out of the file."""
+"""The page Settings: where Spine lies and what comes from there, the three numbers, the address,
+and a language model of one's own. It edits colliculus.toml, keeping its comments; a value that is
+the default is left out of the file."""
 
 from __future__ import annotations
 
@@ -12,7 +13,14 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
-from colliculus.core.config import DEFAULT_HOST, DEFAULT_PORT, SETTINGS, Config, ConfigError, load_config
+from colliculus.core.config import (
+    DEFAULT_HOST,
+    DEFAULT_PORT,
+    SETTINGS,
+    Config,
+    ConfigError,
+    load_config,
+)
 from colliculus.core.config_edit import edit_config
 from colliculus.core.spine import SpineError
 from colliculus.interfaces.web.render import render
@@ -50,12 +58,20 @@ def _check(state: WebState) -> dict[str, Any]:
     }
 
 
-async def _page(request: Request, *, status: int = 200, typed: Mapping[str, Any] | None = None, error: str = "") -> Response:
+async def _page(
+    request: Request, *, status: int = 200, typed: Mapping[str, Any] | None = None, error: str = ""
+) -> Response:
     state = web_state(request)
     try:
         config = load_config(state.instance.config_path)
     except ConfigError as exc:
-        return render(request, "settings.html", nav="settings", path=state.instance.config_path, broken=str(exc))
+        return render(
+            request,
+            "settings.html",
+            nav="settings",
+            path=state.instance.config_path,
+            broken=str(exc),
+        )
     return render(
         request,
         "settings.html",
@@ -103,7 +119,8 @@ def _store(state: WebState, form: Mapping[str, str], before: Config) -> None:
     changes["llm.base_url"] = form.get("base_url") or None
     changes["llm.model"] = form.get("model") or None
     key, key_file = form.get("key", ""), state.instance.secrets_dir / KEY_FILE
-    # A key belongs to its address: it neither stays without a model of one's own nor follows to another address.
+    # A key belongs to its address: it neither stays without a model of one's own nor follows to
+    # another address.
     drop = "key_drop" in form or form.get("base_url", "") != before.llm.get("base_url", "")
     drop = drop or not (form.get("base_url") or form.get("model"))
     if key:

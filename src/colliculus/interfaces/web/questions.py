@@ -1,5 +1,6 @@
-"""The page Questions: the open ones, the most fitting first, how to talk about one, and the search for new ones. There
-is no field for an answer: questions are answered in a talk with the agent (interfaces/mcp.py)."""
+"""The page Questions: the open ones, the most fitting first, how to talk about one, and the search
+for new ones. There is no field for an answer: questions are answered in a talk with the agent
+(interfaces/mcp.py)."""
 
 from __future__ import annotations
 
@@ -21,7 +22,8 @@ from colliculus.interfaces.mcp import mark
 from colliculus.interfaces.web.render import render
 from colliculus.interfaces.web.state import WebState, web_state
 
-FIRST = 10  # shown at once; the rest is behind a link that names no number, so that it does not weigh on anyone
+# shown at once; the rest is behind a link that names no number, so that it does not weigh on anyone
+FIRST = 10
 SAID = ("later", "delete", "never", "gone", "busy")  # what a redirect may say
 STATES = ("later", "delete", "never")
 
@@ -49,10 +51,15 @@ def look(state: WebState, everything: bool) -> View:
         trouble = "config"
     chats, questions = wiki.chats, store.questions()
     order = ranked(questions, activity(chats, today), today)
-    parents = {q.parent: parent.text for q in questions if q.parent and (parent := store.get(q.parent))}
+    parents = {
+        q.parent: parent.text for q in questions if q.parent and (parent := store.get(q.parent))
+    }
     return View(
         shown=order if everything else order[:FIRST],
-        hidden=sorted((q for q in questions if q.hidden_until and q.hidden_until > today), key=lambda q: q.hidden_until),
+        hidden=sorted(
+            (q for q in questions if q.hidden_until and q.hidden_until > today),
+            key=lambda q: q.hidden_until,
+        ),
         more=len(order) > FIRST,
         parents=parents,
         trouble=trouble,
@@ -84,7 +91,9 @@ async def put(request: Request) -> Response:
     wanted = (await request.form()).get("state")
     if wanted not in STATES:
         raise HTTPException(400)
-    done = await asyncio.to_thread(mark, web_state(request).runner, request.path_params["id"], wanted)
+    done = await asyncio.to_thread(
+        mark, web_state(request).runner, request.path_params["id"], wanted
+    )
     return RedirectResponse(f"/questions?said={wanted if done['ok'] else 'gone'}", status_code=303)
 
 

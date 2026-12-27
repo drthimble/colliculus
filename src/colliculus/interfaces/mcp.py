@@ -1,6 +1,6 @@
-"""The MCP side: three tools with which an agent takes a question, talks about it with the user and says what came out.
-Questions are answered here only, never in the browser: a talk often needs a look into the user's notes or a web search,
-and it comes back through Spine as a chat of its own."""
+"""The MCP side: three tools with which an agent takes a question, talks about it with the user and
+says what came out. Questions are answered here only, never in the browser: a talk often needs a
+look into the user's notes or a web search, and it comes back through Spine as a chat of its own."""
 
 from __future__ import annotations
 
@@ -23,8 +23,9 @@ from colliculus.core.taste import never_again, read_taste
 
 CHATS = 5  # of a question, the latest
 
-# The two rules stand in the instructions, in the tool's description and beside the questions of every result: some
-# clients drop the instructions, and an agent keeps best to what it has just read.
+# The two rules stand in the instructions, in the tool's description and beside the questions of
+# every result: some clients drop the instructions, and an agent keeps best to what it has just
+# read.
 LOOK_FIRST = (
     "Look first, then ask: search the user's own notes once (their wikis or memory), and put the question together with "
     "what you found, its date and what you suggest. If it looks settled, suggest closing it. What you found is a "
@@ -56,12 +57,14 @@ class _Verifier(TokenVerifier):
         self._matches = matches
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        return AccessToken(token=token, client_id="agent", scopes=[]) if self._matches(token) else None
+        return (
+            AccessToken(token=token, client_id="agent", scopes=[]) if self._matches(token) else None
+        )
 
 
 def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -> FastMCP:
-    """The server over the questions of `runner`. `matches` checks a request's bearer token; without it nothing is
-    checked (tests call the server in this process)."""
+    """The server over the questions of `runner`. `matches` checks a request's bearer token; without
+    it nothing is checked (tests call the server in this process)."""
     fastmcp.settings.telemetry_mode = "off"
     store = runner.store
     mcp = FastMCP(
@@ -85,7 +88,9 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
         "the user said or decided and what a search brought. `followups` are questions that came up in the talk and "
         "stayed open, each short, understood by itself and addressed to the user."
     )
-    async def answer_question(id: str, result: str, followups: list[str] | None = None) -> dict[str, Any]:
+    async def answer_question(
+        id: str, result: str, followups: list[str] | None = None
+    ) -> dict[str, Any]:
         return await asyncio.to_thread(_answer, store, id, result, followups or [])
 
     @mcp.tool(
@@ -106,10 +111,20 @@ def _next(runner: Runner, count: int, topic: str, id: str) -> dict[str, Any]:
         found = [question] if question is not None and question.state == "open" else []
         note = "" if found else _unknown(id)
     else:
-        found = candidates(store.questions(), _activity(runner, now), now[:10], count=max(count, 1), topic=topic)
-        note = "" if found else "There is no open question" + (" on this topic." if topic.strip() else " right now.")
+        found = candidates(
+            store.questions(), _activity(runner, now), now[:10], count=max(count, 1), topic=topic
+        )
+        note = (
+            ""
+            if found
+            else "There is no open question"
+            + (" on this topic." if topic.strip() else " right now.")
+        )
     store.offered([question.id for question in found], now)
-    answer: dict[str, Any] = {"rules": [LOOK_FIRST, NO_WEB_SEARCH], "questions": [_shown(store, q) for q in found]}
+    answer: dict[str, Any] = {
+        "rules": [LOOK_FIRST, NO_WEB_SEARCH],
+        "questions": [_shown(store, q) for q in found],
+    }
     if taste:
         answer["taste"] = taste
     if note:
@@ -120,7 +135,8 @@ def _next(runner: Runner, count: int, topic: str, id: str) -> dict[str, Any]:
 def _activity(runner: Runner, now: str) -> dict[str, int]:
     try:
         return activity(runner.chats(), now[:10])
-    except (SpineError, ConfigError, OSError):  # without the wiki the order is a little poorer, no more
+    except (SpineError, ConfigError, OSError):
+        # without the wiki the order is a little poorer, no more
         return {}
 
 
@@ -135,7 +151,8 @@ def _shown(store: Store, question: Question) -> dict[str, Any]:
     if results := [{"date": a.date[:10], "result": a.result or a.text} for a in question.answers]:
         shown["earlier_answers"] = results
     shown["chats"] = [
-        {"title": e.title, "date": e.date, "chat_id": e.chat_id, "path": e.path} for e in question.evidence[-CHATS:]
+        {"title": e.title, "date": e.date, "chat_id": e.chat_id, "path": e.path}
+        for e in question.evidence[-CHATS:]
     ]
     return shown
 
@@ -153,7 +170,10 @@ def _chain(store: Store, question: Question) -> list[dict[str, str]]:
 
 def _answer(store: Store, id: str, result: str, followups: list[str]) -> dict[str, Any]:
     if not result.strip():
-        return {"ok": False, "note": "result is empty: say in a few sentences what came out of the talk."}
+        return {
+            "ok": False,
+            "note": "result is empty: say in a few sentences what came out of the talk.",
+        }
     now = _now()
     question = store.get(id)
     with store.transaction():

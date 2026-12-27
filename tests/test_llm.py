@@ -4,7 +4,14 @@ import httpx2
 import pytest
 from pydantic import BaseModel
 
-from colliculus.core.llm import InvalidAnswer, LLMCallError, LLMTally, Model, Unreachable, load_prompt
+from colliculus.core.llm import (
+    InvalidAnswer,
+    LLMCallError,
+    LLMTally,
+    Model,
+    Unreachable,
+    load_prompt,
+)
 from colliculus.core.spine import LLMConfig
 
 LLM = LLMConfig("http://llm.test/v1", "m", "s3cret", 5.0, 1000, {"temperature": 0.2}, {"top_k": 5})
@@ -23,8 +30,8 @@ GOOD = json.dumps({"items": [{"text": "a?", "chats": ["1"]}]})
 
 
 def model(*replies, llm=LLM):
-    """A Model whose endpoint gives `replies` in turn: a text, (text, finish_reason), a status code or an exception.
-    The bodies it was sent are in `sent`."""
+    """A Model whose endpoint gives `replies` in turn: a text, (text, finish_reason), a status code
+    or an exception. The bodies it was sent are in `sent`."""
     sent, turns = [], iter(replies)
 
     def handle(request):
@@ -72,7 +79,9 @@ def test_without_a_key_no_header_is_sent():
     assert sent[0][1] is None
 
 
-@pytest.mark.parametrize("wrapped", [f"<think>hm {{}}</think>\n{GOOD}", f"hm</think>{GOOD}", f"```json\n{GOOD}\n```"])
+@pytest.mark.parametrize(
+    "wrapped", [f"<think>hm {{}}</think>\n{GOOD}", f"hm</think>{GOOD}", f"```json\n{GOOD}\n```"]
+)
 def test_thoughts_and_a_fence_fall_away(wrapped):
     asked, _ = model(wrapped)
     assert asked.ask_json("s", "u", Reply, LLMTally()).items[0].text == "a?"
@@ -109,12 +118,18 @@ def test_a_dropped_connection_is_tried_once_more_a_timeout_is_not():
     assert len(sent) == 1
 
 
-@pytest.mark.parametrize("reply", [401, 500, httpx2.ReadTimeout("http://llm.test s3cret"), "s3cret prompt"])
+@pytest.mark.parametrize(
+    "reply", [401, 500, httpx2.ReadTimeout("http://llm.test s3cret"), "s3cret prompt"]
+)
 def test_an_error_holds_neither_address_key_nor_text(reply):
     asked, _ = model(reply, reply)
     with pytest.raises(LLMCallError) as caught:
         asked.ask_json("prompt", "u", Reply, LLMTally())
-    text = f"{caught.value!r} {caught.value.__cause__!r} {caught.value.__context__!r}" if caught.value.__cause__ else str(caught.value)
+    text = (
+        f"{caught.value!r} {caught.value.__cause__!r} {caught.value.__context__!r}"
+        if caught.value.__cause__
+        else str(caught.value)
+    )
     for secret in ("llm.test", "s3cret", "prompt"):
         assert secret not in text
 

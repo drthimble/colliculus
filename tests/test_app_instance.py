@@ -1,5 +1,5 @@
-"""colliculus.app.instance: where an instance lives, what opening one creates, the app's secret and the lock per
-instance."""
+"""colliculus.app.instance: where an instance lives, what opening one creates, the app's secret and
+the lock per instance."""
 
 import os
 import secrets
@@ -24,12 +24,27 @@ from colliculus.core.config import load_config
 
 
 def test_default_home_per_platform(tmp_path):
-    assert default_home(platform="darwin", user_home=tmp_path) == tmp_path / "Library/Application Support/colliculus"
-    assert default_home(platform="win32", env={"LOCALAPPDATA": str(tmp_path)}) == tmp_path / "colliculus"
-    assert default_home(platform="win32", env={}, user_home=tmp_path) == tmp_path / "AppData/Local/colliculus"
+    assert (
+        default_home(platform="darwin", user_home=tmp_path)
+        == tmp_path / "Library/Application Support/colliculus"
+    )
+    assert (
+        default_home(platform="win32", env={"LOCALAPPDATA": str(tmp_path)})
+        == tmp_path / "colliculus"
+    )
+    assert (
+        default_home(platform="win32", env={}, user_home=tmp_path)
+        == tmp_path / "AppData/Local/colliculus"
+    )
     xdg = tmp_path / "xdg"
-    assert default_home(platform="linux", env={"XDG_DATA_HOME": str(xdg)}, user_home=tmp_path) == xdg / "colliculus"
-    assert default_home(platform="linux", env={}, user_home=tmp_path) == tmp_path / ".local/share/colliculus"
+    assert (
+        default_home(platform="linux", env={"XDG_DATA_HOME": str(xdg)}, user_home=tmp_path)
+        == xdg / "colliculus"
+    )
+    assert (
+        default_home(platform="linux", env={}, user_home=tmp_path)
+        == tmp_path / ".local/share/colliculus"
+    )
 
 
 def test_open_creates_minimal_config_once(tmp_path):
@@ -40,7 +55,11 @@ def test_open_creates_minimal_config_once(tmp_path):
     config = load_config(inst.config_path)
     assert (config.port, config.include) == (8750, None)
     assert inst.secrets_dir.is_dir() and inst.logs_dir.is_dir()
-    assert (inst.db_path, inst.app_json, inst.app_lock) == (home / "colliculus.db", home / "app.json", home / "app.lock")
+    assert (inst.db_path, inst.app_json, inst.app_lock) == (
+        home / "colliculus.db",
+        home / "app.json",
+        home / "app.lock",
+    )
     inst.config_path.write_text("# mine\n", encoding="utf-8")
     open_instance(None, home=home)
     assert inst.config_path.read_text(encoding="utf-8") == "# mine\n"
@@ -112,8 +131,8 @@ def test_secrets_dir_and_secret_are_private(tmp_path):
 
 
 def test_a_secret_created_meanwhile_counts(tmp_path, monkeypatch):
-    # Two first starts at once: both miss app.secret, the other one links its secret first. This start takes the
-    # other's secret instead of failing or overwriting it.
+    # Two first starts at once: both miss app.secret, the other one links its secret first. This
+    # start takes the other's secret instead of failing or overwriting it.
     inst = open_instance(None, home=tmp_path)
     path = inst.secrets_dir / "app.secret"
     real = secrets.token_urlsafe

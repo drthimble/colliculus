@@ -3,7 +3,9 @@ import pytest
 from colliculus.core.config import ConfigError, load_config
 from colliculus.core.config_edit import edit_config
 
-TEXT = '# mine\ninclude = "a.toml"  # Spine\nlater_days = 3\n\n[server]\nport = 9000 # taken care of\n'
+TEXT = (
+    '# mine\ninclude = "a.toml"  # Spine\nlater_days = 3\n\n[server]\nport = 9000 # taken care of\n'
+)
 
 
 @pytest.fixture
@@ -31,7 +33,9 @@ def test_none_takes_a_key_away_and_an_empty_table_with_it(path):
     edit_config(path, {"llm.model": "x"})
     edit_config(path, {"llm.model": None, "later_days": None, "llm.base_url": None})
     config = load_config(path)
-    assert (config.later_days, config.llm) == (14, {}) and "llm" not in path.read_text(encoding="utf-8")
+    assert (config.later_days, config.llm) == (14, {}) and "llm" not in path.read_text(
+        encoding="utf-8"
+    )
 
 
 def test_an_edit_that_would_break_the_file_changes_nothing(path):

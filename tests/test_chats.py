@@ -23,10 +23,25 @@ def test_sections_are_read_in_german_and_english(tmp_path, headings):
 
 
 def test_the_head_of_a_chat(tmp_path):
-    write_chat(tmp_path, "s:1", title="Ärger: mit \"Bits\"", date="2026-07-01", topics=("diy/drill/bits", "garden/fence"))
+    write_chat(
+        tmp_path,
+        "s:1",
+        title='Ärger: mit "Bits"',
+        date="2026-07-01",
+        topics=("diy/drill/bits", "garden/fence"),
+    )
     (chat,) = read_wiki(tmp_path).chats
-    assert (chat.chat_id, chat.source, chat.title, chat.date) == ("s:1", "s", 'Ärger: mit "Bits"', "2026-07-01")
-    assert (chat.topics, chat.topic, chat.group) == (("diy/drill/bits", "garden/fence"), "diy/drill", "diy")
+    assert (chat.chat_id, chat.source, chat.title, chat.date) == (
+        "s:1",
+        "s",
+        'Ärger: mit "Bits"',
+        "2026-07-01",
+    )
+    assert (chat.topics, chat.topic, chat.group) == (
+        ("diy/drill/bits", "garden/fence"),
+        "diy/drill",
+        "diy",
+    )
     assert (chat.fingerprint, chat.path) == ("fp-s:1", "chats/2026/s-1.md")
 
 
@@ -59,7 +74,9 @@ def test_an_unreadable_file_is_named_and_the_rest_is_read(tmp_path):
     broken = write_chat(tmp_path, "s:2")
     broken.write_text("---\nauthor: [\n---\n", encoding="utf-8")
     write_chat(tmp_path, "s:3").write_bytes(b"\xff\xfe")
-    write_chat(tmp_path, "s:4").write_text('---\nauthor: "spine:ada"\ntitle: "x"\n---\n', encoding="utf-8")
+    write_chat(tmp_path, "s:4").write_text(
+        '---\nauthor: "spine:ada"\ntitle: "x"\n---\n', encoding="utf-8"
+    )
     read = read_wiki(tmp_path)
     assert [chat.chat_id for chat in read.chats] == ["s:1"]
     assert read.unreadable == ("chats/2026/s-2.md", "chats/2026/s-3.md", "chats/2026/s-4.md")
@@ -71,8 +88,12 @@ def test_a_missing_or_empty_wiki_reads_as_empty(tmp_path):
 
 def test_a_date_that_is_none_makes_the_file_unreadable(tmp_path):
     file = write_chat(tmp_path, "s:1")
-    file.write_text(file.read_text(encoding="utf-8").replace("2026-06-06T10", "6.6.2026T10"), encoding="utf-8")
-    assert read_wiki(tmp_path).chats == () and read_wiki(tmp_path).unreadable == ("chats/2026/s-1.md",)
+    file.write_text(
+        file.read_text(encoding="utf-8").replace("2026-06-06T10", "6.6.2026T10"), encoding="utf-8"
+    )
+    assert read_wiki(tmp_path).chats == () and read_wiki(tmp_path).unreadable == (
+        "chats/2026/s-1.md",
+    )
 
 
 def test_a_folder_that_cannot_be_read_is_named(tmp_path):

@@ -1,5 +1,5 @@
-"""The token of /mcp: one per instance, kept in secrets/mcp.token, readable by the user alone. A new one locks every
-client out that has the old one, at once."""
+"""The token of /mcp: one per instance, kept in secrets/mcp.token, readable by the user alone. A new
+one locks every client out that has the old one, at once."""
 
 from __future__ import annotations
 

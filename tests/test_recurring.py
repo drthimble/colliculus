@@ -11,14 +11,25 @@ DAYS = ("2026-06-01", "2026-07-01", "2026-08-01", "2026-09-01")
 
 
 def chat(n, date, asked=("Is drill X better?",), topics=("diy/drill",)):
-    return Chat(f"s:{n}", "s", f"Chat {n}", date, tuple(topics), "fp", f"chats/2026/s-{n}.md", asked)
+    return Chat(
+        f"s:{n}", "s", f"Chat {n}", date, tuple(topics), "fp", f"chats/2026/s-{n}.md", asked
+    )
 
 
 CHATS = [chat(n, day) for n, day in enumerate(DAYS, 1)]
 
 
 def found(*numbers, question="Better drill by now?", id=""):
-    return {"questions": [{"id": id, "question": question, "about": "drilling", "chats": [str(n) for n in numbers]}]}
+    return {
+        "questions": [
+            {
+                "id": id,
+                "question": question,
+                "about": "drilling",
+                "chats": [str(n) for n in numbers],
+            }
+        ]
+    }
 
 
 NONE = {"questions": []}
@@ -26,7 +37,9 @@ NONE = {"questions": []}
 
 def scan(store, model, chats=CHATS, now=NOW, likes=lambda: Taste("", "", ())):
     store.notice(chats, now)
-    return find_recurring(store, model, chats, likes=likes, language="German", now=now, tally=LLMTally())
+    return find_recurring(
+        store, model, chats, likes=likes, language="German", now=now, tally=LLMTally()
+    )
 
 
 def test_a_find_needs_three_days(store):
@@ -63,7 +76,9 @@ def test_a_known_question_gets_the_new_chats_and_keeps_its_text(store):
 
 def test_the_same_chats_under_another_text_are_no_second_question(store):
     scan(store, FakeModel(found(1, 2, 3)))
-    assert scan(store, FakeModel(found(2, 3, 4, question="Which drill is best?")), now=LATER).new == 0
+    assert (
+        scan(store, FakeModel(found(2, 3, 4, question="Which drill is best?")), now=LATER).new == 0
+    )
     assert [q.text for q in store.questions()] == ["Better drill by now?"]
 
 
@@ -71,10 +86,12 @@ def test_a_deleted_question_does_not_come_back_from_old_chats_only(store):
     scan(store, FakeModel(found(1, 2, 3)))
     store.delete(store.questions()[0].id)
     assert scan(store, FakeModel(found(1, 2, 3, 4)), now=LATER).new == 0
-    newer = [*CHATS, chat(5, "2026-08-15")]  # an old chat that Spine imported only now counts as new
+    # an old chat that Spine imported only now counts as new
+    newer = [*CHATS, chat(5, "2026-08-15")]
     assert scan(store, FakeModel(found(1, 2, 3)), newer, now="2026-11-10T10:00:00+01:00").new == 0
     store.set_meta("recurring_at", LATER)
-    assert scan(store, FakeModel(found(1, 2, 4)), newer, now="2026-12-10T10:00:00+01:00").new == 1  # 4: chat 5
+    # 4: chat 5
+    assert scan(store, FakeModel(found(1, 2, 4)), newer, now="2026-12-10T10:00:00+01:00").new == 1
 
 
 def test_unknown_and_double_numbers_and_an_empty_text_are_dropped(store):
@@ -92,14 +109,17 @@ def test_unknown_and_double_numbers_and_an_empty_text_are_dropped(store):
 MANY = CHATS + [chat(n, "2026-09-02") for n in range(5, 12)]
 
 
-def test_an_endpoint_that_is_down_ends_the_search_and_the_next_one_goes_on_from_there(store, monkeypatch):
+def test_an_endpoint_that_is_down_ends_the_search_and_the_next_one_goes_on_from_there(
+    store, monkeypatch
+):
     monkeypatch.setattr(recurring, "PACKET", 250)
     outcome = scan(store, FakeModel(found(1, 2, 3), Unreachable("down")), MANY)
     assert (outcome.new, outcome.errors, store.get_meta("recurring_at")) == (1, ["down"], None)
     store.delete(store.questions()[0].id)
     model = FakeModel(*[NONE] * 5)
     scan(store, model, MANY, now=LATER)
-    assert "Chat 1 " not in "".join(user for _, user in model.calls)  # done, so what was deleted does not come back
+    # done, so what was deleted does not come back
+    assert "Chat 1 " not in "".join(user for _, user in model.calls)
     assert store.get_meta("recurring_at") == LATER and store.questions() == []
 
 

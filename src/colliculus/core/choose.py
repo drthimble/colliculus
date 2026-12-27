@@ -1,5 +1,6 @@
-"""Which question comes first. The language model tells good from bad only roughly, so the order is a small sum over
-what is known: how often the user asked it, how much goes on around it, how fresh it is."""
+"""Which question comes first. The language model tells good from bad only roughly, so the order is
+a small sum over what is known: how often the user asked it, how much goes on around it, how fresh
+it is."""
 
 from __future__ import annotations
 
@@ -24,21 +25,23 @@ def activity(chats: Sequence[Chat], today: str) -> dict[str, int]:
 
 
 def ranked(questions: Sequence[Question], active: Mapping[str, int], today: str) -> list[Question]:
-    """The questions that are not hidden or just answered, the first to ask first; those offered today come last. No two of one topic in a
-    row while there are others, and an area (the tag) that just had its turn waits a little, or the busiest one would
-    fill the top alone."""
+    """The questions that are not hidden or just answered, the first to ask first; those offered
+    today come last. No two of one topic in a row while there are others, and an area (the tag) that
+    just had its turn waits a little, or the busiest one would fill the top alone."""
 
     def weight(question: Question) -> float:
         days = question.asked_days
         moved = days[-1] if days and question.parent is None else question.created[:10]
         age = max((date.fromisoformat(today) - date.fromisoformat(moved)).days, 0)
-        asked = max(len(days), 2 * (question.parent is not None))  # a follow-up comes from a talk with the user
+        # a follow-up comes from a talk with the user
+        asked = max(len(days), 2 * (question.parent is not None))
         return min(asked, 6) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
 
     shown = [
         q
         for q in questions
-        if (q.hidden_until is None or q.hidden_until <= today) and all(answer.handled for answer in q.answers)
+        if (q.hidden_until is None or q.hidden_until <= today)
+        and all(answer.handled for answer in q.answers)
     ]
     fresh = [q for q in shown if (q.offered_at or "")[:10] != today]
     offered = [q for q in shown if (q.offered_at or "")[:10] == today]
@@ -52,7 +55,9 @@ def _mixed(questions: Sequence[Question], weight: Callable[[Question], float]) -
         recent = [_area(q) for q in order[-TURNS:]]
         last = order[-1].topic if order else ""
 
-        def now(pair: tuple[float, Question], recent: list[str] = recent, last: str = last) -> tuple[bool, float]:
+        def now(
+            pair: tuple[float, Question], recent: list[str] = recent, last: str = last
+        ) -> tuple[bool, float]:
             return not last or pair[1].topic != last, pair[0] - WAIT * recent.count(_area(pair[1]))
 
         best = max(range(len(rest)), key=lambda i: now(rest[i]))
@@ -65,7 +70,12 @@ def _area(question: Question) -> str:
 
 
 def candidates(
-    questions: Sequence[Question], active: Mapping[str, int], today: str, *, count: int, topic: str = ""
+    questions: Sequence[Question],
+    active: Mapping[str, int],
+    today: str,
+    *,
+    count: int,
+    topic: str = "",
 ) -> list[Question]:
     """A few questions more than `count`, on `topic` if given (part of the topic or the text)."""
     wanted = topic.strip().casefold()

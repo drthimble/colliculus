@@ -17,7 +17,9 @@ def test_defaults_of_an_empty_file(tmp_path):
 
 
 def test_values_are_read_and_include_is_absolute(tmp_path):
-    config = load_config(write(tmp_path, 'include = "spine/spine.toml"\nlater_days = 3\n[server]\nport = 9000\n'))
+    config = load_config(
+        write(tmp_path, 'include = "spine/spine.toml"\nlater_days = 3\n[server]\nport = 9000\n')
+    )
     assert config.include == tmp_path / "spine/spine.toml"
     assert (config.later_days, config.port) == (3, 9000)
 

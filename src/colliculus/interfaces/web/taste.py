@@ -1,5 +1,6 @@
-"""The page "What you like": the user's own words, the text the language model keeps, and the questions never to ask
-again. Each is saved for itself, and one that changed meanwhile (a run may rewrite the model's) is not overwritten."""
+"""The page "What you like": the user's own words, the text the language model keeps, and the
+questions never to ask again. Each is saved for itself, and one that changed meanwhile (a run may
+rewrite the model's) is not overwritten."""
 
 from __future__ import annotations
 
@@ -25,7 +26,8 @@ def _mark(text: str) -> str:
 
 
 def _page(request: Request, *, status: int = 200, typed: tuple[str, str] | None = None) -> Response:
-    """The page; `typed` (name, text) is what the user tried to save over a text that changed meanwhile."""
+    """The page; `typed` (name, text) is what the user tried to save over a text that changed
+    meanwhile."""
     texts = _texts(web_state(request))
     return render(
         request,

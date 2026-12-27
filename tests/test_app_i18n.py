@@ -22,7 +22,8 @@ from colliculus.interfaces.web.i18n import (
 )
 
 WEB_DIR = Path(render_module.__file__).parent
-# A t("…") with a literal key, in Python or a template; t(f"…") and t("…" ~ x) (dynamic keys) are none.
+# A t("…") with a literal key, in Python or a template; t(f"…") and t("…" ~ x) (dynamic keys) are
+# none.
 T_CALL = re.compile(r"""\bt\(\s*(["'])([^"'{}]+)\1(?!\s*~)""")
 PLURAL = (".one", ".other")
 # What a plain text must not hold: a tag's "<" or a character reference, which Jinja would escape.
@@ -41,7 +42,11 @@ def _base_key(key: str) -> str:
 
 
 def test_catalogs_have_same_keys_and_placeholders():
-    assert LANGUAGES == ("en", "de") and DEFAULT_LANGUAGE == "en" and set(LANGUAGE_NAMES) == set(LANGUAGES)
+    assert (
+        LANGUAGES == ("en", "de")
+        and DEFAULT_LANGUAGE == "en"
+        and set(LANGUAGE_NAMES) == set(LANGUAGES)
+    )
     english, german = catalog("en").texts, catalog("de").texts
     assert english and set(german) == set(english)
     for key, text in english.items():
@@ -59,21 +64,31 @@ def test_only_html_keys_carry_markup():
 
 def test_used_keys_exist():
     files = [*WEB_DIR.glob("*.py"), *(WEB_DIR / "templates").glob("*.html")]
-    used = {match.group(2) for path in files for match in T_CALL.finditer(path.read_text(encoding="utf-8"))}
+    used = {
+        match.group(2)
+        for path in files
+        for match in T_CALL.finditer(path.read_text(encoding="utf-8"))
+    }
     assert "base.nav.questions" in used and "locked.heading" in used
     keys = set(catalog("en").texts)
-    missing = [key for key in used if key not in keys and not all(key + form in keys for form in PLURAL)]
+    missing = [
+        key for key in used if key not in keys and not all(key + form in keys for form in PLURAL)
+    ]
     assert not missing
 
 
 def test_everything_that_may_be_missing_in_spine_has_a_text():
     source = (WEB_DIR.parent.parent / "core" / "spine.py").read_text(encoding="utf-8")
     codes = set(re.findall(r'SpineError\("(\w+)"', source))
-    assert len(codes) == 6 and all(f"trouble.{code}" in catalog("en").texts for code in (*codes, "config"))
+    assert len(codes) == 6 and all(
+        f"trouble.{code}" in catalog("en").texts for code in (*codes, "config")
+    )
 
 
 def test_catalog_texts_and_plurals():
-    book = Catalog("en", {"a": {"b": "Hello {name}"}, "n": {"one": "{count} file", "other": "{count} files"}})
+    book = Catalog(
+        "en", {"a": {"b": "Hello {name}"}, "n": {"one": "{count} file", "other": "{count} files"}}
+    )
     assert book.t("a.b", name="{x}") == "Hello {x}"
     assert (book.t("n", count=1), book.t("n", count=2)) == ("1 file", "2 files")
     with pytest.raises(MissingKey):
@@ -135,7 +150,10 @@ async def test_page_with_unknown_key_fails_when_strict(web, login, monkeypatch):
 def test_since_adds_the_date_when_not_today():
     now = datetime.now().astimezone()
     assert render_module.since(now) == now.strftime("%H:%M")
-    assert render_module.since(datetime(2026, 11, 20, 21, 12).astimezone()) == "20 November 2026, 21:12"
+    assert (
+        render_module.since(datetime(2026, 11, 20, 21, 12).astimezone())
+        == "20 November 2026, 21:12"
+    )
     utc = datetime(2026, 11, 20, 20, 12, tzinfo=UTC)
     assert render_module.since(utc) == render_module.local_time(utc.astimezone())  # local time
 
@@ -145,7 +163,8 @@ def test_local_time_in_the_page_language():
     assert render_module.local_time(moment) == "4 March 2026, 09:05"
     assert render_module.local_time(moment.isoformat(), seconds=True) == "4 March 2026, 09:05:07"
     assert render_module.local_time("not a time") == "not a time"
-    for edge in ("0001-01-01T00:00:00", "9999-12-31T23:59:59"):  # naive edge times: no local time exists for them
+    # naive edge times: no local time exists for them
+    for edge in ("0001-01-01T00:00:00", "9999-12-31T23:59:59"):
         assert render_module.local_time(edge) == edge
     token = render_module._language.set("de")
     try:
@@ -175,5 +194,7 @@ def test_catalogs_have_the_same_lists():
 
 def test_code_spans_escape_and_mark_code():
     shown = render_module.code_spans("Sent as `model` <b>, `a<b>` and a lone ` tick")
-    assert shown == "Sent as <code>model</code> &lt;b&gt;, <code>a&lt;b&gt;</code> and a lone ` tick"
+    assert (
+        shown == "Sent as <code>model</code> &lt;b&gt;, <code>a&lt;b&gt;</code> and a lone ` tick"
+    )
     assert isinstance(shown, Markup)

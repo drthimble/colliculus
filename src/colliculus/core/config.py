@@ -1,5 +1,6 @@
-"""The app's own file, colliculus.toml: where Spine's spine.toml lies, the address of the app, three settings and, if
-wanted, keys for the language model that win over Spine's. Errors name the key, never its value."""
+"""The app's own file, colliculus.toml: where Spine's spine.toml lies, the address of the app, three
+settings and, if wanted, keys for the language model that win over Spine's. Errors name the key,
+never its value."""
 
 from __future__ import annotations
 
@@ -55,7 +56,10 @@ def load_config(path: Path) -> Config:
         port=_number(server.get("port", DEFAULT_PORT), "server.port", 1, 65535),
         thinking=thinking,
         llm=_llm(_table(data, "llm")),
-        **{key: _number(data.get(key, default), key, 1, MOST[key]) for key, default in SETTINGS.items()},
+        **{
+            key: _number(data.get(key, default), key, 1, MOST[key])
+            for key, default in SETTINGS.items()
+        },
     )
 
 
@@ -101,6 +105,13 @@ def _llm(table: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _number(value: object, key: str, low: int, high: int | None = None) -> int:
-    if not isinstance(value, int) or isinstance(value, bool) or value < low or (high is not None and value > high):
-        raise ConfigError(f"{key}: must be a whole number from {low}" + ("" if high is None else f" to {high}"))
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or value < low
+        or (high is not None and value > high)
+    ):
+        raise ConfigError(
+            f"{key}: must be a whole number from {low}" + ("" if high is None else f" to {high}")
+        )
     return value

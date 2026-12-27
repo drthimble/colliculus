@@ -1,6 +1,7 @@
-"""Fixtures for the tests of several modules: `store` is an empty one, `web` is (state, client) of an app on a small wiki in tmp_path; the worker does not run by
-itself. `await login(client, state)` opens the start URL, `await post(client, path, data)` sends a form as the app's own
-pages do (with Origin). A page that renders a key without a text fails its test."""
+"""Fixtures for the tests of several modules: `store` is an empty one, `web` is (state, client) of
+an app on a small wiki in tmp_path; the worker does not run by itself. `await login(client, state)`
+opens the start URL, `await post(client, path, data)` sends a form as the app's own pages do (with
+Origin). A page that renders a key without a text fails its test."""
 
 from unittest.mock import Mock
 
@@ -41,13 +42,23 @@ def store(tmp_path):
 async def web(tmp_path):
     (tmp_path / "spine.toml").write_text(SPINE, encoding="utf-8")
     for n in range(1, 5):
-        write_chat(tmp_path / "home", f"s:{n}", date=f"2026-0{n}-01", title=f"Chat {n}", asked=["Is drill X better?"])
+        write_chat(
+            tmp_path / "home",
+            f"s:{n}",
+            date=f"2026-0{n}-01",
+            title=f"Chat {n}",
+            asked=["Is drill X better?"],
+        )
     folder = tmp_path / "own"
     folder.mkdir()
-    (folder / "colliculus.toml").write_text('include = "../spine.toml"\n[server]\nport = 8750\n', encoding="utf-8")
+    (folder / "colliculus.toml").write_text(
+        'include = "../spine.toml"\n[server]\nport = 8750\n', encoding="utf-8"
+    )
     instance = open_instance(str(folder / "colliculus.toml"))
     store = Store(instance.db_path)
-    runner = Runner(lambda: load_config(instance.config_path), store, instance.home, lambda llm: FakeModel())
+    runner = Runner(
+        lambda: load_config(instance.config_path), store, instance.home, lambda llm: FakeModel()
+    )
     state = WebState(
         instance=instance,
         secret=SECRET,

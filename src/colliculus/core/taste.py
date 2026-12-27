@@ -1,5 +1,6 @@
-"""What the user likes to be asked: three small text files the user can read and change at any time. mine.md is theirs
-alone, ai.md is kept by the language model from their reactions, never.md lists the questions never to ask again."""
+"""What the user likes to be asked: three small text files the user can read and change at any time.
+mine.md is theirs alone, ai.md is kept by the language model from their reactions, never.md lists
+the questions never to ask again."""
 
 from __future__ import annotations
 
@@ -18,7 +19,8 @@ from colliculus.core.store import Store
 FILES = {"mine": "mine.md", "ai": "ai.md", "never": "never.md"}
 ENOUGH = 5  # reactions before the model looks at them
 LONGEST = 700  # characters of ai.md
-LOCK = threading.RLock()  # around reading a file and writing it back: agents call tools in parallel, a run goes on beside
+# around reading a file and writing it back: agents call tools in parallel, a run goes on beside
+LOCK = threading.RLock()
 
 
 class Reply(BaseModel):
@@ -50,7 +52,9 @@ class Taste:
 
 
 def read_taste(folder: Path) -> Taste:
-    never = (line.strip().removeprefix("- ").strip() for line in _read(folder, "never").splitlines())
+    never = (
+        line.strip().removeprefix("- ").strip() for line in _read(folder, "never").splitlines()
+    )
     return Taste(_read(folder, "mine"), _read(folder, "ai"), tuple(line for line in never if line))
 
 
@@ -84,8 +88,8 @@ def never_again(folder: Path, text: str) -> None:
 
 
 def care(store: Store, model: Model, folder: Path, *, language: str, tally: LLMTally) -> bool:
-    """Let the model rewrite ai.md once there are enough reactions; whether it did. They are forgotten then, so of a
-    deleted question nothing stays. An LLMCallError leaves all as it was."""
+    """Let the model rewrite ai.md once there are enough reactions; whether it did. They are
+    forgotten then, so of a deleted question nothing stays. An LLMCallError leaves all as it was."""
     reactions = store.reactions()
     if len(reactions) < ENOUGH:
         return False
@@ -95,9 +99,14 @@ def care(store: Store, model: Model, folder: Path, *, language: str, tally: LLMT
         fenced("so_far", before.ai.splitlines()),
         fenced("reactions", [f"{kind}: {text}" for _, kind, text in reactions]),
     ]
-    text = _cut(model.ask_json(load_prompt("taste", language=language), "\n\n".join(parts), Reply, tally).text.strip())
+    text = _cut(
+        model.ask_json(
+            load_prompt("taste", language=language), "\n\n".join(parts), Reply, tally
+        ).text.strip()
+    )
     with LOCK:
-        if not text or read_taste(folder).ai != before.ai:  # the user changed it meanwhile: theirs stands
+        # the user changed it meanwhile: theirs stands
+        if not text or read_taste(folder).ai != before.ai:
             return False
         write_taste(folder, "ai", text)
     store.drop_reactions(reactions[-1][0])

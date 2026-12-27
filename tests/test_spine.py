@@ -19,14 +19,25 @@ def config_of(tmp_path, spine=HOME + ENRICH, own=""):
 
 
 def test_home_wiki_is_the_one_marked_home_else_the_only_one(tmp_path):
-    assert read_spine(config_of(tmp_path, OTHER + HOME + ENRICH), {}).home == tmp_path / "spine/wikis/home"
+    assert (
+        read_spine(config_of(tmp_path, OTHER + HOME + ENRICH), {}).home
+        == tmp_path / "spine/wikis/home"
+    )
     assert read_spine(config_of(tmp_path, OTHER + ENRICH), {}).home == tmp_path / "spine/wikis/team"
 
 
 def test_the_model_comes_from_enrich(tmp_path):
     spine = read_spine(config_of(tmp_path), {})
-    assert (spine.llm.base_url, spine.llm.model, spine.llm.api_key) == ("http://llm.test/v1", "m", None)
-    assert (spine.llm.sampling, spine.llm.extra_body, spine.language) == ({"temperature": 0.2}, {"a": 1}, "German")
+    assert (spine.llm.base_url, spine.llm.model, spine.llm.api_key) == (
+        "http://llm.test/v1",
+        "m",
+        None,
+    )
+    assert (spine.llm.sampling, spine.llm.extra_body, spine.language) == (
+        {"temperature": 0.2},
+        {"a": 1},
+        "German",
+    )
 
 
 def test_llm_keys_of_colliculus_win_one_by_one(tmp_path):
@@ -45,7 +56,13 @@ def test_the_key_comes_from_the_file_beside_spine_toml_or_the_environment(tmp_pa
 
 
 def test_unknown_blocks_and_keys_are_passed_over(tmp_path):
-    text = 'new = 1\n[brand_new]\nx = 1\n[sinks.bank]\nprovider = "hindsight"\n' + HOME + "later = [1]\n" + ENRICH + "odd = 1\n"
+    text = (
+        'new = 1\n[brand_new]\nx = 1\n[sinks.bank]\nprovider = "hindsight"\n'
+        + HOME
+        + "later = [1]\n"
+        + ENRICH
+        + "odd = 1\n"
+    )
     assert read_spine(config_of(tmp_path, text), {}).llm.model == "m"
 
 
@@ -65,7 +82,9 @@ def broken(tmp_path, code):
     return config_of(tmp_path, texts[code])
 
 
-@pytest.mark.parametrize("code", ["no_include", "unreadable", "no_home_wiki", "home_missing", "no_enrich", "no_key"])
+@pytest.mark.parametrize(
+    "code", ["no_include", "unreadable", "no_home_wiki", "home_missing", "no_enrich", "no_key"]
+)
 def test_what_is_missing_is_named(tmp_path, code):
     with pytest.raises(SpineError) as caught:
         read_spine(broken(tmp_path, code), {})
@@ -88,7 +107,11 @@ OFF = """extra_body = { chat_template_kwargs = { enable_thinking = false, x = 1 
         ("", {"chat_template_kwargs": {"x": 1}, "a": 1}),
         (
             "thinking = false\n",
-            {"chat_template_kwargs": {"enable_thinking": False, "x": 1}, "reasoning_effort": "none", "a": 1},
+            {
+                "chat_template_kwargs": {"enable_thinking": False, "x": 1},
+                "reasoning_effort": "none",
+                "a": 1,
+            },
         ),
     ],
 )
@@ -103,7 +126,9 @@ def test_an_extra_body_of_its_own_is_left_as_it_is(tmp_path):
 
 
 def test_nothing_is_left_of_a_block_that_only_turned_thinking_off(tmp_path):
-    text = HOME + ENRICH.replace("{ a = 1 }", "{ chat_template_kwargs = { enable_thinking = false } }")
+    text = HOME + ENRICH.replace(
+        "{ a = 1 }", "{ chat_template_kwargs = { enable_thinking = false } }"
+    )
     assert read_spine(config_of(tmp_path, text), {}).llm.extra_body == {}
 
 
@@ -117,8 +142,15 @@ def test_spines_key_never_goes_to_another_address(tmp_path):
 
 def test_thinking_gets_room_unless_the_own_file_says_otherwise(tmp_path):
     assert read_spine(config_of(tmp_path), {}).llm.max_output_tokens == 32768
-    assert read_spine(config_of(tmp_path, own="thinking = false\n"), {}).llm.max_output_tokens == 8192
-    assert read_spine(config_of(tmp_path, own="[llm]\nmax_output_tokens = 9000\n"), {}).llm.max_output_tokens == 9000
+    assert (
+        read_spine(config_of(tmp_path, own="thinking = false\n"), {}).llm.max_output_tokens == 8192
+    )
+    assert (
+        read_spine(
+            config_of(tmp_path, own="[llm]\nmax_output_tokens = 9000\n"), {}
+        ).llm.max_output_tokens
+        == 9000
+    )
 
 
 def test_a_value_spine_would_refuse_is_no_crash(tmp_path):

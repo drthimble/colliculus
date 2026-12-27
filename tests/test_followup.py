@@ -48,7 +48,12 @@ def test_the_model_sees_the_whole_chain(store, answered):
     model = FakeModel(reply())
     run(store, model)
     _, user = model.calls[0]
-    assert user.index("Which heater?") < user.index("Only lemons.") < user.index("Frost-free?") < user.index("five degrees")
+    assert (
+        user.index("Which heater?")
+        < user.index("Only lemons.")
+        < user.index("Frost-free?")
+        < user.index("five degrees")
+    )
 
 
 def test_a_followup_that_repeats_a_question_is_dropped(store, answered):
@@ -80,7 +85,16 @@ def test_the_answer_cannot_leave_its_marks(store):
 
 def test_an_answer_still_warm_waits(store, answered):
     model = FakeModel()
-    assert follow_up(
-        store, model, likes=lambda: Taste("", "", ()), language="German", now=NOW, tally=LLMTally(), before="2026-09-10T09:00:00+02:00"
-    ).again == 0
+    assert (
+        follow_up(
+            store,
+            model,
+            likes=lambda: Taste("", "", ()),
+            language="German",
+            now=NOW,
+            tally=LLMTally(),
+            before="2026-09-10T09:00:00+02:00",
+        ).again
+        == 0
+    )
     assert len(store.pending()) == 1

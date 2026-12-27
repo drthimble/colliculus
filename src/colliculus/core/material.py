@@ -1,4 +1,5 @@
-"""What the ways to questions share: chats packed into calls, texts of the wiki fenced off as data, and what came out."""
+"""What the ways to questions share: chats packed into calls, texts of the wiki fenced off as data,
+and what came out."""
 
 from __future__ import annotations
 
@@ -23,12 +24,14 @@ class Outcome:
 
 
 def fenced(mark: str, lines: Iterable[str]) -> str:
-    """The lines between <mark> and </mark>; a mark within them loses its bracket, so no text can end the block."""
+    """The lines between <mark> and </mark>; a mark within them loses its bracket, so no text can
+    end the block."""
     return f"<{mark}>\n" + "\n".join(_MARK.sub("(", line) for line in lines) + f"\n</{mark}>"
 
 
 def packets[T](items: Sequence[T], size: Callable[[T], int], limit: int) -> list[list[T]]:
-    """`items` in their order, in packets of at most `limit` characters; one that is longer is alone in its packet."""
+    """`items` in their order, in packets of at most `limit` characters; one that is longer is alone
+    in its packet."""
     packed: list[list[T]] = []
     used = 0
     for item in items:
@@ -44,8 +47,8 @@ def packets[T](items: Sequence[T], size: Callable[[T], int], limit: int) -> list
 def in_parts[T, R](
     packet: list[T], ask: Callable[[list[T]], R], halvings: int = HALVINGS
 ) -> Iterator[tuple[list[T], R | InvalidAnswer]]:
-    """Ask about `packet`; when the model has no usable answer, about its halves. Each part comes with its reply, or
-    with the InvalidAnswer that remained. Unreachable rises at once."""
+    """Ask about `packet`; when the model has no usable answer, about its halves. Each part comes
+    with its reply, or with the InvalidAnswer that remained. Unreachable rises at once."""
     try:
         reply = ask(packet)
     except InvalidAnswer as exc:

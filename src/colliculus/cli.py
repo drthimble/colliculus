@@ -13,7 +13,14 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from colliculus.app.instance import Instance, InstanceError, locate_instance, minimal_config, open_instance, try_lock
+from colliculus.app.instance import (
+    Instance,
+    InstanceError,
+    locate_instance,
+    minimal_config,
+    open_instance,
+    try_lock,
+)
 from colliculus.core.choose import activity, ranked
 from colliculus.core.config import ConfigError, load_config
 from colliculus.core.runner import Runner

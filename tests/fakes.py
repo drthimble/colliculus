@@ -4,7 +4,8 @@ from colliculus.core.llm import LLMCallError
 
 
 class FakeModel:
-    """Each reply is a dict (the JSON answer), a function of (system, user) that gives one, or an LLMCallError."""
+    """Each reply is a dict (the JSON answer), a function of (system, user) that gives one, or an
+    LLMCallError."""
 
     def __init__(self, *replies):
         self.replies = list(replies)

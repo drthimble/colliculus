@@ -1,5 +1,6 @@
-"""The chat files of Spine's home wiki (`chats/<year>/*.md`), read only: the head and the short lists of the summary.
-The prose of the summary is never read; questions made from it turned out to be about details."""
+"""The chat files of Spine's home wiki (`chats/<year>/*.md`), read only: the head and the short
+lists of the summary. The prose of the summary is never read; questions made from it turned out to
+be about details."""
 
 from __future__ import annotations
 
@@ -13,8 +14,8 @@ from typing import Any
 
 import yaml
 
-# The headings of Spine's shipped language packs (spine/wiki/lang/*/chat.md). A chat template with other headings reads
-# as a file without the sections.
+# The headings of Spine's shipped language packs (spine/wiki/lang/*/chat.md). A chat template with
+# other headings reads as a file without the sections.
 HEADINGS = {
     "Fragen des Nutzers": "asked",
     "User questions": "asked",
@@ -88,7 +89,8 @@ def read_wiki(home: Path) -> WikiRead:
 
 
 def _chat(text: str, path: str) -> Chat | None:
-    """The chat of a file, None for a page of a person. ValueError: no front matter, or a key is missing."""
+    """The chat of a file, None for a page of a person. ValueError: no front matter, or a key is
+    missing."""
     start, _, rest = text.partition("---\n")
     head, end, body = rest.partition("\n---\n")
     if start or not end:
@@ -105,7 +107,9 @@ def _chat(text: str, path: str) -> Chat | None:
         source=str(front.get("source") or _text(front, "chat_id").partition(":")[0]),
         title=" ".join(str(front.get("title") or "").split()),
         date=date.fromisoformat(_text(front, "chat_date")[:10]).isoformat(),
-        topics=tuple(topic for topic in topics if isinstance(topic, str)) if isinstance(topics, list) else (),
+        topics=tuple(topic for topic in topics if isinstance(topic, str))
+        if isinstance(topics, list)
+        else (),
         fingerprint=_text(front, "content_fingerprint"),
         path=path,
         asked=lists.get("asked"),

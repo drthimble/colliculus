@@ -14,7 +14,15 @@ from colliculus.interfaces import mcp
 ROOT = Path(__file__).parent.parent
 DOCS = [ROOT / "README.md", ROOT / "SECURITY.md", *sorted((ROOT / "docs").glob("*.md"))]
 EXAMPLE = ROOT / "colliculus.toml.example"
-LLM = {"base_url", "model", "api_key_file", "api_key_env", "max_output_tokens", "timeout", *SAMPLING}
+LLM = {
+    "base_url",
+    "model",
+    "api_key_file",
+    "api_key_env",
+    "max_output_tokens",
+    "timeout",
+    *SAMPLING,
+}
 
 
 def test_the_example_holds_the_defaults(tmp_path):
@@ -35,14 +43,20 @@ def test_the_commented_out_keys_of_the_example_are_known(tmp_path):
 
 
 def test_every_command_exists(capsys):
-    named = {found for doc in DOCS for found in re.findall(r"`(?:uv run )?colli ([^`]*)`", doc.read_text(encoding="utf-8"))}
+    named = {
+        found
+        for doc in DOCS
+        for found in re.findall(r"`(?:uv run )?colli ([^`]*)`", doc.read_text(encoding="utf-8"))
+    }
     assert {"app", "app --quit", "run --dry"} <= named
     for command in named:
         words = command.split()
         with pytest.raises(SystemExit) as ended:
             main([words[0], "--help"])
         shown = capsys.readouterr().out
-        assert ended.value.code == 0 and all(word in shown for word in words if word.startswith("--")), command
+        assert ended.value.code == 0 and all(
+            word in shown for word in words if word.startswith("--")
+        ), command
 
 
 def test_every_link_within_the_repository_leads_somewhere():
@@ -54,5 +68,7 @@ def test_every_link_within_the_repository_leads_somewhere():
 def test_the_tools_named_are_the_tools_there():
     source = Path(mcp.__file__).read_text(encoding="utf-8")
     tools = set(re.findall(r"@mcp\.tool\(.*?async def (\w+)", source, re.DOTALL))
-    table = re.findall(r"^\| `(\w+)` \|", (ROOT / "docs/connect.md").read_text(encoding="utf-8"), re.MULTILINE)
+    table = re.findall(
+        r"^\| `(\w+)` \|", (ROOT / "docs/connect.md").read_text(encoding="utf-8"), re.MULTILINE
+    )
     assert set(table) == tools

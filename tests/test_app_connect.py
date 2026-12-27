@@ -21,7 +21,9 @@ async def test_a_new_token_locks_the_old_one_out_at_once(web, page, post):
     old = state.mcp_token.value
 
     async def status(token):
-        return (await client.post("/mcp", json={}, headers={"Authorization": f"Bearer {token}"})).status_code
+        return (
+            await client.post("/mcp", json={}, headers={"Authorization": f"Bearer {token}"})
+        ).status_code
 
     assert state.mcp_token.matches(old)
     response = await post(client, "/connect/renew")

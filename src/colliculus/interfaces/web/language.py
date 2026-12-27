@@ -1,9 +1,10 @@
-"""The language of a request: the browser's cookie (set by the switcher in the sidebar, POST /language), else its
-Accept-Language, else English (i18n.pick_language). As in Spine's spine_app/web/language.py; the texts themselves
-are render.py's.
+"""The language of a request: the browser's cookie (set by the switcher in the sidebar, POST
+/language), else its Accept-Language, else English (i18n.pick_language). As in Spine's
+spine_app/web/language.py; the texts themselves are render.py's.
 
-The choice lives in a cookie of the browser, not in the colliculus.toml: the switcher must work just when the file is
-broken and the pages show its errors. Like every form, the switch passes the guard (security.WebGuard)."""
+The choice lives in a cookie of the browser, not in the colliculus.toml: the switcher must work just
+when the file is broken and the pages show its errors. Like every form, the switch passes the guard
+(security.WebGuard)."""
 
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ COOKIE_MAX_AGE = 31_536_000  # a year: the choice outlives restarts of the brows
 
 
 def language_cookie(instance: Instance) -> str:
-    """The name of the cookie of the instance's language: per instance, as security.cookie_name, so two instances
-    on 127.0.0.1 keep their own."""
+    """The name of the cookie of the instance's language: per instance, as security.cookie_name, so
+    two instances on 127.0.0.1 keep their own."""
     return f"colliculus_lang_{instance.instance_id}"
 
 
@@ -32,8 +33,8 @@ def current_language(request: Request) -> str:
 
 
 def local_target(target: str) -> str:
-    """`target` when it is a path of this app, else "/": no other host (//host, or /\\host and a path with a tab or
-    line break, which browsers turn into //host) and no scheme."""
+    """`target` when it is a path of this app, else "/": no other host (//host, or /\\host and a
+    path with a tab or line break, which browsers turn into //host) and no scheme."""
     if (
         not target.startswith("/")
         or target.startswith("//")

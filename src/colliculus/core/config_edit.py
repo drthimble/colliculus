@@ -1,4 +1,5 @@
-"""Changing colliculus.toml: the user's comments and order stay, and a change the app could not load is not written."""
+"""Changing colliculus.toml: the user's comments and order stay, and a change the app could not load
+is not written."""
 
 from __future__ import annotations
 
@@ -15,8 +16,9 @@ from colliculus.core.config import ConfigError, load_config
 
 
 def edit_config(path: Path, changes: Mapping[str, Any]) -> None:
-    """Set each key of `changes` ("later_days", "server.port") to its value; None takes it away, and a table left empty
-    with it. ConfigError, and nothing is written, when the file cannot be read or would not load afterwards."""
+    """Set each key of `changes` ("later_days", "server.port") to its value; None takes it away, and
+    a table left empty with it. ConfigError, and nothing is written, when the file cannot be read or
+    would not load afterwards."""
     load_config(path)  # a file in error is the user's to mend
     try:
         before = path.read_text(encoding="utf-8")
@@ -47,7 +49,8 @@ def _set(document: tomlkit.TOMLDocument, key: str, value: Any) -> tomlkit.TOMLDo
             document.pop(name, None)
         elif name in document:
             document[name].pop(sub, None)
-            if not document[name] and "#" not in document[name].as_string():  # the user's comments stay
+            # the user's comments stay
+            if not document[name] and "#" not in document[name].as_string():
                 document.pop(name)
     elif sub:
         if name not in document:

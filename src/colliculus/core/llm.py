@@ -1,6 +1,7 @@
-"""One JSON call to an OpenAI-compatible endpoint, with one round to correct an invalid answer, as Spine makes it
-(spine/enrich/llm.py). The endpoint may enforce the schema without showing it to the model; an endpoint that only does
-that gets fields filled with nonsense, so the form also stands in the system text."""
+"""One JSON call to an OpenAI-compatible endpoint, with one round to correct an invalid answer, as
+Spine makes it (spine/enrich/llm.py). The endpoint may enforce the schema without showing it to the
+model; an endpoint that only does that gets fields filled with nonsense, so the form also stands in
+the system text."""
 
 from __future__ import annotations
 
@@ -66,13 +67,19 @@ class Model:
         except AnswerCutOff:  # mostly a model that repeats itself: the same call once more
             return self._ask(messages, schema, answer, tally)
 
-    def _ask[T: BaseModel](self, messages: list[dict], schema: dict, answer: type[T], tally: LLMTally) -> T:
+    def _ask[T: BaseModel](
+        self, messages: list[dict], schema: dict, answer: type[T], tally: LLMTally
+    ) -> T:
         reply = self._complete(messages, schema, tally)
         try:
             return _parse(reply, answer)
         except ValueError as exc:
             error = str(exc)
-        repaired = [*messages, {"role": "assistant", "content": reply}, {"role": "user", "content": REPAIR.format(error=error)}]
+        repaired = [
+            *messages,
+            {"role": "assistant", "content": reply},
+            {"role": "user", "content": REPAIR.format(error=error)},
+        ]
         try:
             return _parse(self._complete(repaired, schema, tally), answer)
         except ValueError:
@@ -84,7 +91,10 @@ class Model:
             "model": llm.model,
             "messages": messages,
             "max_tokens": llm.max_output_tokens,
-            "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}},
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "answer", "strict": True, "schema": schema},
+            },
             **llm.sampling,
             **llm.extra_body,
         }
@@ -99,18 +109,25 @@ class Model:
         except (KeyError, IndexError, TypeError, AttributeError):
             raise Unreachable("the endpoint's answer is no chat completion") from None
         if choice.get("finish_reason") == "length":
-            raise AnswerCutOff("an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)")
+            raise AnswerCutOff(
+                "an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)"
+            )
         return content
 
     def _post(self, payload: dict) -> Mapping[str, Any]:
-        headers = {} if self._llm.api_key is None else {"Authorization": f"Bearer {self._llm.api_key}"}
-        with httpx2.Client(transport=self._transport, timeout=self._llm.timeout, headers=headers) as client:
+        headers = (
+            {} if self._llm.api_key is None else {"Authorization": f"Bearer {self._llm.api_key}"}
+        )
+        with httpx2.Client(
+            transport=self._transport, timeout=self._llm.timeout, headers=headers
+        ) as client:
             for last in (False, True):
                 try:
                     response = client.post(f"{self._llm.base_url}/chat/completions", json=payload)
                 except httpx2.TimeoutException:
                     raise Unreachable("the language model did not answer in time") from None
-                except httpx2.TransportError:  # the connection was refused or dropped: once more, at once
+                except httpx2.TransportError:
+                    # the connection was refused or dropped: once more, at once
                     if last:
                         raise Unreachable("the language model cannot be reached") from None
                     continue
@@ -129,7 +146,8 @@ class Model:
 
 
 def load_prompt(name: str, **values: str) -> str:
-    """The text of prompts/<name>.md with its placeholders filled in; a missing value is a KeyError."""
+    """The text of prompts/<name>.md with its placeholders filled in; a missing value is a
+    KeyError."""
     return Template((PROMPTS / f"{name}.md").read_text(encoding="utf-8")).substitute(values)
 
 
@@ -161,7 +179,12 @@ def _schema(answer: type[BaseModel]) -> dict:
             return strict(named[node["$ref"].rpartition("/")[2]])
         if node.get("type") == "object":
             properties = {key: strict(value) for key, value in node["properties"].items()}
-            return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+            return {
+                "type": "object",
+                "properties": properties,
+                "required": list(properties),
+                "additionalProperties": False,
+            }
         if node.get("type") == "array":
             return {"type": "array", "items": strict(node["items"])}
         return {key: node[key] for key in ("type", "enum") if key in node}

@@ -23,7 +23,8 @@ async def test_foreign_host_refused(web, login):
     r = await client.get("/questions", headers={"Host": "evil.example:8750"})
     assert r.status_code == 403 and r.headers["X-Frame-Options"] == "DENY"
     assert "another host name" in r.text
-    r = await client.get("/questions", headers={"Host": "127.0.0.1:8751"})  # another port is another app
+    # another port is another app
+    r = await client.get("/questions", headers={"Host": "127.0.0.1:8751"})
     assert r.status_code == 403
 
 
@@ -33,8 +34,11 @@ async def test_post_from_foreign_origin_refused(web, login):
     data = {"lang": "de", "next": "/questions"}
     r = await client.post("/language", data=data, headers={"Origin": "http://evil.example"})
     assert r.status_code == 403 and "did not come from a page of the app" in r.text
-    assert (await client.post("/language", data=data)).status_code == 403  # neither Origin nor Referer
-    r = await client.post("/language", data=data, headers={"Referer": "http://evil.example/questions"})
+    # neither Origin nor Referer
+    assert (await client.post("/language", data=data)).status_code == 403
+    r = await client.post(
+        "/language", data=data, headers={"Referer": "http://evil.example/questions"}
+    )
     assert r.status_code == 403
     r = await client.post("/language", data=data, headers={"Referer": OWN + "/questions"})
     assert r.status_code == 303
@@ -45,7 +49,11 @@ async def test_post_from_foreign_origin_refused(web, login):
 async def test_without_cookie_locked(web):
     _, client = web
     r = await client.get("/questions")
-    assert r.status_code == 401 and "Please open Colliculus" in r.text and "HX-Refresh" not in r.headers
+    assert (
+        r.status_code == 401
+        and "Please open Colliculus" in r.text
+        and "HX-Refresh" not in r.headers
+    )
     assert r.headers["X-Frame-Options"] == "DENY"
     r = await client.get("/questions", headers={"HX-Request": "true"})
     assert r.status_code == 401 and r.headers["HX-Refresh"] == "true"
@@ -55,7 +63,8 @@ async def test_without_cookie_locked(web):
 
 async def test_wrong_cookie_locked(web):
     state, client = web
-    client.cookies.set(cookie_name(state.instance), state.secret)  # the secret is not the cookie's value
+    # the secret is not the cookie's value
+    client.cookies.set(cookie_name(state.instance), state.secret)
     assert (await client.get("/questions")).status_code == 401
 
 
@@ -69,7 +78,8 @@ async def test_open_paths_without_cookie(web):
     for name in ("colliculus-logo.svg", "colliculus-day.svg", "colliculus-favicon.svg"):
         assert (await client.get(f"/static/{name}")).status_code == 200
     ico = await client.get("/static/colliculus.ico")
-    assert ico.status_code == 200 and ico.content[:4] == b"\x00\x00\x01\x00"  # an icon file (ICONDIR)
+    # an icon file (ICONDIR)
+    assert ico.status_code == 200 and ico.content[:4] == b"\x00\x00\x01\x00"
 
 
 async def test_every_answer_forbids_framing(web, login):
@@ -82,10 +92,12 @@ async def test_every_answer_forbids_framing(web, login):
 
 async def test_mcp_not_guarded(web):
     _, client = web
-    r = await client.post("/mcp", json={}, headers={"Host": "evil.example"})  # foreign host, no cookie, no Origin
+    # foreign host, no cookie, no Origin
+    r = await client.post("/mcp", json={}, headers={"Host": "evil.example"})
     assert r.status_code == 401 and r.headers["www-authenticate"].startswith("Bearer")
     assert "X-Frame-Options" not in r.headers
-    r = await client.get("/mcp/other", headers={"Host": "evil.example"})  # below /mcp: FastMCP's answer too
+    # below /mcp: FastMCP's answer too
+    r = await client.get("/mcp/other", headers={"Host": "evil.example"})
     assert r.status_code == 404 and "X-Frame-Options" not in r.headers
 
 
@@ -100,7 +112,11 @@ async def test_other_scopes_refused(web):
     async def send(message):
         sent.append(message)
 
-    await app({"type": "websocket", "path": "/questions", "headers": [], "query_string": b""}, receive, send)
+    await app(
+        {"type": "websocket", "path": "/questions", "headers": [], "query_string": b""},
+        receive,
+        send,
+    )
     assert sent == [{"type": "websocket.close", "code": 1008}]
 
 

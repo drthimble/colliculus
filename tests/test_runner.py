@@ -57,7 +57,11 @@ def test_the_first_run_reads_every_chat_the_next_search_looks_back_twelve_months
     runner.use(lambda s, u: seen.append(u) or NONE, lambda s, u: seen.append(u) or NO_NEWS)
     report = runner.run(NOW)
     recurring, news = seen
-    assert [f"Chat {n}" in recurring for n in (1, 2, 3, 4)] == [f"Chat {n}" in news for n in (1, 2, 3, 4)] == [True] * 4
+    assert (
+        [f"Chat {n}" in recurring for n in (1, 2, 3, 4)]
+        == [f"Chat {n}" in news for n in (1, 2, 3, 4)]
+        == [True] * 4
+    )
     assert (report.chats, report.tokens_in, report.errors) == (4, 200, ())
     assert runner.due(NOW) == set()
     runner.use(lambda s, u: seen.append(u) or NONE)
@@ -78,7 +82,9 @@ def test_due_by_number_by_age_and_by_weeks(runner, home, store):
 
 def test_nothing_is_searched_while_the_summaries_lack_the_new_section(runner, home, store):
     for n in range(1, 5):
-        write_chat(home, f"s:{n}", date="2026-09-01", asked=None if n < 4 else ["Is drill X better?"])
+        write_chat(
+            home, f"s:{n}", date="2026-09-01", asked=None if n < 4 else ["Is drill X better?"]
+        )
     runner.use(NO_NEWS)
     assert "recurring" not in runner.due(NOW)
     runner.run(NOW, everything=True)
@@ -187,7 +193,9 @@ def test_chats_summarized_anew_after_the_first_search_count_as_new(runner, home,
     runner.run(NOW)
     for n, day in ((11, "2026-07-01"), (12, "2026-07-02"), (13, "2026-07-03")):
         write_chat(home, f"s:{n}", date=day, asked=["Which fence?"])
-    found = {"questions": [{"id": "", "question": "Which fence?", "about": "", "chats": ["6", "7", "8"]}]}
+    found = {
+        "questions": [{"id": "", "question": "Which fence?", "about": "", "chats": ["6", "7", "8"]}]
+    }
     runner.use(found, NO_NEWS)
     assert runner.run(NOW + timedelta(weeks=4), everything=True).new == 1
 
@@ -215,7 +223,9 @@ def test_a_second_run_at_the_same_time_is_refused(runner, home):
 def test_the_report_and_the_log_hold_no_question_text(runner, home, caplog):
     caplog.set_level(logging.DEBUG)
     write_chat(home, "s:1", date="2026-09-01", title="Secret title", asked=["Secret question?"])
-    runner.use(NONE, {"again": [], "new": [{"question": "Secret new?", "about": "Secret", "chat": "c1"}]})
+    runner.use(
+        NONE, {"again": [], "new": [{"question": "Secret new?", "about": "Secret", "chat": "c1"}]}
+    )
     report = runner.run(NOW)
     assert report.new == 1 and "Secret" not in repr(report) + caplog.text
 

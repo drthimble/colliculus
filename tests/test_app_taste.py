@@ -4,7 +4,9 @@ from colliculus.core.taste import never_again, read_taste, write_taste
 
 
 def seen(text, name):
-    return re.search(rf'action="/taste/{name}">\s*<input type="hidden" name="seen" value="([0-9a-f]+)">', text)[1]
+    return re.search(
+        rf'action="/taste/{name}">\s*<input type="hidden" name="seen" value="([0-9a-f]+)">', text
+    )[1]
 
 
 async def test_each_text_is_saved_for_itself(web, page, post):
@@ -13,15 +15,26 @@ async def test_each_text_is_saved_for_itself(web, page, post):
     never_again(state.runner.taste, "Better drill?")
     text = await page("/taste", "de")
     assert "Likes: purposes." in text and "- Better drill?" not in text and "Better drill?" in text
-    response = await post(client, "/taste/mine", {"text": "Garden,\r\nplease.", "seen": seen(text, "mine")})
-    assert response.status_code == 303 and "Gespeichert." in await page(response.headers["location"], "de")
+    response = await post(
+        client, "/taste/mine", {"text": "Garden,\r\nplease.", "seen": seen(text, "mine")}
+    )
+    assert response.status_code == 303 and "Gespeichert." in await page(
+        response.headers["location"], "de"
+    )
     taste = read_taste(state.runner.taste)
-    assert (taste.mine, taste.ai, taste.never) == ("Garden,\nplease.", "Likes: purposes.", ("Better drill?",))
+    assert (taste.mine, taste.ai, taste.never) == (
+        "Garden,\nplease.",
+        "Likes: purposes.",
+        ("Better drill?",),
+    )
 
 
 async def test_never_again_one_per_line(web, page, post):
     state, client = web
-    data = {"text": "Better drill?\n\n  Which fence?  \n", "seen": seen(await page("/taste"), "never")}
+    data = {
+        "text": "Better drill?\n\n  Which fence?  \n",
+        "seen": seen(await page("/taste"), "never"),
+    }
     await post(client, "/taste/never", data)
     assert read_taste(state.runner.taste).never == ("Better drill?", "Which fence?")
 

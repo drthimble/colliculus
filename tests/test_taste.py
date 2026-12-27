@@ -57,7 +57,11 @@ def test_it_waits_for_five_reactions(store, tmp_path):
     never_again(tmp_path, "Better drill?")
     assert run(store, model, tmp_path) is True
     taste = read_taste(tmp_path)
-    assert (taste.ai, taste.mine, taste.never) == ("Gern: Zweck.", "Garden, please.", ("Better drill?",))
+    assert (taste.ai, taste.mine, taste.never) == (
+        "Gern: Zweck.",
+        "Garden, please.",
+        ("Better drill?",),
+    )
     assert "Garden, please." in model.calls[0][1] and "delete: Question 3?" in model.calls[0][1]
     assert store.reactions() == []
 

@@ -3,7 +3,14 @@
 import json
 from pathlib import Path
 
-DE = ("Zusammenfassung", "Fragen des Nutzers", "Entscheidungen", "Zustandsänderungen", "Verworfen", "Offene Fragen")
+DE = (
+    "Zusammenfassung",
+    "Fragen des Nutzers",
+    "Entscheidungen",
+    "Zustandsänderungen",
+    "Verworfen",
+    "Offene Fragen",
+)
 EN = ("Summary", "User questions", "Decisions", "State changes", "Rejected", "Open questions")
 
 
@@ -40,10 +47,14 @@ def write_chat(
     for heading, items in lists.items():
         if items is None:
             continue
-        lines = "Prose." if heading == headings[0] else "\n".join(f"- {item}" for item in items) or "—"
+        lines = (
+            "Prose." if heading == headings[0] else "\n".join(f"- {item}" for item in items) or "—"
+        )
         body += [f"## {heading}", lines]
     path = home / "chats" / date[:4] / f"{source}-{rest}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    head = "".join(f"{key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in front.items())
+    head = "".join(
+        f"{key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in front.items()
+    )
     path.write_text(f"---\n{head}---\n\n" + "\n\n".join(body) + "\n", encoding="utf-8")
     return path

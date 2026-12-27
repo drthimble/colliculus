@@ -1,5 +1,6 @@
-"""The page Connect: the token of /mcp and the snippets that connect an agent with it. The page shows them only on a
-click, since whoever has the token can read the questions. The snippets are those of Thalamus' page Access."""
+"""The page Connect: the token of /mcp and the snippets that connect an agent with it. The page
+shows them only on a click, since whoever has the token can read the questions. The snippets are
+those of Thalamus' page Access."""
 
 from __future__ import annotations
 
@@ -24,11 +25,21 @@ def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, li
         code = f'claude mcp add --transport http {NAME} {url} --header "Authorization: {bearer}"'
     else:
         config = {"type": "http", "url": url, "headers": {"Authorization": bearer}}
-        code = f"claude mcp add-json {NAME} {shlex.quote(json.dumps(config, separators=(',', ':')))}"
+        code = (
+            f"claude mcp add-json {NAME} {shlex.quote(json.dumps(config, separators=(',', ':')))}"
+        )
     desktop = {
         "command": "npx",
-        # -y: npx installs mcp-remote without asking; Claude Desktop has no terminal to answer, it would hang.
-        "args": ["-y", "mcp-remote", url, "--allow-http", "--header", "Authorization:${COLLICULUS_AUTH}"],
+        # -y: npx installs mcp-remote without asking; Claude Desktop has no terminal to answer, it
+        # would hang.
+        "args": [
+            "-y",
+            "mcp-remote",
+            url,
+            "--allow-http",
+            "--header",
+            "Authorization:${COLLICULUS_AUTH}",
+        ],
         "env": {"COLLICULUS_AUTH": bearer},
     }
     hermes = (

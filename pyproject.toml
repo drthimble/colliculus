@@ -41,8 +41,10 @@ faulthandler_timeout = 120
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
+# Ruff with its default rules. The code is wrapped at 100 columns, as Spine's; app/launcher.py and
+# cli.py are still wider (the default rules do not check the length).
 [tool.ruff]
-line-length = 120
+line-length = 100
 target-version = "py314"
 src = ["src", "tests"]
 

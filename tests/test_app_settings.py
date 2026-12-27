@@ -37,9 +37,18 @@ async def test_a_wrong_number_changes_nothing_and_keeps_what_was_typed(web, page
     state, client = web
     await page("/settings")
     before = state.instance.config_path.read_text(encoding="utf-8")
-    for changes in ({"later_days": "0"}, {"later_days": "x"}, {"port": "99999"}, {"host": "1.2.3.4"}):
+    for changes in (
+        {"later_days": "0"},
+        {"later_days": "x"},
+        {"port": "99999"},
+        {"host": "1.2.3.4"},
+    ):
         response = await post(client, "/settings", data(state, recurring_months="7", **changes))
-        assert response.status_code == 422 and "Not saved" in response.text and 'value="7"' in response.text
+        assert (
+            response.status_code == 422
+            and "Not saved" in response.text
+            and 'value="7"' in response.text
+        )
     assert state.instance.config_path.read_text(encoding="utf-8") == before
 
 
@@ -50,7 +59,9 @@ async def test_address_and_port_hold_from_the_next_start(web, page, post):
     assert "hold from the next start on" in await page(response.headers["location"])
     config = load_config(state.instance.config_path)
     assert (config.port, config.host) == (8751, "0.0.0.0")
-    response = await post(client, "/settings", data(state, port="8751", host="0.0.0.0", later_days="3"))
+    response = await post(
+        client, "/settings", data(state, port="8751", host="0.0.0.0", later_days="3")
+    )
     assert "hold from the next start on" not in await page(response.headers["location"])
 
 
@@ -60,7 +71,10 @@ async def test_a_model_of_ones_own(web, page, post):
     own = {"base_url": "http://own.test/v1", "model": "big", "key": "s3cret"}
     await post(client, "/settings", data(state, **own))
     key = state.instance.secrets_dir / "llm.key"
-    assert key.read_text(encoding="utf-8").strip() == "s3cret" and stat.S_IMODE(key.stat().st_mode) == 0o600
+    assert (
+        key.read_text(encoding="utf-8").strip() == "s3cret"
+        and stat.S_IMODE(key.stat().st_mode) == 0o600
+    )
     llm = state.runner.spine().llm
     assert (llm.base_url, llm.model, llm.api_key) == ("http://own.test/v1", "big", "s3cret")
     text = await page("/settings")
@@ -94,15 +108,24 @@ async def test_a_file_in_error_says_where_and_offers_no_form(web, page):
 async def test_a_stored_key_does_not_follow_to_another_address(web, page, post):
     state, client = web
     await page("/settings")
-    await post(client, "/settings", data(state, base_url="http://own.test/v1", model="big", key="s3cret"))
+    await post(
+        client, "/settings", data(state, base_url="http://own.test/v1", model="big", key="s3cret")
+    )
     await post(client, "/settings", data(state, base_url="http://other.test/v1", model="big"))
-    assert state.runner.spine().llm.api_key is None and not (state.instance.secrets_dir / "llm.key").exists()
+    assert (
+        state.runner.spine().llm.api_key is None
+        and not (state.instance.secrets_dir / "llm.key").exists()
+    )
 
 
 async def test_removing_the_key_also_removes_a_variable(web, page, post):
     state, client = web
     path = state.instance.config_path
-    path.write_text(path.read_text(encoding="utf-8") + '\n[llm]\nbase_url = "http://o.test"\napi_key_env = "X"\n', encoding="utf-8")
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + '\n[llm]\nbase_url = "http://o.test"\napi_key_env = "X"\n',
+        encoding="utf-8",
+    )
     assert "A key is stored" in await page("/settings")
     await post(client, "/settings", data(state, base_url="http://o.test", key_drop="1"))
     assert "api_key_env" not in path.read_text(encoding="utf-8")

@@ -18,9 +18,17 @@ SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "ht
 @pytest.fixture
 async def mcp(tmp_path):
     (tmp_path / "spine.toml").write_text(SPINE, encoding="utf-8")
-    (tmp_path / "colliculus.toml").write_text('include = "spine.toml"\nlater_days = 5\n', encoding="utf-8")
+    (tmp_path / "colliculus.toml").write_text(
+        'include = "spine.toml"\nlater_days = 5\n', encoding="utf-8"
+    )
     for n in range(8):
-        write_chat(tmp_path / "home", f"s:{n}", date=f"2026-0{n + 1}-01", title=f"Chat {n}", topics=(f"area{n % 3}/t{n}",))
+        write_chat(
+            tmp_path / "home",
+            f"s:{n}",
+            date=f"2026-0{n + 1}-01",
+            title=f"Chat {n}",
+            topics=(f"area{n % 3}/t{n}",),
+        )
     store = Store(tmp_path / "colliculus.db")
     runner = Runner(lambda: load_config(tmp_path / "colliculus.toml"), store, tmp_path)
     async with Client(build_server(runner)) as client:
@@ -36,7 +44,9 @@ async def call(client, tool, args):
 
 
 def fill(mcp, n=8):
-    return [mcp.store.add(f"Question {i}?", f"about {i}", [mcp.chats[i]], now=NOW) for i in range(n)]
+    return [
+        mcp.store.add(f"Question {i}?", f"about {i}", [mcp.chats[i]], now=NOW) for i in range(n)
+    ]
 
 
 async def test_next_questions_gives_more_than_asked_and_the_taste(mcp):
@@ -45,9 +55,18 @@ async def test_next_questions_gives_more_than_asked_and_the_taste(mcp):
     answer = await mcp.ask("next_questions", count=2)
     assert len(answer["questions"]) == 6 and answer["taste"] == "Garden, please."
     first = answer["questions"][0]
-    assert first["id"].startswith("q-") and first["question"].startswith("Question") and first["about"].startswith("about")
+    assert (
+        first["id"].startswith("q-")
+        and first["question"].startswith("Question")
+        and first["about"].startswith("about")
+    )
     ((chat,), n) = first["chats"], first["question"][9]
-    assert chat == {"title": f"Chat {n}", "date": f"2026-0{int(n) + 1}-01", "chat_id": f"s:{n}", "path": f"chats/2026/s-{n}.md"}
+    assert chat == {
+        "title": f"Chat {n}",
+        "date": f"2026-0{int(n) + 1}-01",
+        "chat_id": f"s:{n}",
+        "path": f"chats/2026/s-{n}.md",
+    }
 
 
 async def test_what_is_offered_is_not_offered_again_the_same_day(mcp):
@@ -76,7 +95,9 @@ async def test_a_followup_brings_its_chain(mcp):
 async def test_next_questions_with_an_id_gives_that_one_also_when_hidden(mcp):
     ids = fill(mcp)
     mcp.store.later(ids[3], "2099-01-01")
-    assert [q["id"] for q in (await mcp.ask("next_questions", id=ids[3].upper()))["questions"]] == [ids[3]]
+    assert [q["id"] for q in (await mcp.ask("next_questions", id=ids[3].upper()))["questions"]] == [
+        ids[3]
+    ]
     unknown = await mcp.ask("next_questions", id="q-none")
     assert unknown["questions"] == [] and "q-none" in unknown["note"]
 
@@ -97,7 +118,9 @@ async def test_answer_question_stores_the_result_and_a_reaction(mcp):
 
 async def test_followups_of_the_talk_come_back_with_their_ids(mcp):
     (id,) = fill(mcp, 1)
-    done = await mcp.ask("answer_question", id=id, result="Lemons.", followups=["Frost-free?", "Keep it?"])
+    done = await mcp.ask(
+        "answer_question", id=id, result="Lemons.", followups=["Frost-free?", "Keep it?"]
+    )
     assert [q["question"] for q in done["followups"]] == ["Frost-free?", "Keep it?"]
     assert {q["id"] for q in done["followups"]} == {q.id for q in mcp.store.questions()}
 
@@ -112,7 +135,9 @@ async def test_mark_question_later_delete_never(mcp):
     a, b, c = fill(mcp, 3)
     for id, state in ((a, "later"), (b, "delete"), (c, "never")):
         assert (await mcp.ask("mark_question", id=id, state=state))["ok"] is True
-    assert mcp.store.get(a).hidden_until is not None and mcp.store.get(b) is None is mcp.store.get(c)
+    assert mcp.store.get(a).hidden_until is not None and mcp.store.get(b) is None is mcp.store.get(
+        c
+    )
     assert read_taste(mcp.folder / "taste").never == ("Question 2?",)
     assert [r[1] for r in mcp.store.reactions()] == ["later", "delete", "never"]
 
@@ -147,7 +172,11 @@ async def test_both_rules_are_in_the_instructions_the_tool_and_every_result(mcp)
 
 
 async def test_three_tools_and_no_more(mcp):
-    assert {t.name for t in await mcp.list_tools()} == {"next_questions", "answer_question", "mark_question"}
+    assert {t.name for t in await mcp.list_tools()} == {
+        "next_questions",
+        "answer_question",
+        "mark_question",
+    }
 
 
 async def test_what_was_just_answered_is_not_offered_again(mcp):

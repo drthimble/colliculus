@@ -10,11 +10,15 @@ NOW = "2026-09-10T10:00:00+02:00"
 
 
 def chat(n, date="2026-06-01", topics=("diy/drill/bits",), fingerprint="fp"):
-    return Chat(f"s:{n}", "s", f"Chat {n}", date, tuple(topics), fingerprint, f"chats/2026/s-{n}.md", ())
+    return Chat(
+        f"s:{n}", "s", f"Chat {n}", date, tuple(topics), fingerprint, f"chats/2026/s-{n}.md", ()
+    )
 
 
 def recurring(store, *dates):
-    return store.add("Better drill?", "drilling", [chat(i, date) for i, date in enumerate(dates)], now=NOW)
+    return store.add(
+        "Better drill?", "drilling", [chat(i, date) for i, date in enumerate(dates)], now=NOW
+    )
 
 
 def test_a_question_comes_back_as_it_was_stored(store):
@@ -26,7 +30,10 @@ def test_a_question_comes_back_as_it_was_stored(store):
     )  # fmt: skip
     assert [e.chat_id for e in question.evidence] == ["s:1", "s:2"]
     assert (question.asked_days, question.topic) == (("2026-06-01", "2026-07-01"), "diy/drill")
-    assert (question.evidence[0].title, question.evidence[0].path) == ("Chat 1", "chats/2026/s-1.md")
+    assert (question.evidence[0].title, question.evidence[0].path) == (
+        "Chat 1",
+        "chats/2026/s-1.md",
+    )
 
 
 def test_ids_are_short_and_taken_as_people_write_them(store):
@@ -61,7 +68,9 @@ def test_an_answered_question_is_done_and_its_followups_take_its_place(store):
     assert store.answer(id, "only for lemons", NOW) == []
     (pending,) = store.pending()
     assert (pending[0].id, pending[1].text) == (id, "only for lemons")
-    ids = store.settle(pending[1].id, "Only lemons.", [("Frost-free?", "lemons"), ("Keep it?", "effort")], NOW)
+    ids = store.settle(
+        pending[1].id, "Only lemons.", [("Frost-free?", "lemons"), ("Keep it?", "effort")], NOW
+    )
     assert [q.id for q in store.questions()] == ids and store.pending() == []
     first = store.get(ids[0])
     assert (first.text, first.about, first.parent, first.depth) == ("Frost-free?", "lemons", id, 2)
@@ -81,14 +90,21 @@ def test_followups_from_the_talk_become_questions_at_once(store):
 
 @pytest.mark.parametrize(
     ("dates", "until"),
-    [(("2026-06-01", "2026-07-15", "2026-08-31"), "2026-10-25"), (("2026-06-01", "2026-06-02", "2026-06-03"), "2026-10-08")],
+    [
+        (("2026-06-01", "2026-07-15", "2026-08-31"), "2026-10-25"),
+        (("2026-06-01", "2026-06-02", "2026-06-03"), "2026-10-08"),
+    ],
 )
 def test_a_recurring_question_stays_and_comes_back_in_its_rhythm(store, dates, until):
     id = recurring(store, *dates)
     store.answer(id, "still fine", NOW)
     (followup,) = store.settle(store.pending()[0][1].id, "Still fine.", [("Bits?", "")], NOW)
     question = store.get(id)
-    assert (question.state, question.text, question.hidden_until) == ("open", "Better drill?", until)
+    assert (question.state, question.text, question.hidden_until) == (
+        "open",
+        "Better drill?",
+        until,
+    )
     # what it inherits is background, not a day on which the user asked it
     assert (store.get(followup).asked_days, store.get(followup).recurring) == ((), False)
     assert len(store.get(followup).evidence) == 3
@@ -135,7 +151,10 @@ def test_a_result_for_a_deleted_question_changes_nothing(store):
 def test_a_changed_chat_waits_again_a_rewritten_summary_does_not(store):
     store.notice([chat(1), chat(2)], "2026-09-01T00:00:00+02:00")
     store.notice([chat(1)], "2026-09-05T00:00:00+02:00")
-    assert store.waiting() == {"s:1": "2026-09-01T00:00:00+02:00", "s:2": "2026-09-01T00:00:00+02:00"}
+    assert store.waiting() == {
+        "s:1": "2026-09-01T00:00:00+02:00",
+        "s:2": "2026-09-01T00:00:00+02:00",
+    }
     store.mark_read([chat(1), chat(2)])
     store.notice([chat(1)], NOW)
     assert store.waiting() == {}

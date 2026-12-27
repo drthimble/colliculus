@@ -1,5 +1,6 @@
-"""colliculus.app.launcher: `colli app` takes the instance's lock, serves the pages and /mcp on one port of 127.0.0.1,
-hands over to an app of the instance that runs already, and stops one (--quit) or names its start URL (--url)."""
+"""colliculus.app.launcher: `colli app` takes the instance's lock, serves the pages and /mcp on one
+port of 127.0.0.1, hands over to an app of the instance that runs already, and stops one (--quit) or
+names its start URL (--url)."""
 
 import asyncio
 import json
@@ -16,7 +17,15 @@ from fastmcp import Client
 from colliculus.app import instance as instance_module
 from colliculus.app import launcher
 from colliculus.app.instance import load_or_create_secret, open_instance
-from colliculus.app.launcher import PortTaken, bind_port, find_running, main, run_app, start_url, stop_running
+from colliculus.app.launcher import (
+    PortTaken,
+    bind_port,
+    find_running,
+    main,
+    run_app,
+    start_url,
+    stop_running,
+)
 from colliculus.app.token import McpToken
 from colliculus.core.config import load_config
 from tests.fakes import FakeModel
@@ -30,7 +39,9 @@ def config_file(tmp_path, port=8750, extra=""):
     (tmp_path / "spine/spine.toml").write_text(SPINE, encoding="utf-8")
     write_chat(tmp_path / "spine/home", "s:1", asked=["Is drill X better?"])
     path = tmp_path / "colliculus.toml"
-    path.write_text(f'include = "spine/spine.toml"\n{extra}[server]\nport = {port}\n', encoding="utf-8")
+    path.write_text(
+        f'include = "spine/spine.toml"\n{extra}[server]\nport = {port}\n', encoding="utf-8"
+    )
     return path
 
 
@@ -54,21 +65,30 @@ async def wait_until(condition, task, rounds=500):
 
 
 async def started(tmp_path, *replies, interval=60.0):
-    """run_app on a free port as a task, once it serves: (instance, secret, port, task). The model gives `replies`."""
+    """run_app on a free port as a task, once it serves: (instance, secret, port, task). The model
+    gives `replies`."""
     instance = open_instance(str(config_file(tmp_path)))
     secret = load_or_create_secret(instance)
     sock = socket.create_server(("127.0.0.1", 0))
     port = sock.getsockname()[1]
     fake = FakeModel(*(replies or ({"questions": []}, {"again": [], "new": []})))
     task = asyncio.create_task(
-        run_app(instance, secret=secret, sock=sock, browser=False, model=lambda llm: fake, interval=interval)
+        run_app(
+            instance,
+            secret=secret,
+            sock=sock,
+            browser=False,
+            model=lambda llm: fake,
+            interval=interval,
+        )
     )
     await wait_until(instance.app_json.exists, task)
     return instance, secret, port, task
 
 
 async def stopped(instance, secret, task):
-    assert await asyncio.to_thread(stop_running, instance, secret) == "not running"  # run_app holds no lock
+    # run_app holds no lock
+    assert await asyncio.to_thread(stop_running, instance, secret) == "not running"
     task.cancel()
     await asyncio.wait({task})
 
@@ -111,7 +131,8 @@ def test_app_refuses_a_single_other_host(tmp_path, monkeypatch, capsys):
 def test_url_exit_1_when_not_running(tmp_path, capsys):
     assert main(str(config_file(tmp_path)), None, url=True) == 1
     assert capsys.readouterr().out == ""
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["colliculus.toml", "spine"]  # nothing created
+    # nothing created
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["colliculus.toml", "spine"]
 
 
 def test_url_and_quit_of_a_missing_config_exit_2(tmp_path, capsys):
@@ -134,7 +155,9 @@ async def test_find_running_rejects_wrong_proof(tmp_path):
 
     async def answer(reader, writer):
         await reader.readuntil(b"\r\n\r\n")
-        body = json.dumps({"app": "colliculus", "instance": instance.instance_id, "proof": "0" * 64}).encode()
+        body = json.dumps(
+            {"app": "colliculus", "instance": instance.instance_id, "proof": "0" * 64}
+        ).encode()
         writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n")
         writer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
         await writer.drain()
@@ -143,13 +166,17 @@ async def test_find_running_rejects_wrong_proof(tmp_path):
     server = await asyncio.start_server(answer, "127.0.0.1", 0)
     async with server:
         port = server.sockets[0].getsockname()[1]
-        instance.app_json.write_text(json.dumps({"port": port, "pid": 1, "instance": instance.instance_id}))
+        instance.app_json.write_text(
+            json.dumps({"port": port, "pid": 1, "instance": instance.instance_id})
+        )
         assert await asyncio.to_thread(find_running, instance, secret) is None
 
 
 async def test_run_app_end_to_end(tmp_path):
     new = {"question": "Better drill by now?", "about": "drilling", "chat": "c1"}
-    instance, secret, port, task = await started(tmp_path, {"questions": []}, {"again": [], "new": [new]})
+    instance, secret, port, task = await started(
+        tmp_path, {"questions": []}, {"again": [], "new": [new]}
+    )
     try:
         written = json.loads(instance.app_json.read_text())
         assert written["port"] == port and written["instance"] == instance.instance_id
@@ -168,8 +195,11 @@ async def test_run_app_end_to_end(tmp_path):
             assert [q["question"] for q in answer["questions"]] == ["Better drill by now?"]
         async with httpx2.AsyncClient() as wrong:
             headers = {"Authorization": "Bearer wrong"}
-            assert (await wrong.post(f"http://127.0.0.1:{port}/mcp", json={}, headers=headers)).status_code == 401
-        lock = instance_module.try_lock(instance)  # as main does: the lock is the launcher's, not run_app's
+            assert (
+                await wrong.post(f"http://127.0.0.1:{port}/mcp", json={}, headers=headers)
+            ).status_code == 401
+        # as main does: the lock is the launcher's, not run_app's
+        lock = instance_module.try_lock(instance)
         assert await asyncio.to_thread(stop_running, instance, secret, timeout=0.3) == "timeout"
         await asyncio.wait_for(task, 10)  # the /quit of stop_running ended it
         lock.release()
@@ -239,7 +269,8 @@ def test_include_is_entered_on_start(tmp_path, capsys):
 
 
 def test_a_broken_own_file_is_a_config_error(tmp_path, capsys):
-    with socket.create_server(("127.0.0.1", 0)) as busy:  # were the file taken, the start would still fail
+    # were the file taken, the start would still fail
+    with socket.create_server(("127.0.0.1", 0)) as busy:
         config = config_file(tmp_path, port=busy.getsockname()[1], extra="nonsense = 1\n")
         assert main(str(config), None, browser=False) == 2
     assert "config error: unknown key: nonsense" in capsys.readouterr().err
@@ -279,7 +310,9 @@ def test_an_unwritable_app_json_names_the_file(tmp_path, capsys):
 async def test_neither_token_nor_question_is_logged(tmp_path, caplog, capfd):
     caplog.set_level(logging.DEBUG)
     new = {"question": "Secret question?", "about": "", "chat": "c1"}
-    instance, secret, port, task = await started(tmp_path, {"questions": []}, {"again": [], "new": [new]})
+    instance, secret, port, task = await started(
+        tmp_path, {"questions": []}, {"again": [], "new": [new]}
+    )
     token = McpToken(instance).value
     try:
         async with Client(f"http://127.0.0.1:{port}/mcp", auth=token) as mcp:
@@ -288,7 +321,9 @@ async def test_neither_token_nor_question_is_logged(tmp_path, caplog, capfd):
         await stopped(instance, secret, task)
     out, err = capfd.readouterr()
     assert "colliculus: http://127.0.0.1" in out
-    logged = [record.getMessage() for record in caplog.records if record.name.startswith("colliculus")]
+    logged = [
+        record.getMessage() for record in caplog.records if record.name.startswith("colliculus")
+    ]
     for text in (*logged, out, err):
         assert token not in text and secret not in text and "Secret question" not in text
     assert not [r for r in caplog.records if token in r.getMessage()]

@@ -17,8 +17,16 @@ def config(tmp_path, monkeypatch):
     path = tmp_path / "own" / "colliculus.toml"
     path.parent.mkdir()
     path.write_text('include = "../spine.toml"\n', encoding="utf-8")
-    found = {"questions": [{"id": "", "question": "Better drill by now?", "about": "", "chats": ["1", "2", "3"]}]}
-    monkeypatch.setattr(runner.Runner.__init__, "__defaults__", (lambda llm: FakeModel(found, {"again": [], "new": []}),))
+    found = {
+        "questions": [
+            {"id": "", "question": "Better drill by now?", "about": "", "chats": ["1", "2", "3"]}
+        ]
+    }
+    monkeypatch.setattr(
+        runner.Runner.__init__,
+        "__defaults__",
+        (lambda llm: FakeModel(found, {"again": [], "new": []}),),
+    )
     return path
 
 

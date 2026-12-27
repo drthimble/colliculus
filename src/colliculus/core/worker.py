@@ -1,6 +1,7 @@
-"""The run in the background: a thread looks every few minutes whether something is due, and at once when the user asks
-for a run. It is a daemon: a call to the language model may take minutes, and quitting the app does not wait for it.
-Nothing is lost by that, each packet of a run is stored as a whole or not at all."""
+"""The run in the background: a thread looks every few minutes whether something is due, and at once
+when the user asks for a run. It is a daemon: a call to the language model may take minutes, and
+quitting the app does not wait for it. Nothing is lost by that, each packet of a run is stored as a
+whole or not at all."""
 
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ INTERVAL = 300.0  # seconds between two looks; each reads the whole wiki
 class Worker:
     def __init__(self, runner: Runner, *, interval: float = INTERVAL) -> None:
         self.runner = runner
-        self.trouble: str | None = None  # what the last look lacked: a SpineError's code, or "config"
+        # what the last look lacked: a SpineError's code, or "config"
+        self.trouble: str | None = None
         self._interval = interval
         self._wanted = False  # asked for, not begun
         self._active = False  # looking or running because of it
@@ -70,7 +72,8 @@ class Worker:
             self.trouble = "config"
         except Busy:
             pass
-        except Exception as exc:  # the thread must live on; the text of an error may hold a question
+        except Exception as exc:
+            # the thread must live on; the text of an error may hold a question
             if not self._stopped:
                 log.error("the run failed: %s", type(exc).__name__)
         finally:

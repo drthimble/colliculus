@@ -1,6 +1,7 @@
-"""The run: what is due, in which order, one at a time. First what is deleted in Spine is forgotten, then the answers
-bring their follow-up questions, then the whole history is searched for recurring questions, the new chats are read and
-the text on the user's taste is cared for. Each way stands for itself: one that fails stops no other."""
+"""The run: what is due, in which order, one at a time. First what is deleted in Spine is forgotten,
+then the answers bring their follow-up questions, then the whole history is searched for recurring
+questions, the new chats are read and the text on the user's taste is cared for. Each way stands for
+itself: one that fails stops no other."""
 
 from __future__ import annotations
 
@@ -29,7 +30,8 @@ log = logging.getLogger(__name__)
 ENOUGH_CHATS = 10
 LONGEST_WAIT = timedelta(days=3)
 ANSWER_REST = timedelta(hours=1)  # the talk about it may still go on
-RETRY = (timedelta(hours=1), timedelta(hours=4), timedelta(days=1))  # after one failed run, two in a row, more
+# after one failed run, two in a row, more
+RETRY = (timedelta(hours=1), timedelta(hours=4), timedelta(days=1))
 LAST, FAILURES = "last_run", "failures"
 
 
@@ -52,7 +54,11 @@ class Runner:
     """`folder` is the instance's; the user's taste lies in its folder taste/."""
 
     def __init__(
-        self, config: Callable[[], Config], store: Store, folder: Path, model: Callable[[LLMConfig], Model] = Model
+        self,
+        config: Callable[[], Config],
+        store: Store,
+        folder: Path,
+        model: Callable[[LLMConfig], Model] = Model,
     ) -> None:
         self.config = config
         self.store = store
@@ -79,7 +85,8 @@ class Runner:
         return self._due(self._look(now), now)
 
     def ready(self, now: datetime) -> bool:
-        """Whether the last failure is long enough ago to try again: the longer it goes on, the longer the wait."""
+        """Whether the last failure is long enough ago to try again: the longer it goes on, the
+        longer the wait."""
         last, failures = self.last(), int(self.store.get_meta(FAILURES) or 0)
         if last is None or not failures:
             return True
@@ -95,30 +102,39 @@ class Runner:
     def _look(self, now: datetime) -> WikiRead:
         """Read the wiki and note what is new in it."""
         wiki = read_wiki(self.spine().home)
-        # A chat whose file still lacks the user's questions counts as new only once Spine has written it anew.
+        # A chat whose file still lacks the user's questions counts as new only once Spine has
+        # written it anew.
         self.store.notice([chat for chat in wiki.chats if chat.asked is not None], now.isoformat())
         return wiki
 
     def _due(self, wiki: WikiRead, now: datetime) -> set[str]:
         due = set()
-        if any(now - datetime.fromisoformat(answer.date) >= ANSWER_REST for _, answer in self.store.pending()):
+        if any(
+            now - datetime.fromisoformat(answer.date) >= ANSWER_REST
+            for _, answer in self.store.pending()
+        ):
             due.add("answers")
         scanned = self.store.get_meta(SCANNED)
         weeks = timedelta(weeks=self.config().recurring_every_weeks)
-        if self._history(wiki.chats, now) and (scanned is None or now - datetime.fromisoformat(scanned) >= weeks):
+        if self._history(wiki.chats, now) and (
+            scanned is None or now - datetime.fromisoformat(scanned) >= weeks
+        ):
             due.add("recurring")
         waiting = self.store.waiting()
         since = list(waiting.values())
         first = self.store.get_meta(LAST) is None
         if since and (
-            first or len(since) >= ENOUGH_CHATS or now - min(map(datetime.fromisoformat, since)) >= LONGEST_WAIT
+            first
+            or len(since) >= ENOUGH_CHATS
+            or now - min(map(datetime.fromisoformat, since)) >= LONGEST_WAIT
         ):
             due.add("news")
         return due
 
     def _history(self, chats: Sequence[Chat], now: datetime) -> list[Chat]:
-        """The chats to search for recurring questions, all of them the first time; none while most of them are from before Spine noted the user's
-        questions: a search now would find little and only come back in weeks."""
+        """The chats to search for recurring questions, all of them the first time; none while most
+        of them are from before Spine noted the user's questions: a search now would find little and
+        only come back in weeks."""
         months = self.config().recurring_months
         years, month = divmod(now.year * 12 + now.month - 1 - months, 12)
         start = f"{years:04}-{month + 1:02}-{now.day:02}"
@@ -128,7 +144,8 @@ class Runner:
         return noted if 2 * len(noted) >= len(history) else []
 
     def run(self, now: datetime, *, everything: bool = False) -> Report:
-        """Do what is due, or `everything`. Busy when a run is under way, SpineError when Spine lacks something."""
+        """Do what is due, or `everything`. Busy when a run is under way, SpineError when Spine
+        lacks something."""
         if not self._lock.acquire(blocking=False):
             raise Busy
         try:
@@ -143,10 +160,16 @@ class Runner:
         if wiki.chats and not wiki.unreadable:
             self.store.forget_missing([chat.chat_id for chat in wiki.chats])
         elif wiki.unreadable:
-            log.warning("%d files of the wiki cannot be read; nothing is tidied up", len(wiki.unreadable))
+            log.warning(
+                "%d files of the wiki cannot be read; nothing is tidied up", len(wiki.unreadable)
+            )
         model, tally, errors = self.model(spine.llm), LLMTally(), []
         # Read anew for every call: the first run takes an hour, and the user may sort meanwhile.
-        texts = {"likes": lambda: read_taste(self.taste), "language": spine.language, "tally": tally}
+        texts = {
+            "likes": lambda: read_taste(self.taste),
+            "language": spine.language,
+            "tally": tally,
+        }
         at = now.isoformat()
         cooled = None if everything else (now - ANSWER_REST).isoformat()
 
@@ -155,16 +178,21 @@ class Runner:
                 outcome = work()
             except LLMCallError as exc:
                 outcome = Outcome(errors=[str(exc)])
-            except Exception as exc:  # one way must not stop the others; its text may hold a question
+            except Exception as exc:
+                # one way must not stop the others; its text may hold a question
                 log.error("%s failed: %s", name, type(exc).__name__)
                 outcome = Outcome(errors=[f"{name}: internal error ({type(exc).__name__})"])
             errors.extend(outcome.errors)
             return outcome
 
-        settled = way("answers", lambda: follow_up(self.store, model, now=at, before=cooled, **texts))
+        settled = way(
+            "answers", lambda: follow_up(self.store, model, now=at, before=cooled, **texts)
+        )
         found = news = Outcome()
         if "recurring" in due and (history := self._history(wiki.chats, now)):
-            found = way("recurring", lambda: find_recurring(self.store, model, history, now=at, **texts))
+            found = way(
+                "recurring", lambda: find_recurring(self.store, model, history, now=at, **texts)
+            )
         before = len(self.store.waiting())
         if "news" in due:
             news = way("news", lambda: read_news(self.store, model, wiki.chats, now=at, **texts))
@@ -181,7 +209,9 @@ class Runner:
         )
         with self.store.transaction():
             self.store.set_meta(LAST, json.dumps({"at": at, "report": asdict(report)}))
-            self.store.set_meta(FAILURES, str(int(self.store.get_meta(FAILURES) or 0) + 1 if errors else 0))
+            self.store.set_meta(
+                FAILURES, str(int(self.store.get_meta(FAILURES) or 0) + 1 if errors else 0)
+            )
         log.info("run: %s", report)
         return report
 

@@ -1,7 +1,7 @@
-"""The instance folder: one folder holds a colliculus.toml and what the app keeps next to it (colliculus.db, secrets/,
-logs/, taste/, app.json, app.lock). Without --config the app uses a folder of the user (default_home) and creates it
-with a minimal colliculus.toml; with --config the folder of that file is the instance, so the app and `colli run`
-can point at the same one."""
+"""The instance folder: one folder holds a colliculus.toml and what the app keeps next to it
+(colliculus.db, secrets/, logs/, taste/, app.json, app.lock). Without --config the app uses a folder
+of the user (default_home) and creates it with a minimal colliculus.toml; with --config the folder
+of that file is the instance, so the app and `colli run` can point at the same one."""
 # Counterparts: Spine's spine_app/instance.py and Thalamus' src/thalamus/app/instance.py.
 # The same pattern, adapted to each side: a change to what they share goes to all.
 
@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
-# The lock of try_lock, chosen once: a lock of the first byte with msvcrt on Windows, flock on POSIX; _HELD is the
-# error _lock_now raises when another holder has the lock.
+# The lock of try_lock, chosen once: a lock of the first byte with msvcrt on Windows, flock on
+# POSIX; _HELD is the error _lock_now raises when another holder has the lock.
 if os.name == "nt":
     import msvcrt
 
@@ -64,11 +64,14 @@ class InstanceError(Exception):
 
 
 def default_home(
-    *, platform: str = sys.platform, env: Mapping[str, str] = os.environ, user_home: Path | None = None
+    *,
+    platform: str = sys.platform,
+    env: Mapping[str, str] = os.environ,
+    user_home: Path | None = None,
 ) -> Path:
-    """The user's instance folder: below Application Support on macOS, in %LOCALAPPDATA% on Windows (not the roaming
-    %APPDATA%, which may lie on a network share, where SQLite's WAL mode fails), in $XDG_DATA_HOME or ~/.local/share
-    elsewhere. `user_home` defaults to the user's home folder."""
+    """The user's instance folder: below Application Support on macOS, in %LOCALAPPDATA% on Windows
+    (not the roaming %APPDATA%, which may lie on a network share, where SQLite's WAL mode fails), in
+    $XDG_DATA_HOME or ~/.local/share elsewhere. `user_home` defaults to the user's home folder."""
     if user_home is None:
         user_home = Path.home()
     if platform == "darwin":
@@ -110,29 +113,30 @@ class Instance:
 
     @property
     def app_lock(self) -> Path:
-        """The file of try_lock. It is never deleted: deleting it while one start holds it would let the next start
-        lock a new file beside it."""
+        """The file of try_lock. It is never deleted: deleting it while one start holds it would let
+        the next start lock a new file beside it."""
         return self.home / "app.lock"
 
     @property
     def instance_id(self) -> str:
-        """12 hex characters derived from the folder's resolved path: stable across starts, and different for two
-        instances on one machine."""
+        """12 hex characters derived from the folder's resolved path: stable across starts, and
+        different for two instances on one machine."""
         return hashlib.sha256(str(self.home.resolve()).encode()).hexdigest()[:12]
 
 
 def minimal_config(home: Path) -> str:
-    """The first colliculus.toml of the instance folder `home`: it includes the spine.toml of Spine's own instance
-    folder beside it, if there is one."""
+    """The first colliculus.toml of the instance folder `home`: it includes the spine.toml of
+    Spine's own instance folder beside it, if there is one."""
     spine = home.parent / "spine" / "spine.toml"
     include = f"include = {json.dumps(str(spine), ensure_ascii=False)}\n" if spine.is_file() else ""
     return MINIMAL_CONFIG.format(include=include)
 
 
 def locate_instance(config: str | None, *, home: Path | None = None) -> Instance:
-    """The instance open_instance opens, with the same paths, but nothing is created: the file at `config` (~
-    expanded, resolved) must exist (else an InstanceError, as with open_instance), and without `config` the folder
-    `home` (by default default_home()) need not. `config` and `home` together are a ValueError."""
+    """The instance open_instance opens, with the same paths, but nothing is created: the file at
+    `config` (~ expanded, resolved) must exist (else an InstanceError, as with open_instance), and
+    without `config` the folder `home` (by default default_home()) need not. `config` and `home`
+    together are a ValueError."""
     if config is not None and home is not None:
         raise ValueError("an instance takes config or home, not both")
     if config is not None:
@@ -150,16 +154,20 @@ def locate_instance(config: str | None, *, home: Path | None = None) -> Instance
 
 
 def open_instance(config: str | None, *, home: Path | None = None) -> Instance:
-    """The instance of the config file at `config` (~ expanded, resolved), whose folder is the instance; a `config`
-    that is no file is an InstanceError. Without `config`, the folder `home` (by default default_home()), created
-    with a colliculus.toml holding MINIMAL_CONFIG unless it has one: an existing colliculus.toml is left as it is.
-    Either way secrets/ (mode 0o700 when created), logs/ are created. `config` and `home` together are a
-    ValueError."""
+    """The instance of the config file at `config` (~ expanded, resolved), whose folder is the
+    instance; a `config` that is no file is an InstanceError. Without `config`, the folder `home`
+    (by default default_home()), created with a colliculus.toml holding MINIMAL_CONFIG unless it has
+    one: an existing colliculus.toml is left as it is. Either way secrets/ (mode 0o700 when
+    created), logs/ are created. `config` and `home` together are a ValueError."""
     instance = locate_instance(config, home=home)
     if config is None:
         instance.home.mkdir(parents=True, exist_ok=True)
-        # "x" creates the file only if it is missing: a colliculus.toml written meanwhile is never overwritten.
-        with contextlib.suppress(FileExistsError), open(instance.config_path, "x", encoding="utf-8") as fh:
+        # "x" creates the file only if it is missing: a colliculus.toml written meanwhile is never
+        # overwritten.
+        with (
+            contextlib.suppress(FileExistsError),
+            open(instance.config_path, "x", encoding="utf-8") as fh,
+        ):
             fh.write(minimal_config(instance.home))
     instance.secrets_dir.mkdir(mode=0o700, exist_ok=True)
     instance.logs_dir.mkdir(exist_ok=True)
@@ -167,8 +175,8 @@ def open_instance(config: str | None, *, home: Path | None = None) -> Instance:
 
 
 class InstanceLock:
-    """The lock of one instance, held through an open file descriptor of its app.lock. release() unlocks and closes
-    it; the end of the process releases it as well, also by a crash."""
+    """The lock of one instance, held through an open file descriptor of its app.lock. release()
+    unlocks and closes it; the end of the process releases it as well, also by a crash."""
 
     def __init__(self, fd: int) -> None:
         self._fd: int | None = fd
@@ -190,11 +198,11 @@ class InstanceLock:
 
 
 def try_lock(instance: Instance) -> InstanceLock | None:
-    """The lock of `instance`, without waiting: app.lock is opened (created with mode 0o600) and locked exclusively,
-    with flock on POSIX and a lock of its first byte on Windows. None when another holder has it; a lock is held per
-    open file, so a second try_lock in the same process is None as well. Any other OSError rises. The descriptor is
-    not inheritable (os.open's default, PEP 446): a child process of the app does not keep the lock once the app
-    ends."""
+    """The lock of `instance`, without waiting: app.lock is opened (created with mode 0o600) and
+    locked exclusively, with flock on POSIX and a lock of its first byte on Windows. None when
+    another holder has it; a lock is held per open file, so a second try_lock in the same process is
+    None as well. Any other OSError rises. The descriptor is not inheritable (os.open's default, PEP
+    446): a child process of the app does not keep the lock once the app ends."""
     fd = os.open(instance.app_lock, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         _lock_now(fd)
@@ -208,12 +216,13 @@ def try_lock(instance: Instance) -> InstanceLock | None:
 
 
 def load_or_create_secret(instance: Instance) -> str:
-    """The app's secret from secrets/app.secret, without surrounding whitespace. A missing file is created with a new
-    secrets.token_urlsafe(32): written to a draft of its own (mode 0o600 on POSIX) and linked into place, so that it
-    never overwrites one that appeared meanwhile and no reader sees it half written. When another start of the
-    instance created it first, its secret counts. An empty file is an InstanceError, since an empty secret would let
-    anyone in, and so is one that is no UTF-8 text, and one that reads as missing yet blocks the link into place
-    twice in a row (a dangling symlink). Messages name the file, never the secret."""
+    """The app's secret from secrets/app.secret, without surrounding whitespace. A missing file is
+    created with a new secrets.token_urlsafe(32): written to a draft of its own (mode 0o600 on
+    POSIX) and linked into place, so that it never overwrites one that appeared meanwhile and no
+    reader sees it half written. When another start of the instance created it first, its secret
+    counts. An empty file is an InstanceError, since an empty secret would let anyone in, and so is
+    one that is no UTF-8 text, and one that reads as missing yet blocks the link into place twice in
+    a row (a dangling symlink). Messages name the file, never the secret."""
     path = instance.secret_path
     # Two rounds: the second reads the secret another start linked into place meanwhile.
     for _ in range(2):
@@ -236,10 +245,10 @@ def load_or_create_secret(instance: Instance) -> str:
 
 
 def _create_secret(path: Path) -> str | None:
-    """A new secret, written to a draft beside `path` and hard linked to `path`; None when `path` exists by then (two
-    first starts at once: the other one was quicker). The draft is removed either way, as far as it can be: on
-    Windows a virus scanner may hold it open, and a draft left behind must not fail a start whose secret is in
-    place."""
+    """A new secret, written to a draft beside `path` and hard linked to `path`; None when `path`
+    exists by then (two first starts at once: the other one was quicker). The draft is removed
+    either way, as far as it can be: on Windows a virus scanner may hold it open, and a draft left
+    behind must not fail a start whose secret is in place."""
     secret = secrets.token_urlsafe(32)
     draft = path.with_name(f".{path.name}.{secrets.token_hex(8)}")
     fd = os.open(draft, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -256,8 +265,10 @@ def _create_secret(path: Path) -> str | None:
 
 
 def health_proof(secret: str, nonce: str) -> str:
-    """The app's answer to the challenge `nonce` (HEALTH_NONCE) of GET /health: HMAC-SHA256 with the app's `secret`
-    over "colliculus health <nonce>", as hex. It shows the launcher that the server on the port of app.json holds the
-    instance's secret, without showing the secret; the instance id alone is no proof, anyone can compute it from the
-    folder."""
-    return hmac.new(secret.encode("utf-8"), b"colliculus health " + nonce.encode("ascii"), hashlib.sha256).hexdigest()
+    """The app's answer to the challenge `nonce` (HEALTH_NONCE) of GET /health: HMAC-SHA256 with the
+    app's `secret` over "colliculus health <nonce>", as hex. It shows the launcher that the server
+    on the port of app.json holds the instance's secret, without showing the secret; the instance id
+    alone is no proof, anyone can compute it from the folder."""
+    return hmac.new(
+        secret.encode("utf-8"), b"colliculus health " + nonce.encode("ascii"), hashlib.sha256
+    ).hexdigest()

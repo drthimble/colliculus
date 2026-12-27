@@ -1,4 +1,5 @@
-"""The session of one start: start URL, health check, quitting, language, sidebar and the frame of every page."""
+"""The session of one start: start URL, health check, quitting, language, sidebar and the frame of
+every page."""
 
 import re
 from pathlib import Path
@@ -26,7 +27,10 @@ async def test_start_sets_cookie_and_hides_key(web):
     assert r.status_code == 303 and r.headers["location"] == "/questions"
     cookie = r.headers["set-cookie"]
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Max-Age=31536000" in cookie
-    assert cookie.startswith(f"{cookie_name(state.instance)}={state.token};") and state.secret not in cookie
+    assert (
+        cookie.startswith(f"{cookie_name(state.instance)}={state.token};")
+        and state.secret not in cookie
+    )
     r = await client.get("/done")
     assert r.status_code == 200
 
@@ -52,7 +56,8 @@ async def test_quit_shuts_down_after_the_page(web, login, post):
     await login(client, state)
     state.shutdown.assert_not_called()
     page = (await client.get("/done")).text
-    assert 'title="Quits Colliculus: the pages and /mcp for your agents."' in page  # more than this page
+    # more than this page
+    assert 'title="Quits Colliculus: the pages and /mcp for your agents."' in page
     r = await post(client, "/quit")
     assert r.status_code == 200 and "Colliculus has quit" in r.text
     state.shutdown.assert_called_once_with()
@@ -68,7 +73,9 @@ async def test_language_from_cookie_and_header(web, login, post):
     r = await post(client, "/language", {"lang": "de", "next": "/connect"})
     assert r.status_code == 303 and r.headers["location"] == "/connect"
     cookie = r.headers["set-cookie"]
-    assert cookie.startswith(f"{language_cookie(state.instance)}=de;") and "SameSite=Strict" in cookie
+    assert (
+        cookie.startswith(f"{language_cookie(state.instance)}=de;") and "SameSite=Strict" in cookie
+    )
     r = await client.get("/done", headers={"Accept-Language": "en"})  # the cookie wins
     assert '<html lang="de">' in r.text and "Verbinden" in r.text
     assert (await post(client, "/language", {"lang": "fr"})).status_code == 400
@@ -104,14 +111,28 @@ async def test_brand_and_nav(web, login):
     page = (await client.get("/connect", headers={"Accept-Language": "de"})).text
     assert "<b>Colliculus</b>" in page and "lokal" in page
     # the day icon light, the painted night logo dark (base.css scales and frames them)
-    assert ('<picture><source srcset="/static/colliculus-logo.svg" media="(prefers-color-scheme: dark)">'
-            '<img class="logo" src="/static/colliculus-day.svg" alt=""></picture>') in page
-    # base.css (shared with Spine) first: app.css builds on its tokens, and a rule of the same weight wins when later
-    assert re.findall(r'<link rel="stylesheet" href="([^"]+)">', page) == ["/static/base.css", "/static/app.css"]
-    assert '<link rel="icon" href="/static/colliculus.ico" sizes="32x32">' in page  # for browsers without SVG favicons
-    assert '<link rel="icon" href="/static/colliculus-favicon.svg" type="image/svg+xml">' in page  # day or night itself
+    assert (
+        '<picture><source srcset="/static/colliculus-logo.svg" media="(prefers-color-scheme: dark)">'
+        '<img class="logo" src="/static/colliculus-day.svg" alt=""></picture>'
+    ) in page
+    # base.css (shared with Spine) first: app.css builds on its tokens, and a rule of the same
+    # weight wins when later
+    assert re.findall(r'<link rel="stylesheet" href="([^"]+)">', page) == [
+        "/static/base.css",
+        "/static/app.css",
+    ]
+    # for browsers without SVG favicons
+    assert '<link rel="icon" href="/static/colliculus.ico" sizes="32x32">' in page
+    # day or night itself
+    assert '<link rel="icon" href="/static/colliculus-favicon.svg" type="image/svg+xml">' in page
     nav = re.search(r'<nav class="nav">(.*?)</nav>', page, re.DOTALL).group(1)
-    assert re.findall(r'href="([^"]+)"', nav) == ["/questions", "/done", "/taste", "/connect", "/settings"]
+    assert re.findall(r'href="([^"]+)"', nav) == [
+        "/questions",
+        "/done",
+        "/taste",
+        "/connect",
+        "/settings",
+    ]
     assert re.findall(r'class="on" aria-current="page" href="([^"]+)"', nav) == ["/connect"]
     assert "Beenden" in page and 'name="next" value="/connect"' in page
 
@@ -146,7 +167,9 @@ def test_every_colour_is_a_token():
     colour = re.compile(r"(?<![&\w\"'/])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b"
                         r"|\brgba?\(|\bhsla?\(|:\s*(?:white|black)\b(?!-)")
     roots = re.compile(r":root\{[^}]*\}")
-    found = {path.name: colour.findall(roots.sub("", path.read_text(encoding="utf-8"))) for path in files}
+    found = {
+        path.name: colour.findall(roots.sub("", path.read_text(encoding="utf-8"))) for path in files
+    }
     assert {name: hits for name, hits in found.items() if hits} == {}
     assert colour.findall("a{color:white}") and not colour.findall('<a href="#add">&#160;')
 
@@ -156,7 +179,10 @@ def test_every_colour_is_a_token():
         light, dark = re.findall(r":root\{([^}]*)\}", text)
         return [dict(re.findall(r"(--[\w-]+):([^;]+)", block)) for block in (light, dark)]
 
-    base, bye = ((web / name).read_text(encoding="utf-8") for name in ("static/base.css", "templates/bye.html"))
+    base, bye = (
+        (web / name).read_text(encoding="utf-8")
+        for name in ("static/base.css", "templates/bye.html")
+    )
     for text in (base, bye):
         assert "color-scheme:light dark" in text and "@media (prefers-color-scheme:dark){" in text
     # Every page (bye.html too) tells the browser before the stylesheet comes, so it does not

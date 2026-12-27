@@ -1,5 +1,6 @@
-"""What Colliculus needs of Spine's spine.toml: the home wiki's folder and the language model of [enrich]. Spine owns
-that file and may add keys and blocks at any time, so everything else is passed over without a word."""
+"""What Colliculus needs of Spine's spine.toml: the home wiki's folder and the language model of
+[enrich]. Spine owns that file and may add keys and blocks at any time, so everything else is passed
+over without a word."""
 
 from __future__ import annotations
 
@@ -10,19 +11,21 @@ from typing import Any
 
 from colliculus.core.config import SAMPLING, Config, ConfigError, anchored, read_toml
 
-LANGUAGES = {"de": "German", "en": "English"}  # Spine's shipped language packs; another id goes into the prompt as it is
+# Spine's shipped language packs; another id goes into the prompt as it is
+LANGUAGES = {"de": "German", "en": "English"}
 TIMEOUT = 900.0
 MAX_OUTPUT_TOKENS = 8192
 ROOM_TO_THINK = 32768  # the least max_output_tokens of a model that thinks: its thoughts count
-# How an extra_body turns a model's thinking off (Spine's spine/enrich/thinking_off.json). For summaries that is right;
-# finding questions got much worse without: three recurring ones instead of eleven.
+# How an extra_body turns a model's thinking off (Spine's spine/enrich/thinking_off.json). For
+# summaries that is right; finding questions got much worse without: three recurring ones instead of
+# eleven.
 THINKING_OFF = {"chat_template_kwargs": {"enable_thinking": False, "thinking": False}}
 NO_EFFORT = ("none", "minimal")
 
 
 class SpineError(Exception):
-    """Something is missing in Spine; `code` says what: no_include, unreadable, no_home_wiki, home_missing, no_enrich
-    or no_key."""
+    """Something is missing in Spine; `code` says what: no_include, unreadable, no_home_wiki,
+    home_missing, no_enrich or no_key."""
 
     def __init__(self, code: str, text: str) -> None:
         super().__init__(text)
@@ -60,12 +63,20 @@ def read_spine(config: Config, environ: Mapping[str, str]) -> Spine:
     if not isinstance(enrich, dict):
         raise SpineError("no_enrich", "spine.toml has no [enrich]")
     language = str(enrich.get("language", "de"))
-    return Spine(home=home, language=LANGUAGES.get(language, language), llm=_llm(enrich, folder, config, environ))
+    return Spine(
+        home=home,
+        language=LANGUAGES.get(language, language),
+        llm=_llm(enrich, folder, config, environ),
+    )
 
 
 def _home(sinks: object, folder: Path) -> Path:
     tables = list(sinks.values()) if isinstance(sinks, dict) else []
-    wikis = [s for s in tables if isinstance(s, dict) and s.get("provider") == "wiki" and isinstance(s.get("repo"), str)]
+    wikis = [
+        s
+        for s in tables
+        if isinstance(s, dict) and s.get("provider") == "wiki" and isinstance(s.get("repo"), str)
+    ]
     marked = [s for s in wikis if s.get("home") is True] or (wikis if len(wikis) == 1 else [])
     if not marked:
         raise SpineError("no_home_wiki", "spine.toml has no home wiki")
@@ -75,7 +86,9 @@ def _home(sinks: object, folder: Path) -> Path:
     return home
 
 
-def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mapping[str, str]) -> LLMConfig:
+def _llm(
+    enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mapping[str, str]
+) -> LLMConfig:
     own = config.llm
     both = {**enrich, **own}
     if not isinstance(both.get("base_url"), str) or not isinstance(both.get("model"), str):
@@ -84,9 +97,14 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
     alone = own.keys() & {"base_url", "api_key_file", "api_key_env"}
     source, anchor = (own, config.path.parent) if alone else (enrich, folder)
     try:
-        timeout, room = float(both.get("timeout", TIMEOUT)), int(both.get("max_output_tokens", MAX_OUTPUT_TOKENS))
-    except (TypeError, ValueError):
-        raise SpineError("no_enrich", "[enrich] of spine.toml has a value that is no number") from None
+        timeout, room = (
+            float(both.get("timeout", TIMEOUT)),
+            int(both.get("max_output_tokens", MAX_OUTPUT_TOKENS)),
+        )
+    except TypeError, ValueError:
+        raise SpineError(
+            "no_enrich", "[enrich] of spine.toml has a value that is no number"
+        ) from None
     if config.thinking and "max_output_tokens" not in own:
         room = max(room, ROOM_TO_THINK)
     extra = both.get("extra_body")
@@ -110,7 +128,11 @@ def _thinking(extra: Mapping[str, Any]) -> dict[str, Any]:
         del kept["reasoning_effort"]
     for block, switches in THINKING_OFF.items():
         if isinstance(kept.get(block), dict):
-            kept[block] = {key: value for key, value in kept[block].items() if switches.get(key, ...) is not value}
+            kept[block] = {
+                key: value
+                for key, value in kept[block].items()
+                if switches.get(key, ...) is not value
+            }
             if not kept[block]:
                 del kept[block]
     return kept

@@ -11,8 +11,8 @@ cordless drill for me by now?"; "How do I change the bit?" and "Why does the dri
 not ask it. So go through the chats of each question once more and leave out every one that does not ask it.
 
 "question": in $language, general and short, the way a friend asks, addressing the user directly (in German: Du).
-"about": what matters to the user in it, half a sentence. "chats": the numbers of the chats in which they asked it, and
-only those. "id": the id of a question in <questions> when it is the same in essence, else "". Rather few certain ones
+"about": what matters to the user in it, half a sentence that calls the user "you" too. "chats": the numbers of the
+chats in which they asked it, and only those. "id": the id of a question in <questions> when it is the same in essence, else "". Rather few certain ones
 than many.
 
 What the user likes and dislikes:

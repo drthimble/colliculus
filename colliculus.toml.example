@@ -1,0 +1,31 @@
+# colliculus.toml: every key with its default. The app makes this file by itself and edits it on its page Settings; your
+# comments stay.
+
+# Spine's spine.toml: from there come the home wiki and the language model. A relative path starts at this file's folder.
+# include = "../spine/spine.toml"
+
+# "Later" hides a question for this many days.
+later_days = 14
+
+# How often all chats are searched for questions you keep coming back to, and how far back. The very first search reads
+# everything.
+recurring_every_weeks = 4
+recurring_months = 12
+
+# Let the language model think, also when Spine turned that off for its summaries: it finds clearly more questions.
+thinking = true
+
+[server]
+# "127.0.0.1": this computer only. "0.0.0.0": /mcp from containers and other computers too; the pages stay local.
+host = "127.0.0.1"
+port = 8750
+
+# A language model of its own instead of Spine's. Each key wins over the same key of [enrich] in spine.toml; with a
+# base_url of its own, Spine's key is never sent there.
+# [llm]
+# base_url = "http://localhost:11434/v1"
+# model = "name"
+# api_key_file = "secrets/llm.key"      # or api_key_env = "NAME"
+# max_output_tokens = 32768             # thinking counts; raise it when answers are cut off
+# timeout = 900
+# temperature = 0.6

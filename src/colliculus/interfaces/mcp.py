@@ -13,6 +13,7 @@ import fastmcp
 from fastmcp import FastMCP
 from fastmcp.server.auth import AccessToken, TokenVerifier
 
+from colliculus import __version__
 from colliculus.core.choose import activity, candidates
 from colliculus.core.config import ConfigError
 from colliculus.core.runner import Runner
@@ -65,6 +66,7 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     store = runner.store
     mcp = FastMCP(
         "colliculus",
+        version=__version__ or None,
         instructions=INSTRUCTIONS,
         auth=None if matches is None else _Verifier(matches),
         mask_error_details=True,

@@ -7,7 +7,8 @@ directions. Go on from what they said to what matters to them, what holds them b
 heater suits the greenhouse?" - it is only to overwinter lemons - "Isn't frost-free enough for the lemons?". Do not
 lecture, do not turn to technical detail, do not repeat a question of the chain. No question is a good answer, the more
 so the longer the chain. Write in $language like a friend, one or two short sentences, understood without the chain,
-addressing the user directly (in German: Du). "about": what matters to them in it, half a sentence.
+addressing the user directly (in German: Du). "about": what matters to them in it, half a
+sentence that calls them "you" too.
 
 What the user likes and dislikes:
 $taste

@@ -51,16 +51,18 @@ def first_run(runner, home, *dates):
     return runner.run(NOW)
 
 
-def test_the_first_run_reads_four_weeks_of_news_and_twelve_months_of_recurring(runner, home):
+def test_the_first_run_reads_every_chat_the_next_search_looks_back_twelve_months(runner, home):
     chats(home, "2025-08-01", "2025-10-01", "2026-08-01", "2026-09-01")
     seen = []
     runner.use(lambda s, u: seen.append(u) or NONE, lambda s, u: seen.append(u) or NO_NEWS)
     report = runner.run(NOW)
     recurring, news = seen
-    assert [f"Chat {n}" in recurring for n in (1, 2, 3, 4)] == [False, True, True, True]
-    assert [f"Chat {n}" in news for n in (1, 2, 3, 4)] == [False, False, False, True]
-    assert (report.chats, report.tokens_in, report.errors) == (1, 200, ())
+    assert [f"Chat {n}" in recurring for n in (1, 2, 3, 4)] == [f"Chat {n}" in news for n in (1, 2, 3, 4)] == [True] * 4
+    assert (report.chats, report.tokens_in, report.errors) == (4, 200, ())
     assert runner.due(NOW) == set()
+    runner.use(lambda s, u: seen.append(u) or NONE)
+    runner.run(NOW, everything=True)
+    assert [f"Chat {n}" in seen[-1] for n in (1, 2, 3, 4)] == [False, True, True, True]
 
 
 def test_due_by_number_by_age_and_by_weeks(runner, home, store):

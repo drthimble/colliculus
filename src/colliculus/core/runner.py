@@ -30,8 +30,7 @@ ENOUGH_CHATS = 10
 LONGEST_WAIT = timedelta(days=3)
 ANSWER_REST = timedelta(hours=1)  # the talk about it may still go on
 RETRY = timedelta(hours=1)  # after a failure
-FIRST_NEWS = timedelta(weeks=4)  # how far back the very first run reads chats one by one
-STARTED, LAST = "started_at", "last_run"
+LAST = "last_run"
 
 
 class Busy(Exception):
@@ -92,11 +91,6 @@ class Runner:
         """Read the wiki and note what is new in it."""
         wiki = read_wiki(self.spine().home)
         self.store.notice(wiki.chats, now.isoformat())
-        if wiki.chats and self.store.get_meta(STARTED) is None:
-            start = (now - FIRST_NEWS).date().isoformat()
-            with self.store.transaction():
-                self.store.mark_read([chat for chat in wiki.chats if chat.date < start])
-                self.store.set_meta(STARTED, now.isoformat())
         return wiki
 
     def _due(self, wiki: WikiRead, now: datetime) -> set[str]:
@@ -117,12 +111,13 @@ class Runner:
         return due
 
     def _history(self, chats: Sequence[Chat], now: datetime) -> list[Chat]:
-        """The chats to search for recurring questions; none while most of them are from before Spine noted the user's
+        """The chats to search for recurring questions, all of them the first time; none while most of them are from before Spine noted the user's
         questions: a search now would find little and only come back in weeks."""
         months = self.config().recurring_months
         years, month = divmod(now.year * 12 + now.month - 1 - months, 12)
         start = f"{years:04}-{month + 1:02}-{now.day:02}"
-        history = [chat for chat in chats if chat.date >= start]
+        first = self.store.get_meta(SCANNED) is None
+        history = [chat for chat in chats if first or chat.date >= start]
         noted = [chat for chat in history if chat.asked is not None]
         return noted if 2 * len(noted) >= len(history) else []
 

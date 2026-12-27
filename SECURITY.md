@@ -1,8 +1,23 @@
 # Security
 
-Please report a vulnerability to security@drthimble.com, not in a public issue.
+## Reporting a vulnerability
 
-Colliculus is meant for one person on their own computer. What protects it:
+Please do not report security problems in a public issue. Write to
+**security@drthimble.com** instead, with what you found, how to reproduce it and which version
+of Colliculus you use (`CHANGELOG.md` names the releases).
+
+This is a private project with best-effort support: I will answer as soon as I can, but I make no
+promise on response times, and there is no bug bounty. Once a fix is released, I am glad to name
+you in the changelog if you want.
+
+## Supported versions
+
+Only the latest release gets security fixes. A fix in Spine, Thalamus or Colliculus
+comes with a new Dr.Thimble build.
+
+## What protects it
+
+Colliculus is meant for one person on their own computer:
 
 - The pages answer only on `127.0.0.1` and `localhost`, to a browser that opened the start address
   with the app's key.

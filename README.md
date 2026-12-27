@@ -1,7 +1,7 @@
 # <img src="colliculus_app/web/static/colliculus-day.svg" alt="" width="72" align="absmiddle"> Colliculus
 
-Colliculus finds the questions worth asking in your own AI chats, keeps them, and lets them grow
-with your answers.
+**Colliculus finds the questions worth asking in your own AI chats**, keeps them, and lets them
+grow with your answers.
 
 If you talk a lot with AI assistants, some questions come up again and again, others are left lying,
 and a few you never said out loud: *Is there something better for me by now? Did I ever use what I
@@ -18,42 +18,50 @@ you have a moment, you ask your agent for one or two and talk about them.
 - **It stays with you.** One app for one person, on your computer. It never writes to a wiki or into
   Spine's files, and it talks to no one but your language model.
 
-## Spine, Thalamus and Dr.Thimble
+## Spine, Thalamus, Colliculus and Dr.Thimble
 
-[Spine](https://github.com/drthimble/spine) collects your chats with AI tools and writes them into
-wikis and memory banks; [Thalamus](https://github.com/drthimble/thalamus) lets your agents read
-them; Colliculus asks what is still open in them. It is part of
-[Dr.Thimble](https://github.com/drthimble/drthimble) and needs Spine; it works without Thalamus, as
-long as your agent reaches your notes in another way.
+[Spine](https://github.com/drthimble/spine) collects your chats with AI tools and writes them
+into Hindsight banks and git wikis; [Thalamus](https://github.com/drthimble/thalamus) is the MCP
+server that lets your agents read them, with a token and rights per agent;
+[Colliculus](https://github.com/drthimble/colliculus) finds the questions in them that are worth
+talking about, and your agent asks you; [Dr.Thimble](https://github.com/drthimble/drthimble)
+installs all three together. Colliculus needs Spine; it works without Thalamus,
+as long as your agent reaches your notes in another way.
+
+Colliculus reads the home wiki and the language model from Spine's `spine.toml` and writes into
+neither. Spine can start Colliculus, and Colliculus can start Spine.
 
 ## What you need besides
 
-- Spine with a language model and a home wiki. Its chat files must have the section **User
-  questions**, which newer versions of Spine write.
-- An agent that speaks MCP over HTTP, with access to your wikis or your memory as well, for instance
-  through Thalamus.
+| | For | Without it |
+|---|---|---|
+| **[Spine](https://github.com/drthimble/spine)** with a home wiki, in a version that writes the section **User questions** into its chat files | the chats the questions come from | Colliculus finds nothing |
+| **An LLM** (any OpenAI-compatible server); Spine's, unless you name another | finding questions, and what follows from an answer | the questions already found stay, no new ones come |
+| **An agent that speaks MCP over HTTP** and reads your wikis or your memory as well, for instance through Thalamus | talking about the questions | you can only sort them in the browser |
 
 ## Install
 
-[Dr.Thimble](https://github.com/drthimble/drthimble) installs Colliculus together with Spine and
-Thalamus. Then switch on **Start Colliculus with Spine** in Spine's settings, page **Data &
-instance**: it starts Colliculus and tells it where Spine lies.
+- **Users:** install [Dr.Thimble](https://github.com/drthimble/drthimble); it brings Colliculus along.
+  Then switch on **Start Colliculus with Spine** in Spine's settings, page **Data & instance**: it
+  starts Colliculus and tells it where Spine lies.
+- **From source:** with [uv](https://docs.astral.sh/uv/), pinned to the committed `uv.lock`
+  (Python 3.14 or later):
 
-From source, with Python 3.14 and [uv](https://docs.astral.sh/uv/), in this folder:
-
-```bash
-uv sync --locked
-```
+  ```bash
+  git clone https://github.com/drthimble/colliculus.git
+  cd colliculus
+  uv sync --locked
+  ```
 
 ## Quick start
 
 ```bash
-uv run colli app
+uv run colli app    # or just: colli app, when installed
 ```
 
 The browser opens. If Spine lies in its usual folder, Colliculus finds it by itself; otherwise start
-it once with `uv run colli app --include /path/to/spine.toml`. The first search reads all your chats and may take
-an hour; you can close the page meanwhile.
+it once with `colli app --include /path/to/spine.toml`. The first search reads all your chats and
+may take an hour; you can close the page meanwhile.
 
 Then connect your agent on the page **Access** ([docs/clients.md](docs/clients.md)) and ask it: *"Do
 you have a question for me?"*
@@ -89,11 +97,17 @@ uv run pytest -q
 uvx ruff check
 ```
 
-The tests need neither a language model nor the network. What changed in each release is in
+The tests need neither a language model nor the network.
+
+`main` holds the releases, work happens on `develop`. What changed in each release is in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## About this project
 
-Colliculus, Spine, Thalamus and Dr.Thimble are a private project by Dr. Thimo-Christian Göllnitz,
-largely written by AI agents. To report a security problem, see [SECURITY.md](SECURITY.md). Licensed
-under the [Apache License 2.0](LICENSE).
+Thalamus, Spine, Colliculus and Dr.Thimble are a private project by Dr. Thimo-Christian Göllnitz.
+Most of the code was written by AI coding agents (Claude Code), steered, reviewed and tested by me;
+the design documents behind that work are in
+[Dr.Thimble's repository](https://github.com/drthimble/drthimble/tree/main/docs/superpowers), in German.
+Support is best effort: issues are welcome, but there are no guarantees on response times, and I do
+not take outside contributions for now. To report a security problem, see
+[SECURITY.md](SECURITY.md). Licensed under the [Apache License 2.0](LICENSE).

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import page_head, note, fold, lacks %}
-{% from "_question.html" import follows, chats %}
+{% from "_question.html" import follows, chats, sides %}
 {% from "_run.html" import running %}
 {% block title %}{{ t("questions.title") }}{% endblock %}
 {# The page Questions (web.questions), top to bottom: what a button just did, what Spine lacks, the
@@ -10,15 +10,22 @@
 {% block main %}
 {% if said in ("later", "delete", "never") %}{{ note("ok", text=t("questions.marked_" ~ said)) }}
 {% elif said == "gone" %}{{ note("info", text=t("questions.gone")) }}{% endif %}
+{% if view.lists | length > 1 %}<div class="tabs" role="navigation" aria-label="{{ t('questions.lists') }}">
+  {%- for name in view.lists %}
+  <a href="/questions{% if name != view.lists[0] %}?wiki={{ name | urlencode }}{% endif %}"{% if name == view.wiki %} aria-current="page"{% endif %}>{{ t("questions.home") if name == view.lists[0] else name }}</a>
+  {%- endfor %}
+</div>{% endif %}
+{% set other = view.wiki != view.lists[0] %}
 {{ lacks(view) }}
 {% if busy %}{{ running() }}{% endif %}
 <div class="stack">
-<div class="help plain" data-help><p>{{ t("questions.help") }}</p></div>
+<div class="help plain" data-help><p>{{ t("questions.help_wiki") if other else t("questions.help") }}</p></div>
 {% for q in view.shown %}
 {% set from = [follows(q, view.parents)] %}
 {%- if q.asked_days %}{% set _ = from.append(t("questions.asked", count=q.asked_days | length, last=q.asked_days[-1] | day)) %}{% endif %}
 <article class="card question" id="{{ q.id }}" data-question="{{ q.id }}">
   <h3>{{ q.text }}</h3>
+  {{ sides(q) }}
   <div class="help plain">
     <p>{{ from | select | join(" · ") }}{% if q.topic %}<span class="chip" data-chip>{{ q.topic }}</span>{% endif %}<span class="chip" data-chip>{{ q.id }}</span></p>
     {% if q.answers %}<p>{{ t("questions.item.result", day=q.answers[-1].date | day, result=q.answers[-1].result or q.answers[-1].text) }}</p>{% endif %}
@@ -35,9 +42,9 @@
   </div>
 </article>
 {% else %}
-{% if not view.trouble and not view.unsummarized and not view.empty and not busy %}<section class="card"><div class="row"><div class="grow"><div class="t">{{ t("questions.empty") }}</div><div class="d list">{{ t("questions.empty_hint") }}</div></div></div></section>{% endif %}
+{% if not view.trouble and not view.unsummarized and not view.empty and not busy %}<section class="card"><div class="row"><div class="grow"><div class="t">{{ t("questions.empty") }}</div><div class="d list">{{ t("questions.empty_wiki") if other else t("questions.empty_hint") }}</div></div></div></section>{% endif %}
 {% endfor %}
-{% if view.more %}<div class="actions">{% if everything %}<a class="btn plain" href="/questions">{{ t("questions.fewer") }}</a>{% else %}<a class="btn plain" href="/questions?all=1">{{ t("questions.all") }}</a>{% endif %}</div>{% endif %}
+{% if view.more %}<div class="actions">{% if everything %}<a class="btn plain" href="/questions{% if other %}?wiki={{ view.wiki | urlencode }}{% endif %}">{{ t("questions.fewer") }}</a>{% else %}<a class="btn plain" href="/questions?all=1{% if other %}&amp;wiki={{ view.wiki | urlencode }}{% endif %}">{{ t("questions.all") }}</a>{% endif %}</div>{% endif %}
 {% if view.hidden %}
 {% call fold(t("questions.hidden"), card="hidden") %}
 {% for q in view.hidden %}

@@ -9,7 +9,7 @@ from colliculus.runner import Runner
 from colliculus.store import Store
 from colliculus.taste import read_taste, write_taste
 from colliculus_app.mcp import INSTRUCTIONS, build_server
-from tests.wiki_helpers import write_chat
+from tests.wiki_helpers import add_wiki, ask_about_shed, write_chat
 
 NOW = "2026-09-10T10:00:00+02:00"
 SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "http://llm.test"\nmodel = "m"\n'
@@ -189,3 +189,31 @@ async def test_later_works_although_the_own_file_is_broken(mcp):
     (id,) = fill(mcp, 1)
     (mcp.folder / "colliculus.toml").write_text("later_days = 0", encoding="utf-8")
     assert (await mcp.ask("mark_question", id=id, state="later"))["ok"] is True
+
+
+async def test_a_contradiction_comes_with_both_sides_and_the_order_to_check_them(mcp):
+    mcp.store.add("Drill?", "", [mcp.chats[0]], now=NOW)
+    plain = await mcp.ask("next_questions")
+    assert len(plain["rules"]) == 2 and "contradiction" not in plain["questions"][0]
+    add_wiki(mcp.folder, mcp.folder / "spine.toml", "full")
+    id = ask_about_shed(mcp.store, "full", mcp.folder / "full", NOW)
+    # a wiki the user has not chosen (or no longer) is not asked about
+    assert [q["question"] for q in (await mcp.ask("next_questions"))["questions"]] == ["Drill?"]
+    config = mcp.folder / "colliculus.toml"
+    config.write_text(
+        'contradictions = ["full"]\n' + config.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    both = await mcp.ask("next_questions")
+    assert {q["wiki"] for q in both["questions"]} == {"home", "full"}
+    answer = await mcp.ask("next_questions", wiki="full")
+    (question,) = answer["questions"]
+    assert question["id"] == id and "read both sources" in answer["rules"][-1]
+    assert question["contradiction"] == {
+        "subject": "Heating",
+        "claims": [
+            {"text": "It stays at 15 degrees.", "sources": [{"date": "2026-01-01", "title": "Glue", "path": "chats/2026/s-1.md"}]},
+            {"text": "No heating.", "sources": [{"date": "2026-02-01", "title": "Power bill", "path": "chats/2026/s-2.md"}]},
+        ],
+    }  # fmt: skip
+    note = (await mcp.ask("next_questions", wiki="nope"))["note"]
+    assert "home, full" in note

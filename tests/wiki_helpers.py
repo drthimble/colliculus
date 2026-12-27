@@ -77,3 +77,29 @@ def write_conflicts(wiki: Path, topic: str, *conflicts) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"topic": topic, "content": content}), encoding="utf-8")
     return path
+
+
+def add_wiki(folder: Path, spine_toml: Path, *names: str) -> None:
+    """Add wikis beside the home wiki in `folder`, each with one contradiction about a shed."""
+    text = spine_toml.read_text(encoding="utf-8")
+    text = text.replace('repo = "home"\n', 'repo = "home"\nhome = true\n', 1)
+    for name in names:
+        text += f'\n[sinks.{name}]\nprovider = "wiki"\nrepo = "{name}"\n'
+        write_chat(folder / name, "s:1", date="2026-01-01", title="Glue")
+        write_chat(folder / name, "s:2", date="2026-02-01", title="Power bill")
+        write_conflicts(
+            folder / name,
+            "diy/shed",
+            ("Heating", ("It stays at 15 degrees.", "2026/s-1"), ("No heating.", "2026/s-2")),
+        )
+    spine_toml.write_text(text, encoding="utf-8")
+
+
+def ask_about_shed(store, wiki: str, folder: Path, now: str) -> str:
+    """Make the contradiction of add_wiki a question, as a run does; its id."""
+    from colliculus.contradictions import Found, Outcome, Reply, _take, sync
+    from colliculus.taste import Taste
+
+    reply = Reply(questions=[Found(number=1, question="Heat the shed or not?", about="you")])
+    _take(store, wiki, reply, sync(store, wiki, folder), Taste("", "", ()), now, Outcome())
+    return store.questions(wiki=wiki)[0].id

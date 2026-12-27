@@ -13,6 +13,12 @@ a summary or a whole chat; questions made from those turned out to be about deta
   again, which adds their date to it, or bring a new one. A chat never changes the text of a
   question.
 
+- **Contradictions** come from other wikis than the home wiki, those you tick under **Settings ›
+  Contradictions**. Spine lists on their topic pages what is still open: statements that cannot both
+  hold. Each entry is judged once, as soon as it appears; what only you can decide becomes a
+  question, in a list of its own per wiki. When the entry leaves its page, a question you have not
+  answered leaves too.
+
 The very first search reads every chat. The app looks every five minutes whether something is due;
 **Search now** does everything at once.
 
@@ -29,6 +35,15 @@ those are taken instead, at once.
 
 An ordinary question is settled with its answer. A recurring one stays and comes back in the rhythm
 in which you asked it, after four weeks at the earliest.
+
+## Settling a contradiction
+
+Your agent gets both statements with their sources. It is told to read them and to look for anything
+newer before it asks, and then either proposes to close the question or puts both sides to you; you
+decide. Colliculus changes no wiki. Your talk comes back through Spine as a chat, and with it Spine
+takes the contradiction off the page and notes the change in the history; that takes the topic page
+prompt of Spine 2.3. A page a person wrote stays theirs to change. The question does not come back
+meanwhile, also when the page is worded anew.
 
 ## Choosing
 

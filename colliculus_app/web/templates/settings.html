@@ -24,6 +24,12 @@
 {% call card(t("settings.questions.title"), card="questions") %}
 <div class="row form"><fieldset>{% for key in settings %}<label class="field">{{ t("settings.questions." ~ key) }}<input type="number" name="{{ key }}" min="1" value="{{ values[key] }}"></label>{% endfor %}</fieldset></div>
 {% endcall %}
+{% if check.wikis %}
+{% call card(t("settings.contradictions.title"), card="contradictions") %}
+<div class="row form"><fieldset><input type="hidden" name="contradictions_shown" value="1">{% for name in check.wikis %}<label class="field check"><input type="checkbox" name="contradictions" value="{{ name }}"{% if name in values.contradictions %} checked{% endif %}> {{ name }}</label>{% endfor %}</fieldset></div>
+<div class="help" data-help><p>{{ t("settings.contradictions.hint") }}</p><p>{{ t("settings.contradictions.solve") }}</p></div>
+{% endcall %}
+{% endif %}
 {% call card(t("settings.llm.title"), card="llm") %}
 <div class="row">
 {% if own %}

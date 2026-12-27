@@ -1,13 +1,13 @@
 """The page Settings: which Spine Colliculus reads (shown, not edited: the start enters it,
-`--include`) and what comes from there, the three numbers, the address, and a language model of
-one's own. It edits colliculus.toml, keeping its comments; a value that is the default is left out
-of the file."""
+`--include`) and what comes from there, the three numbers, the wikis read for contradictions, the
+address, and a language model of one's own. It edits colliculus.toml, keeping its comments; a value
+that is the default is left out of the file."""
 
 from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from starlette.requests import Request
@@ -35,6 +35,7 @@ def _values(config: Config) -> dict[str, Any]:
     return {
         **{key: getattr(config, key) for key in SETTINGS},
         "thinking": config.thinking,
+        "contradictions": config.contradictions,
         "host": DEFAULT_HOST if config.host == "localhost" else config.host,
         "port": config.port,
         "base_url": config.llm.get("base_url", ""),
@@ -51,6 +52,7 @@ def _check(state: AppState) -> dict[str, Any]:
     noted = sum(chat.asked is not None for chat in wiki.chats)
     return {
         "home": spine.home.resolve(),
+        "wikis": list(spine.wikis),
         "chats": len(wiki.chats),
         "noted": noted,
         "model": spine.llm.model,
@@ -97,12 +99,14 @@ async def page(request: Request) -> Response:
 
 async def save(request: Request) -> Response:
     state = app_state(request)
-    form = {key: str(value).strip() for key, value in (await request.form()).items()}
-    typed = {**form, "thinking": "thinking" in form}
+    sent = await request.form()
+    form = {key: str(value).strip() for key, value in sent.items()}
+    ticked = tuple(str(name) for name in sent.getlist("contradictions"))
+    typed = {**form, "thinking": "thinking" in form, "contradictions": ticked}
     async with state.edit_lock:
         try:
             before = load_config(state.instance.config_path)
-            _store(state, form, before)
+            _store(state, form, ticked, before)
         except ConfigError as exc:
             return await _page(request, status=422, typed=typed, error=str(exc))
         after = load_config(state.instance.config_path)
@@ -110,7 +114,9 @@ async def save(request: Request) -> Response:
     return RedirectResponse(f"/settings?said={'restart' if moved else 'saved'}", status_code=303)
 
 
-def _store(state: AppState, form: Mapping[str, str], before: Config) -> None:
+def _store(
+    state: AppState, form: Mapping[str, str], ticked: Sequence[str], before: Config
+) -> None:
     host = form.get("host", DEFAULT_HOST)
     if host not in HOSTS:
         raise ConfigError("server.host: must be one of " + ", ".join(HOSTS))
@@ -118,6 +124,9 @@ def _store(state: AppState, form: Mapping[str, str], before: Config) -> None:
     for key, default in SETTINGS.items():
         changes[key] = _unless(_number(form, key), default)
     changes["thinking"] = _unless("thinking" in form, True)
+    if "contradictions_shown" in form:  # else the page had no wikis to tick
+        wikis = _check(state).get("wikis", [])
+        changes["contradictions"] = [name for name in ticked if name in wikis] or None
     changes["server.host"] = _unless(host, DEFAULT_HOST)
     changes["server.port"] = _number(form, "port", DEFAULT_PORT)
     changes["llm.base_url"] = form.get("base_url") or None

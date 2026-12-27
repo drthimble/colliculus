@@ -12,3 +12,8 @@
 <ul>{% for chat in question.evidence | reverse %}<li>{{ chat.title or chat.chat_id }} · {{ chat.date | day }}</li>{% endfor %}</ul>
 {% endcall %}{% endif %}
 {%- endmacro %}
+
+{# The sides of a contradiction, each with the days of its sources. #}
+{% macro sides(question) -%}
+{% if question.claims %}<ul>{% for claim in question.claims %}<li>{{ claim.text }} <span class="hint">{% for source in claim.sources if source.date %}{{ source.date | day }}{% if not loop.last %}, {% endif %}{% endfor %}</span></li>{% endfor %}</ul>{% endif %}
+{%- endmacro %}

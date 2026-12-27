@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from colliculus.taste import read_taste
+from tests.wiki_helpers import add_wiki, ask_about_shed
 
 NOW = "2026-05-10T10:00:00+02:00"
 
@@ -164,3 +165,27 @@ async def test_an_empty_wiki_and_an_unreadable_file_are_named(web, page):
         file.unlink()
     for path in ("/questions", "/settings"):
         assert "no chats yet" in await page(path)
+
+
+async def test_each_wiki_has_its_list(web, page, post):
+    state, client = web
+    folder = state.instance.home.parent
+    add(state, "Once?", 1)
+    add_wiki(folder, folder / "spine.toml", "full")
+    id = ask_about_shed(state.runner.store, "full", folder / "full", NOW)
+    text = await page("/questions")
+    assert shown(text) == ["Once?"] and 'class="tabs"' not in text
+    path = state.instance.config_path
+    path.write_text('contradictions = ["full"]\n' + path.read_text(encoding="utf-8"), encoding="utf-8")
+    text = await page("/questions")
+    assert shown(text) == ["Once?"] and 'href="/questions?wiki=full"' in text
+    text = html.unescape(await page("/questions?wiki=full"))
+    assert shown(text) == ["Heat the shed or not?"] and "It stays at 15 degrees." in text
+    assert "1 January 2026" in text and "Search" not in text
+    assert shown(await page("/questions?wiki=gone")) == ["Once?"]
+    response = await post(client, f"/questions/{id}", {"state": "later"})
+    assert response.headers["location"] == "/questions?wiki=full&said=later"
+    text = await page("/questions?wiki=full")
+    assert shown(text) == [] and "Put off" in text
+    response = await post(client, f"/questions/{id}/show")
+    assert response.headers["location"] == "/questions?wiki=full"

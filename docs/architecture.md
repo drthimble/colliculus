@@ -8,9 +8,11 @@ the chats, and what that costs, is in [how-it-works.md](how-it-works.md); every 
 
 ```
  Spine's spine.toml ─▶ home wiki (chat files, read only) ─▶ chats
+                   ├─▶ chosen wikis (data of the topic pages, read only)
                    └─▶ language model ◀──────────────┐        │
                                                      │        ▼
-              worker (every five minutes) ─▶ runner: answers, recurring, news, taste
+              worker (every five minutes) ─▶ runner: answers, recurring, news,
+                                                     │        contradictions, taste
                                                      │
                                                      ▼
                                  store (colliculus.db) and taste/ (three texts)
@@ -35,7 +37,7 @@ one `Store`, which lets one thread in at a time.
   **What you like**.
 - `runner.py`: one run, what is due and in which order; `worker.py`: the thread that starts it.
 - The ways to questions, each a prompt in `prompts/` and a check of the answer: `recurring.py`,
-  `news.py`, `followup.py`; what they share is in `material.py`.
+  `news.py`, `contradictions.py`, `followup.py`; what they share is in `material.py`.
 - `llm.py`: one JSON call with one repair round. `choose.py`: which question comes first.
 
 **The app** (`colliculus_app/`; see [app.md](app.md))
@@ -70,6 +72,9 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 - **Evidence**: the chats a question comes from; `asked` says whether the user asked it there.
 - **Recurring**: asked on three different days. Such a question stays after an answer and comes back
   in its **rhythm**.
+- **Contradiction**: an entry of a topic page whose sides cannot both hold (`conflict` in the code,
+  as in Spine); **judged** once the language model has said whether the user has to decide it.
+- **List**: the open questions of one wiki; `home` for those from the chats.
 - **Follow-up**: a question that came from the answer to another one, its **parent**.
 - **Put off**: hidden until a day, by **Later** or by its rhythm.
 - **Run** or, on the pages, **search**: one pass over what is due.

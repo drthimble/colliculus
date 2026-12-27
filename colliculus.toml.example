@@ -17,6 +17,10 @@ recurring_months = 12
 # more questions.
 thinking = true
 
+# Wikis, by the names of their sinks in spine.toml, whose topic pages are read for open
+# contradictions; each gets a list of questions of its own.
+contradictions = []
+
 [server]
 # "127.0.0.1": this computer only. "0.0.0.0": /mcp from containers and other computers too; the pages
 # stay local.

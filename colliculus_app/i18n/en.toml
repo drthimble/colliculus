@@ -130,6 +130,10 @@ marked_never = "Deleted, and never to be asked again. The list is under “What 
 hidden = "Put off"
 until = "until {day}"
 show_again = "Offer again"
+help_wiki = "What the topic pages of this wiki leave open: statements that cannot both hold. Your agent looks at both sides first and then asks you."
+lists = "Lists"
+home = "From your chats"
+empty_wiki = "New ones come when Spine finds contradictions on a topic page."
 
 [questions.asked]
 one = "asked once, on {last}"
@@ -247,6 +251,11 @@ title = "Questions"
 later_days = "“Later” means (days)"
 recurring_every_weeks = "Search for recurring questions every (weeks)"
 recurring_months = "and look back (months)"
+
+[settings.contradictions]
+title = "Contradictions"
+hint = "The wikis whose topic pages are read for open contradictions. Each has a list of its own on the page Questions."
+solve = "Colliculus changes no wiki: you say in the talk with your agent what holds, and Spine takes it from there."
 
 [settings.server]
 title = "Server"

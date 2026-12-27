@@ -11,6 +11,9 @@ files; with an older Spine, Colliculus finds nothing.
 - It finds questions in the chat files of Spine's home wiki: those you keep coming back to, over the
   last twelve months, and new ones from new chats. The first search reads every chat and may take an
   hour.
+- Contradictions, if you want them: tick a wiki under **Settings › Contradictions**, and what its topic
+  pages leave open becomes questions in a list of its own. Your agent reads both sides first. Best with
+  Spine 2.3, whose topic pages list only what is still open.
 - Your agent asks them, over MCP: it takes a question with what is known about it, looks into your
   notes first, and notes what came out of the talk. It proposes a web search, but is told never to
   start one by itself.
@@ -23,5 +26,3 @@ files; with an older Spine, Colliculus finds nothing.
   `colli app`.
 - It runs on your computer and talks to no one but your language model and the agents you connect.
   It writes neither to a wiki nor into Spine's files.
-
-Not yet: contradictions in your wikis, and wikis other than the home wiki.

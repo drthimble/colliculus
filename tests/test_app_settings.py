@@ -3,6 +3,7 @@ import os
 import stat
 
 from colliculus.config import load_config
+from tests.wiki_helpers import add_wiki
 
 FIELDS = {
     "later_days": "14", "recurring_every_weeks": "4", "recurring_months": "12", "thinking": "1", "host": "127.0.0.1",
@@ -148,3 +149,22 @@ async def test_removing_the_key_also_removes_a_variable(web, page, post):
     assert "Key set" in await page("/settings")
     await post(client, "/settings", data(state, base_url="http://o.test", key_drop="1"))
     assert "api_key_env" not in path.read_text(encoding="utf-8")
+
+
+async def test_the_wikis_to_read_for_contradictions_are_ticked(web, page, post):
+    state, client = web
+    assert 'name="contradictions"' not in await page("/settings")  # there is only the home wiki
+    folder = state.instance.home.parent
+    add_wiki(folder, folder / "spine.toml", "full", "other")
+    text = await page("/settings")
+    assert 'value="full"' in text and 'value="other"' in text and 'value="own"' not in text
+    path = state.instance.config_path
+    ticked = data(state, contradictions=["full"], contradictions_shown="1")
+    await post(client, "/settings", ticked)
+    assert load_config(path).contradictions == ("full",)
+    assert 'value="full" checked' in await page("/settings")
+    await post(client, "/settings", data(state))  # a page that could not show them changes nothing
+    assert load_config(path).contradictions == ("full",)
+    await post(client, "/settings", data(state, contradictions=["nope"], contradictions_shown="1"))
+    assert load_config(path).contradictions == ()
+    assert "contradictions" not in path.read_text(encoding="utf-8")

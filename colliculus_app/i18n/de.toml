@@ -129,6 +129,10 @@ marked_never = "Gelöscht und nie wieder zu fragen. Die Liste steht unter „Was
 hidden = "Zurückgestellt"
 until = "bis {day}"
 show_again = "Wieder anbieten"
+help_wiki = "Was die Themenseiten dieses Wikis offenlassen: Aussagen, die nicht beide stimmen können. Dein Agent sieht sich zuerst beide Seiten an und fragt dich dann."
+lists = "Listen"
+home = "Aus deinen Chats"
+empty_wiki = "Neue kommen, wenn Spine auf einer Themenseite Widersprüche findet."
 
 [questions.asked]
 one = "einmal gefragt, am {last}"
@@ -246,6 +250,11 @@ title = "Fragen"
 later_days = "„Später“ heißt (Tage)"
 recurring_every_weeks = "Nach Wiederkehrendem suchen alle (Wochen)"
 recurring_months = "und zurückschauen (Monate)"
+
+[settings.contradictions]
+title = "Widersprüche"
+hint = "Die Wikis, deren Themenseiten nach offenen Widersprüchen durchgesehen werden. Jedes hat auf der Seite Fragen seine eigene Liste."
+solve = "Colliculus ändert kein Wiki: Du sagst im Gespräch mit deinem Agenten, was gilt, und Spine übernimmt es von dort."
 
 [settings.server]
 title = "Server"

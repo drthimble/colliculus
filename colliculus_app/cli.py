@@ -1,8 +1,9 @@
-"""colli: app | run."""
+"""colli: app | run | corrections."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import shutil
 import sqlite3
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from colliculus.choose import activity, ranked
 from colliculus.config import ConfigError, load_config
+from colliculus.corrections import VERSION, read_corrections
 from colliculus.runner import Runner
 from colliculus.spine import SpineError
 from colliculus.store import Store
@@ -45,6 +47,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = commands.add_parser("run", help="look for questions once, now, and print the first ones")
     run.add_argument("--config", metavar="PATH", help="the colliculus.toml of the instance; its folder is the instance")
     run.add_argument("--dry", action="store_true", help="work on a copy and change nothing")
+    corrections = commands.add_parser(
+        "corrections", help="print what became of the questions from contradictions, as JSON for Spine"
+    )
+    corrections.add_argument("--config", metavar="PATH", help="the colliculus.toml of the instance")
     args = parser.parse_args(argv)
     if args.command == "app":
         from colliculus_app import launcher
@@ -55,10 +61,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         return launcher.main(args.config, args.include, browser=not args.no_browser, quit=args.quit, url=args.url)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
     try:
+        if args.command == "corrections":
+            return _corrections(args.config)
         return _run(args.config, dry=args.dry)
-    except (ConfigError, InstanceError, SpineError, OSError) as exc:
-        print(f"colli run: {exc}", file=sys.stderr)
+    except (ConfigError, InstanceError, SpineError, OSError, sqlite3.Error) as exc:
+        print(f"colli {args.command}: {exc}", file=sys.stderr)
         return 2
+
+
+def _corrections(config: str | None) -> int:
+    """Print those of the wikis ticked in Settings. Takes no lock and creates nothing."""
+    instance, found = locate_instance(config), []
+    if instance.config_path.is_file():
+        found = read_corrections(instance.db_path, load_config(instance.config_path).contradictions)
+    # escaped to ASCII, which is UTF-8 whatever the platform makes of stdout
+    print(json.dumps({"version": VERSION, "corrections": found}))
+    return 0
 
 
 def _run(config: str | None, *, dry: bool) -> int:

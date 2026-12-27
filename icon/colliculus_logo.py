@@ -5,7 +5,8 @@ floats, gazing at a spark (the new thing); the optic nerve trails behind it like
 comet's tail and ends in a glowing knot, the colliculus itself: its four little
 hills (corpora quadrigemina). Sister icon of
 Spine, Thalamus and Dr.Thimble: same 64-unit grid, bevelled edge, grain, vignette
-and mint or 405 nm violet glow.
+and mint or 405 nm violet glow. No blur over the whole art: Safari draws it far too
+strong at the size of an icon.
 
     python3 icon/colliculus_logo.py colliculus_app/web/static/colliculus-logo.svg
     python3 icon/colliculus_logo.py colliculus-logo-violet.svg violet
@@ -178,7 +179,6 @@ TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width=
 <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
 <feDropShadow dx="1" dy="1.5" stdDeviation="1.2" flood-color="#000" flood-opacity="0.85"/>
 </filter>
-<filter id="soft"><feGaussianBlur stdDeviation="0.3"/></filter>
 <filter id="grain" x="0" y="0" width="100%" height="100%">
 <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="11"/>
 <feColorMatrix type="saturate" values="0"/>
@@ -188,7 +188,6 @@ TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width=
 </defs>
 <rect width="64" height="64" fill="#000"/>
 <g clip-path="url(#ic)">
-<g filter="url(#soft)">
 <rect x="2" y="2" width="60" height="60" fill="url(#bg)"/>
 <g filter="url(#haze)" opacity="0.6">
   <ellipse cx="14" cy="54" rx="12" ry="6" fill="{sm1}"/>
@@ -221,7 +220,6 @@ TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width=
 <ellipse cx="{crx}" cy="{cry}" rx="1.3" ry="0.9" fill="#fff" opacity="0.95"/>
 <g filter="url(#brush)" fill="none" stroke-linecap="round">
   <path d="M{hx},{hy} m-3,2.4 q1.6,-3.4 5,-3.6" stroke="#fff" stroke-width="1" opacity="0.6"/>
-</g>
 </g>
 
 <circle cx="{sx}" cy="{sy}" r="9" fill="url(#core)" style="mix-blend-mode:screen"/>

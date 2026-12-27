@@ -56,8 +56,9 @@ one `Store`, which lets one thread in at a time.
 ## Shared with Spine and Thalamus
 
 These files are the same byte for byte in all three apps; change all of them together:
-`static/base.css` (the look), `static/htmx.min.js`, `static/spine-favicon.svg`,
-`templates/locked.html`, `templates/bye.html`; `static/colliculus-favicon.svg` is in Spine as well.
+`static/base.css` (the look), `static/htmx.min.js`, `static/spine-day.svg`,
+`static/spine-logo.svg`, `templates/locked.html`, `templates/bye.html`; `static/colliculus-day.svg` and
+`static/colliculus-logo.svg` are in Spine as well.
 Dr.Thimble builds no zip while they differ. `overview.py`, `spine.py`, `security.py`, `session.py`, `language.py`, `sidebar.py`, `render.py`, `templates/base.html`,
 `templates/_ui.html`, `instance.py` and `launcher.py` are copies of Thalamus' with small changes, as
 Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.

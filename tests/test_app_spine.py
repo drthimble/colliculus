@@ -12,7 +12,8 @@ import pytest
 from colliculus_app.web import overview, spine
 
 START = "http://127.0.0.1:47117/start?key=k"
-LOGO = '<img class="app-logo" src="/static/spine-favicon.svg" alt="">'
+LOGO = ('<picture><source srcset="/static/spine-logo.svg" media="(prefers-color-scheme: dark)">'
+        '<img class="app-logo" src="/static/spine-day.svg" alt=""></picture>')
 # The fake spine-app is a script with a shebang line, which Windows does not run.
 fake_program = pytest.mark.skipif(sys.platform == "win32", reason="the fake needs a shebang line")
 
@@ -44,11 +45,12 @@ def forget_spine(state):
 async def test_nav_shows_spine_only_while_the_config_names_one(web, page):
     state, client = web
     text = await page("/done")
-    # Spine's logo (the copy of its favicon, day or night itself) instead of a line icon; alt="",
+    # Spine's logo (copies of its day icon and night logo) instead of a line icon; alt="",
     # the label names it
     link = re.search(r'<a href="/spine" target="_blank" rel="noreferrer">(.*?)</a>', text).group(1)
     assert link == f'{LOGO}<span class="label">Spine</span>'
-    assert (await client.get("/static/spine-favicon.svg")).status_code == 200
+    for name in ("spine-day.svg", "spine-logo.svg"):
+        assert (await client.get(f"/static/{name}")).status_code == 200
     forget_spine(state)
     assert 'href="/spine"' not in await page("/done")
     state.instance.config_path.write_text("later_days = 0\n", encoding="utf-8")  # in error

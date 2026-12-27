@@ -1,0 +1,30 @@
+# IDE and OS
+.idea/
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local runtime data and secrets
+data/
+secrets/
+logs/
+# The app's instance files beside a colliculus.toml (colliculus app)
+colliculus.db
+colliculus.db-wal
+colliculus.db-shm
+app.json
+app.lock
+.env
+*.env
+
+# Local configs with real endpoints
+colliculus.toml
+*.local.toml

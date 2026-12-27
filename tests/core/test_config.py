@@ -1,0 +1,47 @@
+import pytest
+
+from colliculus.core.config import ConfigError, load_config
+
+
+def write(tmp_path, text):
+    path = tmp_path / "colliculus.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_defaults_of_an_empty_file(tmp_path):
+    config = load_config(write(tmp_path, ""))
+    assert (config.later_days, config.recurring_every_weeks, config.recurring_months) == (14, 4, 12)
+    assert (config.host, config.port, config.include, config.llm) == ("127.0.0.1", 8750, None, {})
+
+
+def test_values_are_read_and_include_is_absolute(tmp_path):
+    config = load_config(write(tmp_path, 'include = "spine/spine.toml"\nlater_days = 3\n[server]\nport = 9000\n'))
+    assert config.include == tmp_path / "spine/spine.toml"
+    assert (config.later_days, config.port) == (3, 9000)
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("later_days = 0", "later_days"),
+        ("later_days = true", "later_days"),
+        ('recurring_months = "secret-value"', "recurring_months"),
+        ("[server]\nport = 70000", "server.port"),
+        ("[server]\nhost = 5", "server.host"),
+        ("include = 5", "include"),
+        ("llm = 5", "llm"),
+        ("later_day = 5", "later_day"),
+    ],
+)
+def test_an_error_names_the_key_and_never_the_value(tmp_path, text, key):
+    with pytest.raises(ConfigError, match=key) as caught:
+        load_config(write(tmp_path, text))
+    assert "secret-value" not in str(caught.value) and "70000" not in str(caught.value)
+
+
+def test_a_file_that_is_no_toml_or_is_missing(tmp_path):
+    with pytest.raises(ConfigError, match="line 1"):
+        load_config(write(tmp_path, "a = = b"))
+    with pytest.raises(ConfigError, match="cannot be read"):
+        load_config(tmp_path / "none.toml")

@@ -1,0 +1,57 @@
+[project]
+name = "drthimble-colliculus"
+version = "0.1.0"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+description = "Finds the questions worth asking in your AI chats and lets them grow with your answers"
+readme = "README.md"
+requires-python = ">=3.14"
+authors = [{ name = "Dr. Thimo-Christian Göllnitz" }]
+dependencies = [
+    "fastmcp>=4.0.11,<4.1",
+    "httpx2>=2.13",
+    "jinja2>=3.1.6",
+    "pydantic>=2.12",
+    "pyyaml>=6.0.3",
+    "tomlkit>=0.13",
+]
+
+[project.scripts]
+colli = "colliculus.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=1.5",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/colliculus"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["tests"]  # shared helpers such as tests/wiki.py
+addopts = "--import-mode=importlib"
+faulthandler_timeout = 120  # a hanging test dumps every thread's stack
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+ignore = [
+    "BLE001",  # `except Exception` stands only at boundaries (one way of a run), each commented
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "RUF059",  # fixtures hand out tuples: a test unpacks what it does not use
+]

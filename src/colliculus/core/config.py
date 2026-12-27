@@ -1,0 +1,79 @@
+"""The app's own file, colliculus.toml: where Spine's spine.toml lies, the address of the app, three settings and, if
+wanted, keys for the language model that win over Spine's. Errors name the key, never its value."""
+
+from __future__ import annotations
+
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8750
+SETTINGS = {"later_days": 14, "recurring_every_weeks": 4, "recurring_months": 12}
+
+
+class ConfigError(Exception):
+    """The file cannot be used; the text names the file or the key and the reason."""
+
+
+@dataclass(frozen=True)
+class Config:
+    path: Path
+    include: Path | None  # Spine's spine.toml, absolute
+    host: str
+    port: int
+    later_days: int  # "later" hides a question this long
+    recurring_every_weeks: int  # how often the whole history is searched for recurring questions
+    recurring_months: int  # how far back that search looks
+    llm: dict[str, Any]  # the keys of [llm]; each wins over the same key of Spine's [enrich]
+
+
+def load_config(path: Path) -> Config:
+    data = read_toml(path)
+    unknown = sorted(set(data) - {"include", "server", "llm", *SETTINGS})
+    if unknown:
+        raise ConfigError(f"unknown key: {', '.join(unknown)}")
+    include = data.get("include")
+    if include is not None and (not isinstance(include, str) or not include.strip()):
+        raise ConfigError("include: must be the path of a spine.toml")
+    server = _table(data, "server")
+    host = server.get("host", DEFAULT_HOST)
+    if not isinstance(host, str) or not host:
+        raise ConfigError("server.host: must be an address")
+    return Config(
+        path=path,
+        include=None if include is None else anchored(include, path.parent),
+        host=host,
+        port=_number(server.get("port", DEFAULT_PORT), "server.port", 1, 65535),
+        llm=dict(_table(data, "llm")),
+        **{key: _number(data.get(key, default), key, 1) for key, default in SETTINGS.items()},
+    )
+
+
+def read_toml(path: Path) -> dict[str, Any]:
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ConfigError(f"{path.name} cannot be read ({type(exc).__name__})") from None
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"{path.name}, line {exc.lineno}: no valid TOML") from None
+
+
+def anchored(value: str, folder: Path) -> Path:
+    """`value` as an absolute path; a relative one starts at `folder`."""
+    return folder / Path(value).expanduser()
+
+
+def _table(data: Mapping[str, Any], key: str) -> Mapping[str, Any]:
+    value = data.get(key, {})
+    if not isinstance(value, dict):
+        raise ConfigError(f"{key}: must be a table")
+    return value
+
+
+def _number(value: object, key: str, low: int, high: int | None = None) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < low or (high is not None and value > high):
+        raise ConfigError(f"{key}: must be a whole number from {low}" + ("" if high is None else f" to {high}"))
+    return value

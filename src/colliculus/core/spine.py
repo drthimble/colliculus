@@ -1,0 +1,106 @@
+"""What Colliculus needs of Spine's spine.toml: the home wiki's folder and the language model of [enrich]. Spine owns
+that file and may add keys and blocks at any time, so everything else is passed over without a word."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from colliculus.core.config import Config, ConfigError, anchored, read_toml
+
+LANGUAGES = {"de": "German", "en": "English"}  # Spine's shipped language packs; another id goes into the prompt as it is
+SAMPLING = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty")
+TIMEOUT = 900.0
+MAX_OUTPUT_TOKENS = 8192
+
+
+class SpineError(Exception):
+    """Something is missing in Spine; `code` says what: no_include, unreadable, no_home_wiki, home_missing, no_enrich
+    or no_key."""
+
+    def __init__(self, code: str, text: str) -> None:
+        super().__init__(text)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class Llm:
+    base_url: str
+    model: str
+    api_key: str | None
+    timeout: float
+    max_output_tokens: int
+    sampling: dict[str, Any]
+    extra_body: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Spine:
+    home: Path  # the working copy of the home wiki
+    language: str  # as the prompts name it: "German"
+    llm: Llm
+
+
+def read_spine(config: Config, environ: Mapping[str, str]) -> Spine:
+    if config.include is None:
+        raise SpineError("no_include", "colliculus.toml names no spine.toml")
+    try:
+        data = read_toml(config.include)
+    except ConfigError as exc:
+        raise SpineError("unreadable", str(exc)) from None
+    folder = config.include.parent
+    home = _home(data.get("sinks"), folder)
+    enrich = data.get("enrich")
+    if not isinstance(enrich, dict):
+        raise SpineError("no_enrich", "spine.toml has no [enrich]")
+    language = str(enrich.get("language", "de"))
+    return Spine(home=home, language=LANGUAGES.get(language, language), llm=_llm(enrich, folder, config, environ))
+
+
+def _home(sinks: object, folder: Path) -> Path:
+    tables = list(sinks.values()) if isinstance(sinks, dict) else []
+    wikis = [s for s in tables if isinstance(s, dict) and s.get("provider") == "wiki" and isinstance(s.get("repo"), str)]
+    marked = [s for s in wikis if s.get("home") is True] or (wikis if len(wikis) == 1 else [])
+    if not marked:
+        raise SpineError("no_home_wiki", "spine.toml has no home wiki")
+    home = anchored(marked[0]["repo"], folder)
+    if not home.is_dir():
+        raise SpineError("home_missing", "the folder of the home wiki does not exist")
+    return home
+
+
+def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mapping[str, str]) -> Llm:
+    own = config.llm
+    both = {**enrich, **own}
+    if not isinstance(both.get("base_url"), str) or not isinstance(both.get("model"), str):
+        raise SpineError("no_enrich", "neither [enrich] nor [llm] names base_url and model")
+    # The key belongs to one of the two blocks as a whole: an own one must not be mixed with Spine's.
+    source, anchor = (own, config.path.parent) if own.keys() & {"api_key_file", "api_key_env"} else (enrich, folder)
+    extra = both.get("extra_body")
+    return Llm(
+        base_url=both["base_url"].rstrip("/"),
+        model=both["model"],
+        api_key=_key(source, anchor, environ),
+        timeout=float(both.get("timeout", TIMEOUT)),
+        max_output_tokens=int(both.get("max_output_tokens", MAX_OUTPUT_TOKENS)),
+        sampling={key: both[key] for key in SAMPLING if both.get(key) is not None},
+        extra_body=dict(extra) if isinstance(extra, dict) else {},
+    )
+
+
+def _key(table: Mapping[str, Any], anchor: Path, environ: Mapping[str, str]) -> str | None:
+    file, variable = table.get("api_key_file"), table.get("api_key_env")
+    if isinstance(file, str):
+        try:
+            key = anchored(file, anchor).read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            key = ""
+    elif isinstance(variable, str):
+        key = environ.get(variable, "").strip()
+    else:
+        return None
+    if not key:
+        raise SpineError("no_key", "the key of the language model cannot be read")
+    return key

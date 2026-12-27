@@ -1,0 +1,79 @@
+import pytest
+
+from colliculus.core.config import load_config
+from colliculus.core.spine import SpineError, read_spine
+
+ENRICH = '\n[enrich]\nbase_url = "http://llm.test/v1"\nmodel = "m"\nlanguage = "de"\ntemperature = 0.2\nextra_body = { a = 1 }\n'
+HOME = '\n[sinks.own]\nprovider = "wiki"\nrepo = "wikis/home"\nhome = true\n'
+OTHER = '\n[sinks.team]\nprovider = "wiki"\nrepo = "wikis/team"\n'
+
+
+def config_of(tmp_path, spine=HOME + ENRICH, own=""):
+    folder = tmp_path / "spine"
+    (folder / "wikis/home").mkdir(parents=True, exist_ok=True)
+    (folder / "wikis/team").mkdir(exist_ok=True)
+    (folder / "spine.toml").write_text(spine, encoding="utf-8")
+    path = tmp_path / "colliculus.toml"
+    path.write_text('include = "spine/spine.toml"\n' + own, encoding="utf-8")
+    return load_config(path)
+
+
+def test_home_wiki_is_the_one_marked_home_else_the_only_one(tmp_path):
+    assert read_spine(config_of(tmp_path, OTHER + HOME + ENRICH), {}).home == tmp_path / "spine/wikis/home"
+    assert read_spine(config_of(tmp_path, OTHER + ENRICH), {}).home == tmp_path / "spine/wikis/team"
+
+
+def test_the_model_comes_from_enrich(tmp_path):
+    spine = read_spine(config_of(tmp_path), {})
+    assert (spine.llm.base_url, spine.llm.model, spine.llm.api_key) == ("http://llm.test/v1", "m", None)
+    assert (spine.llm.sampling, spine.llm.extra_body, spine.language) == ({"temperature": 0.2}, {"a": 1}, "German")
+
+
+def test_llm_keys_of_colliculus_win_one_by_one(tmp_path):
+    spine = read_spine(config_of(tmp_path, own="[llm]\nextra_body = { b = 2 }\n"), {})
+    assert spine.llm.sampling == {"temperature": 0.2}
+    assert spine.llm.extra_body == {"b": 2}
+
+
+def test_the_key_comes_from_the_file_beside_spine_toml_or_the_environment(tmp_path):
+    config = config_of(tmp_path, HOME + ENRICH + 'api_key_file = "secrets/key"\n')
+    (tmp_path / "spine/secrets").mkdir()
+    (tmp_path / "spine/secrets/key").write_text("from-file\n", encoding="utf-8")
+    assert read_spine(config, {}).llm.api_key == "from-file"
+    config = config_of(tmp_path, HOME + ENRICH + 'api_key_env = "LLM_KEY"\n')
+    assert read_spine(config, {"LLM_KEY": "from-env"}).llm.api_key == "from-env"
+
+
+def test_unknown_blocks_and_keys_are_passed_over(tmp_path):
+    text = 'new = 1\n[brand_new]\nx = 1\n[sinks.bank]\nprovider = "hindsight"\n' + HOME + "later = [1]\n" + ENRICH + "odd = 1\n"
+    assert read_spine(config_of(tmp_path, text), {}).llm.model == "m"
+
+
+def broken(tmp_path, code):
+    """A config whose spine.toml lacks what `code` names."""
+    texts = {
+        "unreadable": "a = = b",
+        "no_home_wiki": ENRICH,
+        "home_missing": HOME.replace("wikis/home", "wikis/gone") + ENRICH,
+        "no_enrich": HOME,
+        "no_key": HOME + ENRICH + 'api_key_file = "secrets/gone"\n',
+    }
+    if code == "no_include":
+        path = tmp_path / "colliculus.toml"
+        path.write_text("", encoding="utf-8")
+        return load_config(path)
+    return config_of(tmp_path, texts[code])
+
+
+@pytest.mark.parametrize("code", ["no_include", "unreadable", "no_home_wiki", "home_missing", "no_enrich", "no_key"])
+def test_what_is_missing_is_named(tmp_path, code):
+    with pytest.raises(SpineError) as caught:
+        read_spine(broken(tmp_path, code), {})
+    assert caught.value.code == code
+    assert "llm.test" not in str(caught.value)
+
+
+def test_two_wikis_and_none_marked_home_is_no_home(tmp_path):
+    with pytest.raises(SpineError) as caught:
+        read_spine(config_of(tmp_path, OTHER + HOME.replace("home = true\n", "") + ENRICH), {})
+    assert caught.value.code == "no_home_wiki"

@@ -15,7 +15,7 @@
 {% elif view.unsummarized %}{{ note("info", t("trouble.title"), t("questions.unsummarized")) }}{% endif %}
 {% if view.empty %}{{ note("info", t("trouble.title"), t("unreadable.empty")) }}{% endif %}
 {{ unreadable(view.unreadable) }}
-{% if busy %}{% include "_running.html" %}{% endif %}
+{% if busy %}{% include "_run.html" %}{% endif %}
 
 {% for q in view.shown %}
 <article class="card question" id="{{ q.id }}" data-question="{{ q.id }}">

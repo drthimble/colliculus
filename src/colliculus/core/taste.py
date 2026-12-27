@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from colliculus.core.llm import Model, Tally, load_prompt
+from colliculus.core.llm import LLMTally, Model, load_prompt
 from colliculus.core.material import NOTHING, fenced, plain
 from colliculus.core.store import Store
 
@@ -83,9 +83,9 @@ def never_again(folder: Path, text: str) -> None:
             write_taste(folder, "never", "\n".join(f"- {line}" for line in (*never, text)))
 
 
-def care(store: Store, model: Model, folder: Path, *, language: str, tally: Tally) -> bool:
+def care(store: Store, model: Model, folder: Path, *, language: str, tally: LLMTally) -> bool:
     """Let the model rewrite ai.md once there are enough reactions; whether it did. They are forgotten then, so of a
-    deleted question nothing stays. An LlmError leaves all as it was."""
+    deleted question nothing stays. An LLMCallError leaves all as it was."""
     reactions = store.reactions()
     if len(reactions) < ENOUGH:
         return False
@@ -95,7 +95,7 @@ def care(store: Store, model: Model, folder: Path, *, language: str, tally: Tall
         fenced("so_far", before.ai.splitlines()),
         fenced("reactions", [f"{kind}: {text}" for _, kind, text in reactions]),
     ]
-    text = _cut(model.ask(load_prompt("taste", language=language), "\n\n".join(parts), Reply, tally).text.strip())
+    text = _cut(model.ask_json(load_prompt("taste", language=language), "\n\n".join(parts), Reply, tally).text.strip())
     with LOCK:
         if not text or read_taste(folder).ai != before.ai:  # the user changed it meanwhile: theirs stands
             return False

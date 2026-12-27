@@ -1,6 +1,6 @@
 from colliculus.core import recurring
 from colliculus.core.chats import Chat
-from colliculus.core.llm import BadAnswer, Tally, Unreachable
+from colliculus.core.llm import InvalidAnswer, LLMTally, Unreachable
 from colliculus.core.recurring import find_recurring
 from colliculus.core.taste import Taste
 from fakes import FakeModel
@@ -26,7 +26,7 @@ NONE = {"questions": []}
 
 def scan(store, model, chats=CHATS, now=NOW, likes=lambda: Taste("", "", ())):
     store.notice(chats, now)
-    return find_recurring(store, model, chats, likes=likes, language="German", now=now, tally=Tally())
+    return find_recurring(store, model, chats, likes=likes, language="German", now=now, tally=LLMTally())
 
 
 def test_a_find_needs_three_days(store):
@@ -104,7 +104,7 @@ def test_an_endpoint_that_is_down_ends_the_search_and_the_next_one_goes_on_from_
 
 
 def test_a_packet_the_model_cannot_answer_is_tried_in_halves_and_then_left(store):
-    bad = BadAnswer("no valid answer")
+    bad = InvalidAnswer("no valid answer")
     model = FakeModel(bad, found(1, 2, 3, question="A?"), found(6, 7, 8, question="B?"))
     days = [chat(n, f"2026-0{n}-01") for n in range(1, 9)]
     assert scan(store, model, days).errors == [] and len(model.calls) == 3

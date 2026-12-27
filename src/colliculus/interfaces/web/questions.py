@@ -103,7 +103,7 @@ async def run(request: Request) -> Response:
 async def panel(request: Request) -> Response:
     # The poll of the page while a search is under way: the page anew once it is over.
     if web_state(request).worker.busy:
-        return render(request, "_running.html")
+        return render(request, "_run.html")
     return Response(headers={"HX-Refresh": "true"})
 
 

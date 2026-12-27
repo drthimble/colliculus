@@ -15,7 +15,7 @@ from typing import Any
 import httpx2
 from pydantic import BaseModel, ValidationError
 
-from colliculus.core.spine import Llm
+from colliculus.core.spine import LLMConfig
 
 PROMPTS = Path(__file__).parent.parent / "prompts"
 FORM = "Reply only with one JSON object of exactly this form (lists of any length, also empty):"
@@ -24,37 +24,37 @@ _THOUGHT = re.compile(r"^\s*(?:<think>)?.*?</think>", re.DOTALL)
 _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
-class LlmError(Exception):
+class LLMCallError(Exception):
     """The call failed; the text says why, without the address, the key or any text of the call."""
 
 
-class Unreachable(LlmError):
+class Unreachable(LLMCallError):
     """The endpoint does not answer or refuses every call: the next one would fail as well."""
 
 
-class BadAnswer(LlmError):
+class InvalidAnswer(LLMCallError):
     """The model gave no usable answer to this text; another one may work, also a part of it."""
 
 
 @dataclass
-class Tally:
+class LLMTally:
     calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
 
 
-class _CutOff(BadAnswer):
+class AnswerCutOff(InvalidAnswer):
     pass
 
 
 class Model:
     """The language model of `llm`. `transport` is for tests."""
 
-    def __init__(self, llm: Llm, *, transport: httpx2.BaseTransport | None = None) -> None:
+    def __init__(self, llm: LLMConfig, *, transport: httpx2.BaseTransport | None = None) -> None:
         self._llm = llm
         self._transport = transport
 
-    def ask[T: BaseModel](self, system: str, user: str, answer: type[T], tally: Tally) -> T:
+    def ask_json[T: BaseModel](self, system: str, user: str, answer: type[T], tally: LLMTally) -> T:
         schema = _schema(answer)
         form = json.dumps(_form(schema), ensure_ascii=False)
         messages = [
@@ -63,10 +63,10 @@ class Model:
         ]
         try:
             return self._ask(messages, schema, answer, tally)
-        except _CutOff:  # mostly a model that repeats itself: the same call once more
+        except AnswerCutOff:  # mostly a model that repeats itself: the same call once more
             return self._ask(messages, schema, answer, tally)
 
-    def _ask[T: BaseModel](self, messages: list[dict], schema: dict, answer: type[T], tally: Tally) -> T:
+    def _ask[T: BaseModel](self, messages: list[dict], schema: dict, answer: type[T], tally: LLMTally) -> T:
         reply = self._complete(messages, schema, tally)
         try:
             return _parse(reply, answer)
@@ -76,9 +76,9 @@ class Model:
         try:
             return _parse(self._complete(repaired, schema, tally), answer)
         except ValueError:
-            raise BadAnswer("the language model gave no valid answer") from None
+            raise InvalidAnswer("the language model gave no valid answer") from None
 
-    def _complete(self, messages: list[dict], schema: dict, tally: Tally) -> str:
+    def _complete(self, messages: list[dict], schema: dict, tally: LLMTally) -> str:
         llm = self._llm
         payload = {
             "model": llm.model,
@@ -99,7 +99,7 @@ class Model:
         except (KeyError, IndexError, TypeError, AttributeError):
             raise Unreachable("the endpoint's answer is no chat completion") from None
         if choice.get("finish_reason") == "length":
-            raise _CutOff("an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)")
+            raise AnswerCutOff("an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)")
         return content
 
     def _post(self, payload: dict) -> Mapping[str, Any]:
@@ -117,7 +117,7 @@ class Model:
                 break
         if response.status_code != 200:
             # 400, 413, 422: this text does not suit it, mostly it is too long.
-            kind = BadAnswer if response.status_code in (400, 413, 422) else Unreachable
+            kind = InvalidAnswer if response.status_code in (400, 413, 422) else Unreachable
             raise kind(f"the language model answered HTTP {response.status_code}")
         try:
             data = response.json()

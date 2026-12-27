@@ -43,9 +43,9 @@ from colliculus.app.instance import (
     try_lock,
 )
 from colliculus.core.config import ConfigError, load_config
+from colliculus.core.config_edit import edit_config
 from colliculus.core.llm import Model
-from colliculus.core.spine import Llm
-from colliculus.core.toml_edit import edit
+from colliculus.core.spine import LLMConfig
 from colliculus.core.worker import INTERVAL
 
 HOST = "127.0.0.1"  # where the app is asked (health, quit, its URL) and where its pages answer
@@ -107,7 +107,7 @@ def _start(instance: Instance, include: str | None, *, browser: bool) -> int:
         return _fail(f"colli app: {exc}", logged=True)
     if include is not None:
         try:
-            edit(instance.config_path, {"include": str(Path(include).expanduser().resolve())})
+            edit_config(instance.config_path, {"include": str(Path(include).expanduser().resolve())})
         except ConfigError as exc:
             return _fail(f"config error: {exc}", logged=True)
         except OSError as exc:
@@ -379,7 +379,7 @@ async def run_app(
     secret: str,
     sock: socket.socket,
     browser: bool,
-    model: Callable[[Llm], Model] = Model,
+    model: Callable[[LLMConfig], Model] = Model,
     interval: float = INTERVAL,
 ) -> None:
     """Serve the pages and /mcp of `instance` on the listening `sock` in this event loop until POST /quit (the page's

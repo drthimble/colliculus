@@ -30,7 +30,7 @@ class SpineError(Exception):
 
 
 @dataclass(frozen=True)
-class Llm:
+class LLMConfig:
     base_url: str
     model: str
     api_key: str | None
@@ -44,7 +44,7 @@ class Llm:
 class Spine:
     home: Path  # the working copy of the home wiki
     language: str  # as the prompts name it: "German"
-    llm: Llm
+    llm: LLMConfig
 
 
 def read_spine(config: Config, environ: Mapping[str, str]) -> Spine:
@@ -75,7 +75,7 @@ def _home(sinks: object, folder: Path) -> Path:
     return home
 
 
-def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mapping[str, str]) -> Llm:
+def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mapping[str, str]) -> LLMConfig:
     own = config.llm
     both = {**enrich, **own}
     if not isinstance(both.get("base_url"), str) or not isinstance(both.get("model"), str):
@@ -92,7 +92,7 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
     extra = both.get("extra_body")
     if config.thinking and "extra_body" not in own and isinstance(extra, dict):
         extra = _thinking(extra)
-    return Llm(
+    return LLMConfig(
         base_url=both["base_url"].rstrip("/"),
         model=both["model"],
         api_key=_key(source, anchor, environ),

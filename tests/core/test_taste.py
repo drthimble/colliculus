@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from colliculus.core.llm import LlmError, Tally
+from colliculus.core.llm import LLMCallError, LLMTally
 from colliculus.core.taste import care, never_again, read_taste, write_taste
 from fakes import FakeModel
 
@@ -15,7 +15,7 @@ def react(store, n):
 
 
 def run(store, model, folder):
-    return care(store, model, folder, language="German", tally=Tally())
+    return care(store, model, folder, language="German", tally=LLMTally())
 
 
 def test_missing_files_are_empty_and_what_is_written_is_read(tmp_path):
@@ -85,8 +85,8 @@ def test_a_reaction_during_the_call_is_kept_for_the_next_time(store, tmp_path):
 def test_a_failed_call_or_an_empty_text_keeps_everything(store, tmp_path):
     write_taste(tmp_path, "ai", "before")
     react(store, 5)
-    with pytest.raises(LlmError):
-        run(store, FakeModel(LlmError("down")), tmp_path)
+    with pytest.raises(LLMCallError):
+        run(store, FakeModel(LLMCallError("down")), tmp_path)
     assert run(store, FakeModel({"text": " "}), tmp_path) is False
     assert (read_taste(tmp_path).ai, len(store.reactions())) == ("before", 5)
 

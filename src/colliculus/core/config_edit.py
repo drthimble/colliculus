@@ -14,7 +14,7 @@ from tomlkit.exceptions import TOMLKitError
 from colliculus.core.config import ConfigError, load_config
 
 
-def edit(path: Path, changes: Mapping[str, Any]) -> None:
+def edit_config(path: Path, changes: Mapping[str, Any]) -> None:
     """Set each key of `changes` ("later_days", "server.port") to its value; None takes it away, and a table left empty
     with it. ConfigError, and nothing is written, when the file cannot be read or would not load afterwards."""
     load_config(path)  # a file in error is the user's to mend

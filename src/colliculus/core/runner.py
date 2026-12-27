@@ -16,11 +16,11 @@ from pathlib import Path
 from colliculus.core.chats import Chat, WikiRead, read_wiki
 from colliculus.core.config import Config
 from colliculus.core.followup import follow_up
-from colliculus.core.llm import LlmError, Model, Tally
+from colliculus.core.llm import LLMCallError, LLMTally, Model
 from colliculus.core.material import Outcome
 from colliculus.core.news import read_news
 from colliculus.core.recurring import SCANNED, find_recurring
-from colliculus.core.spine import Llm, Spine, read_spine
+from colliculus.core.spine import LLMConfig, Spine, read_spine
 from colliculus.core.store import Store
 from colliculus.core.taste import care, read_taste
 
@@ -52,7 +52,7 @@ class Runner:
     """`folder` is the instance's; the user's taste lies in its folder taste/."""
 
     def __init__(
-        self, config: Callable[[], Config], store: Store, folder: Path, model: Callable[[Llm], Model] = Model
+        self, config: Callable[[], Config], store: Store, folder: Path, model: Callable[[LLMConfig], Model] = Model
     ) -> None:
         self.config = config
         self.store = store
@@ -144,7 +144,7 @@ class Runner:
             self.store.forget_missing([chat.chat_id for chat in wiki.chats])
         elif wiki.unreadable:
             log.warning("%d files of the wiki cannot be read; nothing is tidied up", len(wiki.unreadable))
-        model, tally, errors = self.model(spine.llm), Tally(), []
+        model, tally, errors = self.model(spine.llm), LLMTally(), []
         # Read anew for every call: the first run takes an hour, and the user may sort meanwhile.
         texts = {"likes": lambda: read_taste(self.taste), "language": spine.language, "tally": tally}
         at = now.isoformat()
@@ -153,7 +153,7 @@ class Runner:
         def way(name: str, work: Callable[[], Outcome]) -> Outcome:
             try:
                 outcome = work()
-            except LlmError as exc:
+            except LLMCallError as exc:
                 outcome = Outcome(errors=[str(exc)])
             except Exception as exc:  # one way must not stop the others; its text may hold a question
                 log.error("%s failed: %s", name, type(exc).__name__)
@@ -185,6 +185,6 @@ class Runner:
         log.info("run: %s", report)
         return report
 
-    def _care(self, model: Model, spine: Spine, tally: Tally) -> Outcome:
+    def _care(self, model: Model, spine: Spine, tally: LLMTally) -> Outcome:
         care(self.store, model, self.taste, language=spine.language, tally=tally)
         return Outcome()

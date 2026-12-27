@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pydantic import BaseModel
 
 from colliculus.core.chats import Chat
-from colliculus.core.llm import BadAnswer, Model, Tally, Unreachable, load_prompt
+from colliculus.core.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.core.material import Outcome, fenced, in_parts, number, packets
 from colliculus.core.store import RECURRING_DAYS, Question, Store, clean_id
 from colliculus.core.taste import Taste
@@ -32,7 +32,7 @@ class Reply(BaseModel):
 
 
 def find_recurring(
-    store: Store, model: Model, chats: Sequence[Chat], *, likes: Callable[[], Taste], language: str, now: str, tally: Tally
+    store: Store, model: Model, chats: Sequence[Chat], *, likes: Callable[[], Taste], language: str, now: str, tally: LLMTally
 ) -> Outcome:
     """Search `chats` (those of the months wanted). A packet sees what the earlier ones found. A search the endpoint cut
     short stays due, and the next one goes on from there; a part the model cannot answer is left out."""
@@ -51,7 +51,7 @@ def find_recurring(
         seen.update(question.id for question in known)
         system = load_prompt("recurring", language=language, **likes().for_prompt)
         shown = fenced("questions", [f"[{q.id}] {q.text}" for q in known])
-        return model.ask(system, f"{shown}\n\n{fenced('chats', [line for _, line in packet])}", Reply, tally)
+        return model.ask_json(system, f"{shown}\n\n{fenced('chats', [line for _, line in packet])}", Reply, tally)
 
     for packet in packets(lines, lambda line: len(line[1]), PACKET):
         key = _key(numbered[n] for n, _ in packet)
@@ -59,7 +59,7 @@ def find_recurring(
             continue
         try:
             for _, reply in in_parts(packet, ask):
-                if isinstance(reply, BadAnswer):
+                if isinstance(reply, InvalidAnswer):
                     outcome.errors.append(str(reply))
                     continue
                 with store.transaction():

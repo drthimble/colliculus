@@ -1,6 +1,6 @@
 from colliculus.core import news
 from colliculus.core.chats import Chat
-from colliculus.core.llm import BadAnswer, Tally, Unreachable
+from colliculus.core.llm import InvalidAnswer, LLMTally, Unreachable
 from colliculus.core.news import read_news
 from colliculus.core.taste import Taste
 from fakes import FakeModel
@@ -20,7 +20,7 @@ def new(text, mark="c1", about="drilling"):
 def read(store, model, *chats, notice=True, likes=lambda: Taste("", "", ())):
     if notice:
         store.notice(chats, NOW)
-    return read_news(store, model, chats, likes=likes, language="German", now=NOW, tally=Tally())
+    return read_news(store, model, chats, likes=likes, language="German", now=NOW, tally=LLMTally())
 
 
 def test_a_chat_that_asks_again_adds_its_date_and_never_changes_the_text(store):
@@ -89,7 +89,7 @@ def test_an_endpoint_that_is_down_ends_the_way_and_what_is_read_stays_read(store
 
 def test_a_packet_the_model_cannot_answer_starves_no_other_and_is_given_up_in_the_end(store, monkeypatch):
     monkeypatch.setattr(news, "PACKET", 100)
-    bad = BadAnswer("no valid answer")
+    bad = InvalidAnswer("no valid answer")
     chats = [chat(n) for n in range(1, 5)]
     outcome = read(store, FakeModel(bad, bad, NOTHING, NOTHING), *chats)
     assert outcome.errors == ["no valid answer"] * 2 and list(store.waiting()) == ["s:1", "s:2"]
@@ -101,7 +101,7 @@ def test_a_packet_the_model_cannot_answer_starves_no_other_and_is_given_up_in_th
 
 
 def test_a_packet_is_tried_in_halves(store):
-    model = FakeModel(BadAnswer("x"), NOTHING, NOTHING)
+    model = FakeModel(InvalidAnswer("x"), NOTHING, NOTHING)
     assert read(store, model, *(chat(n) for n in range(1, 5))).errors == []
     assert "Chat 1" in model.calls[1][1] and "Chat 3" not in model.calls[1][1] and "Chat 3" in model.calls[2][1]
     assert store.waiting() == {}

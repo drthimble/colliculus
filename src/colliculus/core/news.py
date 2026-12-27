@@ -11,7 +11,7 @@ from itertools import groupby
 from pydantic import BaseModel
 
 from colliculus.core.chats import Chat
-from colliculus.core.llm import BadAnswer, Model, Tally, Unreachable, load_prompt
+from colliculus.core.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.core.material import Outcome, fenced, in_parts, number, packets, plain
 from colliculus.core.store import Question, Store
 from colliculus.core.taste import Taste
@@ -41,7 +41,7 @@ class Reply(BaseModel):
 
 
 def read_news(
-    store: Store, model: Model, chats: Sequence[Chat], *, likes: Callable[[], Taste], language: str, now: str, tally: Tally
+    store: Store, model: Model, chats: Sequence[Chat], *, likes: Callable[[], Taste], language: str, now: str, tally: LLMTally
 ) -> Outcome:
     """Read the waiting ones of `chats`, by group, oldest first. One whose file is from before Spine noted the user's
     questions keeps waiting: its file will be written anew. Chats the model cannot answer to come last the next time and
@@ -62,13 +62,13 @@ def read_news(
             ]
             shown = [_shown(f"c{n}", chat) for n, chat in enumerate(packet, 1)]
             system = load_prompt("news", language=language, **likes().for_prompt)
-            return model.ask(system, f"{fenced('notebook', notebook)}\n\n{fenced('chats', shown)}", Reply, tally)
+            return model.ask_json(system, f"{fenced('notebook', notebook)}\n\n{fenced('chats', shown)}", Reply, tally)
 
         for packet in packets(list(members), lambda chat: len(_shown("c00", chat)), PACKET):
             try:
                 for part, reply in in_parts(packet, ask):
                     with store.transaction():
-                        if isinstance(reply, BadAnswer):
+                        if isinstance(reply, InvalidAnswer):
                             outcome.errors.append(str(reply))
                             _failed(store, part, tries)
                         else:

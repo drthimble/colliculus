@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from colliculus.core.llm import BadAnswer, Model, Tally, Unreachable, load_prompt
+from colliculus.core.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.core.material import Outcome, fenced, plain
 from colliculus.core.store import Answer, Question, Store
 from colliculus.core.taste import Taste
@@ -24,7 +24,7 @@ class Reply(BaseModel):
 
 
 def follow_up(
-    store: Store, model: Model, *, likes: Callable[[], Taste], language: str, now: str, tally: Tally, before: str | None = None
+    store: Store, model: Model, *, likes: Callable[[], Taste], language: str, now: str, tally: LLMTally, before: str | None = None
 ) -> Outcome:
     """Settle the answers that wait, those given until `before` if given: `again` counts them, `new` the questions that
     followed. One the model cannot answer to is settled as it is."""
@@ -35,11 +35,11 @@ def follow_up(
         chain, taste = _chain(store, question), likes()
         system = load_prompt("followup", language=language, **taste.for_prompt)
         try:
-            reply = model.ask(system, fenced("talk", _talk(chain, answer)), Reply, tally)
+            reply = model.ask_json(system, fenced("talk", _talk(chain, answer)), Reply, tally)
         except Unreachable as exc:
             outcome.errors.append(str(exc))
             break
-        except BadAnswer as exc:
+        except InvalidAnswer as exc:
             outcome.errors.append(str(exc))
             reply = Reply(result=answer.text, questions=[])
         with store.transaction():

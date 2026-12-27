@@ -2,7 +2,7 @@ import pytest
 
 from colliculus.core.chats import Chat
 from colliculus.core.followup import follow_up
-from colliculus.core.llm import Tally, Unreachable
+from colliculus.core.llm import LLMTally, Unreachable
 from colliculus.core.taste import Taste
 from fakes import FakeModel
 
@@ -14,7 +14,7 @@ def chat(n, date="2026-06-01"):
 
 
 def run(store, model, likes=lambda: Taste("", "", ())):
-    return follow_up(store, model, likes=likes, language="German", now=NOW, tally=Tally())
+    return follow_up(store, model, likes=likes, language="German", now=NOW, tally=LLMTally())
 
 
 def reply(*questions, result="Only lemons."):
@@ -81,6 +81,6 @@ def test_the_answer_cannot_leave_its_marks(store):
 def test_an_answer_still_warm_waits(store, answered):
     model = FakeModel()
     assert follow_up(
-        store, model, likes=lambda: Taste("", "", ()), language="German", now=NOW, tally=Tally(), before="2026-09-10T09:00:00+02:00"
+        store, model, likes=lambda: Taste("", "", ()), language="German", now=NOW, tally=LLMTally(), before="2026-09-10T09:00:00+02:00"
     ).again == 0
     assert len(store.pending()) == 1

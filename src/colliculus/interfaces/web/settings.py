@@ -13,8 +13,8 @@ from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 from colliculus.core.config import DEFAULT_HOST, DEFAULT_PORT, SETTINGS, Config, ConfigError, load_config
+from colliculus.core.config_edit import edit_config
 from colliculus.core.spine import SpineError
-from colliculus.core.toml_edit import edit
 from colliculus.interfaces.web.render import render
 from colliculus.interfaces.web.state import WebState, web_state
 
@@ -110,7 +110,7 @@ def _store(state: WebState, form: Mapping[str, str], before: Config) -> None:
         changes |= {"llm.api_key_file": f"secrets/{KEY_FILE}", "llm.api_key_env": None}
     elif drop:
         changes |= {"llm.api_key_file": None, "llm.api_key_env": None}
-    edit(state.instance.config_path, changes)
+    edit_config(state.instance.config_path, changes)
     if key:
         fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with open(fd, "w", encoding="utf-8") as file:

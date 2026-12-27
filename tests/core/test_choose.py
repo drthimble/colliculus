@@ -69,3 +69,15 @@ def test_a_topic_wanted_is_found_in_topic_and_text():
 def test_activity_counts_the_chats_of_the_last_90_days():
     chats = [chat(1, "2026-09-01", "diy/drill/bits"), chat(2, "2026-07-01", "diy/drill"), chat(3, "2026-01-01", "diy/drill")]
     assert activity([*chats, chat(4, "2026-09-01", "garden/x")], TODAY) == {"diy/drill": 2, "garden/x": 1}
+
+
+def test_asked_four_times_beats_a_new_one_even_on_the_busiest_topic():
+    old = ("2025-04-01", "2025-05-01", "2025-06-01", "2025-07-01")
+    asked = [question("new", ("2026-09-09",)), question("four", old, "garden/fence")]
+    assert ids(ranked(asked, {"diy/drill": 500}, TODAY)) == ["four", "new"]
+
+
+def test_one_area_does_not_fill_the_top_alone():
+    asked = [question(f"d{n}", ("2026-08-01", "2026-09-01"), f"diy/{n}") for n in range(6)]
+    order = ids(ranked([*asked, question("g", ("2026-09-01",), "garden/fence")], {}, TODAY))
+    assert "g" in order[1:4]

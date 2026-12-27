@@ -4,7 +4,7 @@ what is known: how often the user asked it, how much goes on around it, how fres
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, timedelta
 
 from colliculus.core.chats import Chat
@@ -13,6 +13,8 @@ from colliculus.core.store import Question
 BUSY_DAYS = 90
 MORE = 4  # candidates beyond the number wanted: the agent picks what suits the moment
 MOST = 9
+TURNS = 3  # how long an area that had its turn waits, and what each turn costs it
+WAIT = 1.5
 
 
 def activity(chats: Sequence[Chat], today: str) -> dict[str, int]:
@@ -22,27 +24,45 @@ def activity(chats: Sequence[Chat], today: str) -> dict[str, int]:
 
 
 def ranked(questions: Sequence[Question], active: Mapping[str, int], today: str) -> list[Question]:
-    """The questions that are not hidden, the first to ask first; those offered today come last."""
+    """The questions that are not hidden, the first to ask first; those offered today come last. No two of one topic in a
+    row while there are others, and an area (the tag) that just had its turn waits a little, or the busiest one would
+    fill the top alone."""
 
     def weight(question: Question) -> float:
         days = question.asked_days
         moved = days[-1] if days and question.parent is None else question.created[:10]
         age = max((date.fromisoformat(today) - date.fromisoformat(moved)).days, 0)
-        return min(len(days), 8) + min(active.get(question.topic, 0) / 10, 3) + 3 * 0.5 ** (age / 30)
+        return min(len(days), 6) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
 
     shown = [q for q in questions if q.hidden_until is None or q.hidden_until <= today]
-    return sorted(shown, key=lambda q: ((q.offered_at or "")[:10] == today, -weight(q), q.id))
+    fresh = [q for q in shown if (q.offered_at or "")[:10] != today]
+    offered = [q for q in shown if (q.offered_at or "")[:10] == today]
+    return [*_mixed(fresh, weight), *_mixed(offered, weight)]
+
+
+def _mixed(questions: Sequence[Question], weight: Callable[[Question], float]) -> list[Question]:
+    rest = sorted(((weight(q), q) for q in questions), key=lambda pair: (-pair[0], pair[1].id))
+    order: list[Question] = []
+    while rest:
+        recent = [_area(q) for q in order[-TURNS:]]
+        last = order[-1].topic if order else ""
+
+        def now(pair: tuple[float, Question], recent: list[str] = recent, last: str = last) -> tuple[bool, float]:
+            return not last or pair[1].topic != last, pair[0] - WAIT * recent.count(_area(pair[1]))
+
+        best = max(range(len(rest)), key=lambda i: now(rest[i]))
+        order.append(rest.pop(best)[1])
+    return order
+
+
+def _area(question: Question) -> str:
+    return question.topic.partition("/")[0]
 
 
 def candidates(
     questions: Sequence[Question], active: Mapping[str, int], today: str, *, count: int, topic: str = ""
 ) -> list[Question]:
-    """A few questions more than `count`, on `topic` if given (part of the topic or the text), and no two of one topic in
-    a row while there are others."""
+    """A few questions more than `count`, on `topic` if given (part of the topic or the text)."""
     wanted = topic.strip().casefold()
-    rest = [q for q in ranked(questions, active, today) if wanted in q.topic.casefold() or wanted in q.text.casefold()]
-    chosen: list[Question] = []
-    while rest and len(chosen) < min(count + MORE, MOST):
-        last = chosen[-1].topic if chosen else None
-        chosen.append(rest.pop(next((i for i, q in enumerate(rest) if not q.topic or q.topic != last), 0)))
-    return chosen
+    fitting = [q for q in questions if wanted in q.topic.casefold() or wanted in q.text.casefold()]
+    return ranked(fitting, active, today)[: min(count + MORE, MOST)]

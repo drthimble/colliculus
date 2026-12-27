@@ -5,11 +5,23 @@ from Spine's and Thalamus'; each entry says which Spine it works with.
 
 ## Unreleased
 
-Works with a Spine that writes the section "User questions" into its chat files.
+The first release. Works with Spine 2.3.x, which writes the section "User questions" into its chat
+files; with an older Spine, Colliculus finds nothing.
 
-- The first version: finds recurring and new questions in the chat files of Spine's home wiki,
-  offers them to agents over MCP, makes follow-up questions from the answers, and shows and sorts
-  them in the browser.
-- The overview, the start page: the next question, when questions last came up and when you last
-  answered one, and Spine, to open or to start. Spine starts Colliculus with **Start Colliculus with
-  Spine** and enters the path of its `spine.toml`; the settings show it.
+- It finds questions in the chat files of Spine's home wiki: those you keep coming back to, over the
+  last twelve months, and new ones from new chats. The first search reads every chat and may take an
+  hour.
+- Your agent asks them, over MCP: it takes a question with what is known about it, looks into your
+  notes first, and notes what came out of the talk. It proposes a web search, but is told never to
+  start one by itself.
+- Questions grow: an answer can lead to further ones, and a question you keep coming back to returns
+  in the rhythm in which you asked it.
+- The app shows and sorts the questions in the browser, in English and German: put one off, delete
+  it, or have it never asked again. On **What you like** you say what you want to talk about.
+- Spine starts it with **Start Colliculus with Spine** and tells it where its `spine.toml` lies;
+  Colliculus can open and start Spine. By hand: `colli app --include <spine.toml>` once, then
+  `colli app`.
+- It runs on your computer and talks to no one but your language model and the agents you connect.
+  It writes neither to a wiki nor into Spine's files.
+
+Not yet: contradictions in your wikis, and wikis other than the home wiki.

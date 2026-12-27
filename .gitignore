@@ -1,30 +1,35 @@
-# IDE and OS
-.idea/
 .DS_Store
-
-# Python
 __pycache__/
-*.py[cod]
-.venv/
-.pytest_cache/
-.ruff_cache/
-*.egg-info/
-dist/
-build/
+*.pyc
 
-# Local runtime data and secrets
-data/
-secrets/
-logs/
-# The app's instance files beside a colliculus.toml (colliculus app)
-colliculus.db
-colliculus.db-wal
-colliculus.db-shm
-app.json
-app.lock
+# The questions, with the write-ahead log beside them: never committed.
+*.db
+*.db-wal
+*.db-shm
+
+# Local config: holds private paths. Commit colliculus.toml.example instead.
+colliculus.toml
+*.local.toml
 .env
 *.env
 
-# Local configs with real endpoints
-colliculus.toml
-*.local.toml
+# The app's files next to a colliculus.toml in the repo root (colli app --config colliculus.toml):
+# the secrets, the logs, the texts of "What you like", the running app's app.json and the lock of
+# its starts.
+secrets/
+logs/
+taste/
+app.json
+app.lock
+
+# The virtual environment of uv, and the caches of the tools. uv.lock is committed.
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# What uv build leaves in the repository.
+/dist/
+/build/
+
+# IDE settings stay local.
+.idea/

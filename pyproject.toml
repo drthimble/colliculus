@@ -1,10 +1,14 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
 [project]
 name = "drthimble-colliculus"
 version = "0.1.0"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-description = "Finds the questions worth asking in your AI chats and lets them grow with your answers"
 readme = "README.md"
+description = "Finds the questions worth asking in your AI chats and lets them grow with your answers"
 requires-python = ">=3.14"
 authors = [{ name = "Dr. Thimo-Christian Göllnitz" }]
 dependencies = [
@@ -25,20 +29,17 @@ dev = [
     "pytest-asyncio>=1.5",
 ]
 
-[build-system]
-requires = ["hatchling>=1.27"]
-build-backend = "hatchling.build"
-
 [tool.hatch.build.targets.wheel]
 packages = ["src/colliculus"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]  # the shared helpers are imported as tests.fakes, tests.wiki_helpers
+testpaths = ["tests"]
+filterwarnings = ["error"]
+# A test hanging (a call that never returns) dumps every thread's stack after 120 s.
+faulthandler_timeout = 120
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
-pythonpath = ["."]  # the shared helpers are imported as tests.fakes, tests.wiki_helpers
-faulthandler_timeout = 120  # a hanging test dumps every thread's stack
-filterwarnings = ["error"]
 
 [tool.ruff]
 line-length = 120

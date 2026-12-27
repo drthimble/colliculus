@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note %}
+{% from "_ui.html" import page_head, note, unreadable %}
 {% from "_question.html" import follows, chats %}
 {% block title %}{{ t("questions.title") }}{% endblock %}
 {% block head %}
@@ -13,6 +13,8 @@
 {% elif said == "busy" %}{{ note("info", t("run.busy")) }}{% endif %}
 {% if view.trouble %}{% call note("warn", t("trouble.title"), t("trouble." ~ view.trouble)) %}<p><a href="/settings">{{ t("trouble.settings") }}</a></p>{% endcall %}
 {% elif view.unsummarized %}{{ note("info", t("trouble.title"), t("questions.unsummarized")) }}{% endif %}
+{% if view.empty %}{{ note("info", t("trouble.title"), t("unreadable.empty")) }}{% endif %}
+{{ unreadable(view.unreadable) }}
 {% if busy %}{% include "_running.html" %}{% endif %}
 
 {% for q in view.shown %}
@@ -35,7 +37,7 @@
   </div>
 </article>
 {% else %}
-{% if not view.trouble and not view.unsummarized and not busy %}{{ note("info", t("questions.empty"), t("questions.empty_hint")) }}{% endif %}
+{% if not view.trouble and not view.unsummarized and not view.empty and not busy %}{{ note("info", t("questions.empty"), t("questions.empty_hint")) }}{% endif %}
 {% endfor %}
 {% if view.more %}<p class="back">{% if everything %}<a href="/questions">{{ t("questions.fewer") }}</a>{% else %}<a href="/questions?all=1">{{ t("questions.all") }}</a>{% endif %}</p>{% endif %}
 

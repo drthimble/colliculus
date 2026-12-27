@@ -59,6 +59,14 @@ no_enrich = "Spine hat kein Sprachmodell. Richte dort eines ein, oder nenne ein 
 no_key = "Der Schlüssel des Sprachmodells lässt sich nicht lesen. Prüfe ihn in Spine oder hier in den Einstellungen."
 config = "Deine colliculus.toml enthält einen Fehler. Die Einstellungen sagen, wo."
 
+# Das Wiki ist da, aber etwas darin nicht.
+[unreadable]
+empty = "Das Home-Wiki hat noch keine Chats. Lass Spine einmal laufen."
+
+[unreadable.text]
+one = "1 Datei des Home-Wikis lässt sich nicht lesen und bleibt außen vor. Repariere sie, oder lass Spine sie neu schreiben:"
+other = "{count} Dateien des Home-Wikis lassen sich nicht lesen und bleiben außen vor. Repariere sie, oder lass Spine sie neu schreiben:"
+
 [questions]
 title = "Fragen"
 sub = "Die passendsten zuerst. Besprochen werden sie mit deinem Agenten."

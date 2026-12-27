@@ -113,3 +113,15 @@ def test_spines_key_never_goes_to_another_address(tmp_path):
     assert read_spine(config, {"LLM_KEY": "spines"}).llm.api_key is None
     config = config_of(tmp_path, text, own='[llm]\nmodel = "bigger"\n')
     assert read_spine(config, {"LLM_KEY": "spines"}).llm.api_key == "spines"
+
+
+def test_thinking_gets_room_unless_the_own_file_says_otherwise(tmp_path):
+    assert read_spine(config_of(tmp_path), {}).llm.max_output_tokens == 32768
+    assert read_spine(config_of(tmp_path, own="thinking = false\n"), {}).llm.max_output_tokens == 8192
+    assert read_spine(config_of(tmp_path, own="[llm]\nmax_output_tokens = 9000\n"), {}).llm.max_output_tokens == 9000
+
+
+def test_a_value_spine_would_refuse_is_no_crash(tmp_path):
+    with pytest.raises(SpineError) as caught:
+        read_spine(config_of(tmp_path, HOME + ENRICH + 'timeout = "15m"\n'), {})
+    assert caught.value.code == "no_enrich"

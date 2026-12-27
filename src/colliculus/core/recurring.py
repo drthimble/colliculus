@@ -3,17 +3,21 @@ important one stayed unnoticed. So every few weeks all chats are looked at once,
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import hashlib
+import json
+from collections.abc import Callable, Iterable, Sequence
 
 from pydantic import BaseModel
 
 from colliculus.core.chats import Chat
-from colliculus.core.llm import LlmError, Model, Tally, load_prompt
-from colliculus.core.material import NOTHING, STOP_AFTER, Outcome, fenced, number, packets
-from colliculus.core.store import RECURRING_DAYS, Question, Store
+from colliculus.core.llm import BadAnswer, Model, Tally, Unreachable, load_prompt
+from colliculus.core.material import Outcome, fenced, in_parts, number, packets
+from colliculus.core.store import RECURRING_DAYS, Question, Store, clean_id
+from colliculus.core.taste import Taste
 
 PACKET = 50_000  # characters of chats in one call
-SCANNED = "recurring_at"  # meta: when the last whole scan was
+SCANNED = "recurring_at"  # meta: when the last whole search was
+DONE = "recurring_done"  # meta: the packets a search that was cut short had behind it
 
 
 class Found(BaseModel):
@@ -28,45 +32,68 @@ class Reply(BaseModel):
 
 
 def find_recurring(
-    store: Store, model: Model, chats: Sequence[Chat], *, never: str, taste: str, language: str, now: str, tally: Tally
+    store: Store, model: Model, chats: Sequence[Chat], *, likes: Callable[[], Taste], language: str, now: str, tally: Tally
 ) -> Outcome:
-    """Search `chats` (those of the months wanted). A packet sees what the earlier ones found. The scan counts as done
-    only when no packet failed."""
+    """Search `chats` (those of the months wanted). A packet sees what the earlier ones found. A search the endpoint cut
+    short stays due, and the next one goes on from there; a part the model cannot answer is left out."""
     asked = sorted((chat for chat in chats if chat.asked), key=lambda chat: (chat.group, chat.date, chat.chat_id))
     numbered = dict(enumerate(asked, 1))
-    lines = [f"{n} · {c.date} · {c.title[:80]} · {' / '.join(c.asked)}" for n, c in numbered.items()]
+    lines = [(n, f"{n} · {c.date} · {c.title[:80]} · {' / '.join(c.asked)}") for n, c in numbered.items()]
     last = store.get_meta(SCANNED)
     newer = None if last is None else store.noticed_since(last)
-    system = load_prompt("recurring", language=language, taste=taste or NOTHING, never=never or NOTHING)
+    done = set(json.loads(store.get_meta(DONE) or "[]"))
     outcome = Outcome()
-    failed = 0
-    for packet in packets(lines, len, PACKET):
-        known = [f"[{q.id}] {q.text}" for q in store.questions()]
-        try:
-            reply = model.ask(system, f"{fenced('questions', known)}\n\n{fenced('chats', packet)}", Reply, tally)
-        except LlmError as exc:
-            outcome.errors.append(str(exc))
-            failed += 1
-            if failed == STOP_AFTER:
-                break
+    seen: set[str] = set()  # the ids shown in the call under way
+
+    def ask(packet: list[tuple[int, str]]) -> Reply:
+        known = store.questions()
+        seen.clear()
+        seen.update(question.id for question in known)
+        system = load_prompt("recurring", language=language, **likes().for_prompt)
+        shown = fenced("questions", [f"[{q.id}] {q.text}" for q in known])
+        return model.ask(system, f"{shown}\n\n{fenced('chats', [line for _, line in packet])}", Reply, tally)
+
+    for packet in packets(lines, lambda line: len(line[1]), PACKET):
+        key = _key(numbered[n] for n, _ in packet)
+        if key in done:
             continue
-        failed = 0
-        with store.transaction():
-            for found in reply.questions:
-                numbers = {int(digits) for text in found.chats if (digits := number(text))}
-                _take(store, found, [numbered[n] for n in sorted(numbers) if n in numbered], newer, now, outcome)
-    if not outcome.errors:
-        store.set_meta(SCANNED, now)
+        try:
+            for _, reply in in_parts(packet, ask):
+                if isinstance(reply, BadAnswer):
+                    outcome.errors.append(str(reply))
+                    continue
+                with store.transaction():
+                    for found in reply.questions:
+                        numbers = {int(digits) for text in found.chats if (digits := number(text))}
+                        its = [numbered[n] for n in sorted(numbers) if n in numbered]
+                        _take(store, found, its, newer, seen, likes(), now, outcome)
+        except Unreachable as exc:
+            outcome.errors.append(str(exc))
+            store.set_meta(DONE, json.dumps(sorted(done)))
+            return outcome
+        done.add(key)
+    store.set_meta(DONE, "[]")
+    store.set_meta(SCANNED, now)
     return outcome
 
 
-def _take(store: Store, found: Found, chats: list[Chat], newer: set[str] | None, now: str, outcome: Outcome) -> None:
+def _key(chats: Iterable[Chat]) -> str:
+    return hashlib.sha256("\n".join(f"{chat.chat_id} {chat.fingerprint}" for chat in chats).encode()).hexdigest()[:16]
+
+
+def _take(
+    store: Store, found: Found, chats: list[Chat], newer: set[str] | None, seen: set[str], likes: Taste, now: str,
+    outcome: Outcome,
+) -> None:  # fmt: skip
     text = " ".join(found.question.split())
-    if not text or not chats:
+    if not text or not chats or likes.forbids(text):
         return
-    known = _same(store.questions(), found.id, {chat.chat_id for chat in chats})
+    questions, id = store.questions(), clean_id(found.id.strip("[] ")) if found.id.strip("[] ") else ""
+    if id in seen and all(question.id != id for question in questions):
+        return  # the user deleted it while the model was thinking
+    known = _same(questions, id, {chat.chat_id for chat in chats})
     if known is not None:
-        if {chat.chat_id for chat in chats} - {e.chat_id for e in known.evidence if e.asked}:
+        if {chat.chat_id for chat in chats} - {e.chat_id for e in known.evidence}:
             store.ask_again(known.id, chats)
             outcome.again += 1
     elif len({chat.date for chat in chats}) >= RECURRING_DAYS and (
@@ -80,7 +107,7 @@ def _same(questions: Sequence[Question], id: str, chats: set[str]) -> Question |
     """The question the model names, else one that was asked in at least half of these chats: the model often does not
     notice that it asks the same in other words."""
     for question in questions:
-        if question.id == id.strip().strip("[]").lower():
+        if question.id == id:
             return question
     for question in questions:
         if 2 * len(chats & {e.chat_id for e in question.evidence if e.asked}) >= len(chats):

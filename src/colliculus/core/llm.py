@@ -28,6 +28,14 @@ class LlmError(Exception):
     """The call failed; the text says why, without the address, the key or any text of the call."""
 
 
+class Unreachable(LlmError):
+    """The endpoint does not answer or refuses every call: the next one would fail as well."""
+
+
+class BadAnswer(LlmError):
+    """The model gave no usable answer to this text; another one may work, also a part of it."""
+
+
 @dataclass
 class Tally:
     calls: int = 0
@@ -35,7 +43,7 @@ class Tally:
     output_tokens: int = 0
 
 
-class _CutOff(LlmError):
+class _CutOff(BadAnswer):
     pass
 
 
@@ -68,7 +76,7 @@ class Model:
         try:
             return _parse(self._complete(repaired, schema, tally), answer)
         except ValueError:
-            raise LlmError("the language model gave no valid answer") from None
+            raise BadAnswer("the language model gave no valid answer") from None
 
     def _complete(self, messages: list[dict], schema: dict, tally: Tally) -> str:
         llm = self._llm
@@ -89,9 +97,9 @@ class Model:
             choice = data["choices"][0]
             content = choice["message"].get("content") or ""
         except (KeyError, IndexError, TypeError, AttributeError):
-            raise LlmError("the endpoint's answer is no chat completion") from None
+            raise Unreachable("the endpoint's answer is no chat completion") from None
         if choice.get("finish_reason") == "length":
-            raise _CutOff("the answer of the language model was cut off")
+            raise _CutOff("an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)")
         return content
 
     def _post(self, payload: dict) -> Mapping[str, Any]:
@@ -101,20 +109,22 @@ class Model:
                 try:
                     response = client.post(f"{self._llm.base_url}/chat/completions", json=payload)
                 except httpx2.TimeoutException:
-                    raise LlmError("the language model did not answer in time") from None
+                    raise Unreachable("the language model did not answer in time") from None
                 except httpx2.TransportError:  # the connection was refused or dropped: once more, at once
                     if last:
-                        raise LlmError("the language model cannot be reached") from None
+                        raise Unreachable("the language model cannot be reached") from None
                     continue
                 break
         if response.status_code != 200:
-            raise LlmError(f"the language model answered HTTP {response.status_code}")
+            # 400, 413, 422: this text does not suit it, mostly it is too long.
+            kind = BadAnswer if response.status_code in (400, 413, 422) else Unreachable
+            raise kind(f"the language model answered HTTP {response.status_code}")
         try:
             data = response.json()
         except ValueError:
             data = None
         if not isinstance(data, dict):
-            raise LlmError("the endpoint's answer is no chat completion")
+            raise Unreachable("the endpoint's answer is no chat completion")
         return data
 
 

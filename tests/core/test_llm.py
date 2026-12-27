@@ -4,7 +4,7 @@ import httpx2
 import pytest
 from pydantic import BaseModel
 
-from colliculus.core.llm import LlmError, Model, Tally, load_prompt
+from colliculus.core.llm import BadAnswer, LlmError, Model, Tally, Unreachable, load_prompt
 from colliculus.core.spine import Llm
 
 LLM = Llm("http://llm.test/v1", "m", "s3cret", 5.0, 1000, {"temperature": 0.2}, {"top_k": 5})
@@ -125,3 +125,20 @@ def test_a_prompt_is_filled_in(tmp_path, monkeypatch):
     assert load_prompt("x", language="German $never") == "Write in German $never. $5\n"
     with pytest.raises(KeyError):
         load_prompt("x")
+
+
+@pytest.mark.parametrize(
+    ("reply", "kind"),
+    [("x", BadAnswer), (("{", "length"), BadAnswer), (400, BadAnswer), (413, BadAnswer), (401, Unreachable), (404, Unreachable),
+     (429, Unreachable), (503, Unreachable), (httpx2.ReadTimeout("x"), Unreachable), (httpx2.ConnectError("x"), Unreachable)],
+)  # fmt: skip
+def test_what_lies_with_this_text_and_what_with_the_endpoint(reply, kind):
+    asked, _ = model(reply, reply)
+    with pytest.raises(kind):
+        asked.ask("s", "u", Reply, Tally())
+
+
+def test_a_cut_off_answer_says_what_to_do():
+    asked, _ = model(("{", "length"), ("{", "length"))
+    with pytest.raises(BadAnswer, match="max_output_tokens"):
+        asked.ask("s", "u", Reply, Tally())

@@ -26,6 +26,6 @@ port = 8750
 # base_url = "http://localhost:11434/v1"
 # model = "name"
 # api_key_file = "secrets/llm.key"      # or api_key_env = "NAME"
-# max_output_tokens = 32768             # thinking counts; raise it when answers are cut off
+# max_output_tokens = 32768             # the least with thinking, unless set here; raise it when answers are cut off
 # timeout = 900
 # temperature = 0.6

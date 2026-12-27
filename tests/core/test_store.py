@@ -187,3 +187,23 @@ def test_what_is_stored_survives_a_restart(tmp_path):
     store = Store(tmp_path / "colliculus.db")
     assert len(store.questions()) == 2
     store.close()
+
+
+def test_an_answer_is_settled_only_once(store):
+    id = store.add("a?", "", [chat(1)], now=NOW)
+    store.answer(id, "x", NOW)
+    answer = store.pending()[0][1].id
+    assert len(store.settle(answer, "x", [("b?", "")], NOW)) == 1
+    assert store.settle(answer, "x", [("b?", "")], NOW) == [] and len(store.questions()) == 1
+
+
+def test_a_deleted_text_is_gone_from_the_files_at_once(store, tmp_path):
+    id = store.add("Uniquely secret?", "", [chat(1)], now=NOW)
+    store.delete(id)
+    assert not [f.name for f in tmp_path.iterdir() if b"Uniquely secret" in f.read_bytes()]
+
+
+def test_background_is_no_day_on_which_it_was_asked(store):
+    id = store.add("a?", "", [chat(1)], now=NOW)
+    store.mention(id, [chat(2, "2026-08-01"), chat(1)])
+    assert store.get(id).asked_days == ("2026-06-01",) and len(store.get(id).evidence) == 2

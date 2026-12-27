@@ -12,6 +12,7 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
+from colliculus.core.chats import WikiRead
 from colliculus.core.choose import activity, ranked
 from colliculus.core.config import ConfigError
 from colliculus.core.spine import SpineError
@@ -33,18 +34,20 @@ class View:
     parents: dict[str, str]  # the id of a predecessor -> its text
     trouble: str | None
     unsummarized: bool
+    empty: bool  # the wiki has no chats yet
+    unreadable: tuple[str, ...]
 
 
 def look(state: WebState, everything: bool) -> View:
     today = datetime.now().astimezone().date().isoformat()
-    store, trouble, chats = state.runner.store, None, ()
+    store, trouble, wiki = state.runner.store, None, WikiRead((), ())
     try:
-        chats = state.runner.chats()
+        wiki = state.runner.wiki()
     except SpineError as exc:
         trouble = exc.code
     except ConfigError:
         trouble = "config"
-    questions = store.questions()
+    chats, questions = wiki.chats, store.questions()
     order = ranked(questions, activity(chats, today), today)
     parents = {q.parent: parent.text for q in questions if q.parent and (parent := store.get(q.parent))}
     return View(
@@ -54,6 +57,8 @@ def look(state: WebState, everything: bool) -> View:
         parents=parents,
         trouble=trouble,
         unsummarized=bool(chats) and all(chat.asked is None for chat in chats),
+        empty=trouble is None and not chats and not wiki.unreadable,
+        unreadable=wiki.unreadable,
     )
 
 

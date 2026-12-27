@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from colliculus.core.config import load_config
-from colliculus.core.llm import LlmError
+from colliculus.core.llm import Unreachable
 from colliculus.core.runner import Busy, Runner
 from colliculus.core.spine import SpineError
 from colliculus.core.taste import never_again, read_taste, write_taste
@@ -148,18 +148,48 @@ def test_a_deleted_chat_takes_its_question_along(runner, home, store):
 
 def test_one_failing_way_does_not_stop_the_others(runner, home):
     chats(home, "2026-09-01")
-    runner.use(LlmError("down"), NO_NEWS)
+    runner.use(Unreachable("down"), NO_NEWS)
     report = runner.run(NOW)
     assert (report.errors, report.chats) == (("down",), 1)
     assert runner.due(NOW) == {"recurring"}
 
 
-def test_after_a_failure_it_waits_before_it_tries_again(runner, home):
+def test_after_each_failure_it_waits_longer(runner, home):
     chats(home, "2026-09-01")
-    runner.use(LlmError("down"), NO_NEWS)
+    moment = NOW
+    for wait in (timedelta(hours=1), timedelta(hours=4), timedelta(days=1), timedelta(days=1)):
+        runner.use(Unreachable("down"), NO_NEWS)
+        runner.run(moment)
+        assert runner.ready(moment + wait - timedelta(minutes=1)) is False
+        moment += wait
+        assert runner.ready(moment) is True
+    runner.use(NONE)
+    runner.run(moment)
+    assert runner.ready(moment) is True
+
+
+def test_a_warm_answer_waits_unless_the_user_asks_for_a_search(runner, home, store):
+    first_run(runner, home, "2026-09-01")
+    id = store.add("Better drill?", "", [], now=NOW.isoformat())
+    store.answer(id, "No.", NOW.isoformat())
+    chats(home, *["2026-09-10"] * 10, start=2)
+    runner.use(NO_NEWS)
+    assert runner.run(NOW + timedelta(minutes=5)).answers == 0
+    runner.use({"result": "No.", "questions": []}, NONE)
+    assert runner.run(NOW + timedelta(minutes=6), everything=True).answers == 1
+
+
+def test_chats_summarized_anew_after_the_first_search_count_as_new(runner, home, store):
+    chats(home, "2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05")
+    for n, day in ((11, "2026-07-01"), (12, "2026-07-02"), (13, "2026-07-03")):
+        write_chat(home, f"s:{n}", date=day, asked=None)
+    runner.use(NONE, NO_NEWS)
     runner.run(NOW)
-    assert runner.ready(NOW + timedelta(minutes=5)) is False
-    assert runner.ready(NOW + timedelta(minutes=61)) is True
+    for n, day in ((11, "2026-07-01"), (12, "2026-07-02"), (13, "2026-07-03")):
+        write_chat(home, f"s:{n}", date=day, asked=["Which fence?"])
+    found = {"questions": [{"id": "", "question": "Which fence?", "about": "", "chats": ["6", "7", "8"]}]}
+    runner.use(found, NO_NEWS)
+    assert runner.run(NOW + timedelta(weeks=4), everything=True).new == 1
 
 
 def test_a_second_run_at_the_same_time_is_refused(runner, home):

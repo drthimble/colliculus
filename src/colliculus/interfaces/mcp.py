@@ -15,7 +15,7 @@ from fastmcp.server.auth import AccessToken, TokenVerifier
 
 from colliculus import __version__
 from colliculus.core.choose import activity, candidates
-from colliculus.core.config import ConfigError
+from colliculus.core.config import SETTINGS, ConfigError
 from colliculus.core.runner import Runner
 from colliculus.core.spine import SpineError
 from colliculus.core.store import Question, Store, clean_id
@@ -172,7 +172,10 @@ def mark(runner: Runner, id: str, state: str) -> dict[str, Any]:
     if question is None or question.state != "open":
         return {"ok": False, "note": _unknown(id)}
     if state == "later":
-        days = runner.config().later_days
+        try:
+            days = runner.config().later_days
+        except ConfigError:  # the page Settings says what is wrong with the file
+            days = SETTINGS["later_days"]
         store.later(question.id, (now + timedelta(days=days)).date().isoformat())
     else:
         if state == "never":

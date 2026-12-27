@@ -189,9 +189,10 @@ class Store:
         )
         return id
 
-    def _evidence(self, id: str, chats: Sequence[Chat]) -> None:
+    def _evidence(self, id: str, chats: Sequence[Chat], *, asked: bool = True) -> None:
         self._con.executemany(
-            "INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT DO UPDATE SET asked = 1, date = excluded.date",
+            "INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?, "
+            + ("1) ON CONFLICT DO UPDATE SET asked = 1, date = excluded.date" if asked else "0) ON CONFLICT DO NOTHING"),
             [(id, c.chat_id, c.date, c.title, c.path, json.dumps(c.topics, ensure_ascii=False)) for c in chats],
         )
 
@@ -205,6 +206,12 @@ class Store:
                 return False
             self._evidence(id, chats)
             return True
+
+    def mention(self, id: str, chats: Sequence[Chat]) -> None:
+        """These chats are about the question, but the user did not ask it there."""
+        with self.transaction():
+            if self.get(id) is not None:
+                self._evidence(clean_id(id), chats, asked=False)
 
     def later(self, id: str, until: str) -> bool:
         with self.transaction():
@@ -222,7 +229,10 @@ class Store:
         with self.transaction():
             row = self._con.execute("SELECT text FROM question WHERE id = ?", (clean_id(id),)).fetchone()
             self._con.execute("DELETE FROM question WHERE id = ?", (clean_id(id),))
-            return None if row is None else row["text"]
+        with self._lock:
+            if self._depth == 0:  # what is deleted also leaves the write-ahead log
+                self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return None if row is None else row["text"]
 
     # --- answers ---
 
@@ -253,9 +263,10 @@ class Store:
     def settle(self, answer_id: int, result: str, followups: Sequence[tuple[str, str]], now: str) -> list[str]:
         """Close an answer: each of `followups` (text, about) becomes a question of its own. The answered one is done; a
         recurring one stays with its text and is hidden until its rhythm brings it back. The ids of the new questions;
-        none when the question is gone meanwhile."""
+        none when the question is gone meanwhile or the
+        answer is settled already."""
         with self.transaction():
-            row = self._con.execute("SELECT question FROM answer WHERE id = ?", (answer_id,)).fetchone()
+            row = self._con.execute("SELECT question FROM answer WHERE id = ? AND handled = 0", (answer_id,)).fetchone()
             if row is None:
                 return []
             question = self.get(row["question"])

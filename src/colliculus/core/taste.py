@@ -5,18 +5,20 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel
 
 from colliculus.core.llm import Model, Tally, load_prompt
-from colliculus.core.material import fenced
+from colliculus.core.material import NOTHING, fenced, plain
 from colliculus.core.store import Store
 
 FILES = {"mine": "mine.md", "ai": "ai.md", "never": "never.md"}
 ENOUGH = 5  # reactions before the model looks at them
 LONGEST = 700  # characters of ai.md
+LOCK = threading.RLock()  # around reading a file and writing it back: agents call tools in parallel, a run goes on beside
 
 
 class Reply(BaseModel):
@@ -29,14 +31,22 @@ class Taste:
     ai: str
     never: tuple[str, ...]
 
+    def forbids(self, text: str) -> bool:
+        """Whether the user never wants to be asked this again."""
+        return plain(text) in {plain(line) for line in self.never}
+
+    @property
+    def for_prompt(self) -> dict[str, str]:
+        """The values of $taste and $never in the prompts."""
+        return {
+            "taste": fenced("likes", self.shown.splitlines() or [NOTHING]),
+            "never": fenced("never", [f"- {line}" for line in self.never] or [NOTHING]),
+        }
+
     @property
     def shown(self) -> str:
         """Both texts as the prompts and the agent get them."""
         return "\n".join(text for text in (self.mine, self.ai) if text)
-
-    @property
-    def never_shown(self) -> str:
-        return "\n".join(f"- {text}" for text in self.never)
 
 
 def read_taste(folder: Path) -> Taste:
@@ -67,9 +77,10 @@ def write_taste(folder: Path, name: str, text: str) -> None:
 
 def never_again(folder: Path, text: str) -> None:
     text = " ".join(text.split())
-    never = read_taste(folder).never
-    if text and text not in never:
-        write_taste(folder, "never", "\n".join(f"- {line}" for line in (*never, text)))
+    with LOCK:
+        never = read_taste(folder).never
+        if text and text not in never:
+            write_taste(folder, "never", "\n".join(f"- {line}" for line in (*never, text)))
 
 
 def care(store: Store, model: Model, folder: Path, *, language: str, tally: Tally) -> bool:
@@ -85,9 +96,10 @@ def care(store: Store, model: Model, folder: Path, *, language: str, tally: Tall
         fenced("reactions", [f"{kind}: {text}" for _, kind, text in reactions]),
     ]
     text = _cut(model.ask(load_prompt("taste", language=language), "\n\n".join(parts), Reply, tally).text.strip())
-    if not text or read_taste(folder).ai != before.ai:  # the user changed it meanwhile: theirs stands, next time again
-        return False
-    write_taste(folder, "ai", text)
+    with LOCK:
+        if not text or read_taste(folder).ai != before.ai:  # the user changed it meanwhile: theirs stands
+            return False
+        write_taste(folder, "ai", text)
     store.drop_reactions(reactions[-1][0])
     return True
 

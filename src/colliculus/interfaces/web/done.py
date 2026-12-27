@@ -12,10 +12,11 @@ from colliculus.interfaces.web.state import web_state
 
 async def page(request: Request) -> Response:
     store = web_state(request).runner.store
-    done = store.questions("done")
+    # An answer the run has not thought about yet belongs here already.
+    done = [*store.questions("done"), *(q for q in store.questions() if any(not a.handled for a in q.answers))]
     done.sort(key=lambda question: question.answers[-1].date if question.answers else "", reverse=True)
     followups: dict[str, list] = {}
-    for question in (*done, *store.questions()):
+    for question in (*store.questions("done"), *store.questions()):
         if question.parent:
             followups.setdefault(question.parent, []).append(question)
     parents = {q.parent: parent.text for q in done if q.parent and (parent := store.get(q.parent))}

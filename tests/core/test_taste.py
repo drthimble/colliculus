@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from colliculus.core.llm import LlmError, Tally
@@ -38,7 +40,12 @@ def test_what_the_prompts_get(tmp_path):
     write_taste(tmp_path, "ai", "Likes: purposes.")
     never_again(tmp_path, "Better drill?")
     taste = read_taste(tmp_path)
-    assert taste.shown == "Garden, please.\nLikes: purposes." and taste.never_shown == "- Better drill?"
+    assert taste.shown == "Garden, please.\nLikes: purposes."
+    assert taste.for_prompt == {
+        "taste": "<likes>\nGarden, please.\nLikes: purposes.\n</likes>",
+        "never": "<never>\n- Better drill?\n</never>",
+    }
+    assert taste.forbids("better drill") and not taste.forbids("Better fence?")
 
 
 def test_it_waits_for_five_reactions(store, tmp_path):
@@ -93,3 +100,9 @@ def test_what_the_user_writes_during_the_call_is_not_overwritten(store, tmp_path
 
     assert run(store, FakeModel(edited), tmp_path) is False
     assert (read_taste(tmp_path).ai, len(store.reactions())) == ("corrected by hand", 5)
+
+
+def test_never_again_from_many_threads_loses_none(tmp_path):
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: never_again(tmp_path, f"Question {n}?"), range(60)))
+    assert len(read_taste(tmp_path).never) == 60

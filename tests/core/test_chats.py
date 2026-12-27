@@ -67,3 +67,20 @@ def test_an_unreadable_file_is_named_and_the_rest_is_read(tmp_path):
 
 def test_a_missing_or_empty_wiki_reads_as_empty(tmp_path):
     assert read_wiki(tmp_path).chats == () == read_wiki(tmp_path / "gone").chats
+
+
+def test_a_date_that_is_none_makes_the_file_unreadable(tmp_path):
+    file = write_chat(tmp_path, "s:1")
+    file.write_text(file.read_text(encoding="utf-8").replace("2026-06-06T10", "6.6.2026T10"), encoding="utf-8")
+    assert read_wiki(tmp_path).chats == () and read_wiki(tmp_path).unreadable == ("chats/2026/s-1.md",)
+
+
+def test_a_folder_that_cannot_be_read_is_named(tmp_path):
+    write_chat(tmp_path, "s:1")
+    folder = write_chat(tmp_path, "s:2", date="2025-01-01").parent
+    folder.chmod(0)
+    try:
+        read = read_wiki(tmp_path)
+    finally:
+        folder.chmod(0o755)
+    assert [chat.chat_id for chat in read.chats] == ["s:1"] and read.unreadable == ("chats/2025",)

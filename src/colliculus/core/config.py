@@ -12,6 +12,8 @@ from typing import Any
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8750
 SETTINGS = {"later_days": 14, "recurring_every_weeks": 4, "recurring_months": 12}
+MOST = {"later_days": 3650, "recurring_every_weeks": 520, "recurring_months": 1200}
+SAMPLING = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty")
 
 
 class ConfigError(Exception):
@@ -52,8 +54,8 @@ def load_config(path: Path) -> Config:
         host=host,
         port=_number(server.get("port", DEFAULT_PORT), "server.port", 1, 65535),
         thinking=thinking,
-        llm=dict(_table(data, "llm")),
-        **{key: _number(data.get(key, default), key, 1) for key, default in SETTINGS.items()},
+        llm=_llm(_table(data, "llm")),
+        **{key: _number(data.get(key, default), key, 1, MOST[key]) for key, default in SETTINGS.items()},
     )
 
 
@@ -76,6 +78,26 @@ def _table(data: Mapping[str, Any], key: str) -> Mapping[str, Any]:
     if not isinstance(value, dict):
         raise ConfigError(f"{key}: must be a table")
     return value
+
+
+def _llm(table: Mapping[str, Any]) -> dict[str, Any]:
+    for key, value in table.items():
+        number = isinstance(value, int | float) and not isinstance(value, bool)
+        if key in ("base_url", "model", "api_key_file", "api_key_env"):
+            fine, wanted = isinstance(value, str) and bool(value.strip()), "a text"
+        elif key == "max_output_tokens":
+            fine, wanted = isinstance(value, int) and number and value > 0, "a whole number from 1"
+        elif key == "timeout":
+            fine, wanted = number and value > 0, "a number of seconds"
+        elif key in SAMPLING:
+            fine, wanted = number, "a number"
+        elif key == "extra_body":
+            fine, wanted = isinstance(value, dict), "a table"
+        else:
+            raise ConfigError(f"unknown key: llm.{key}")
+        if not fine:
+            raise ConfigError(f"llm.{key}: must be {wanted}")
+    return dict(table)
 
 
 def _number(value: object, key: str, low: int, high: int | None = None) -> int:

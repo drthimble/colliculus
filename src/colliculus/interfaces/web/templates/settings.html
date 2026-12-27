@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note, card %}
+{% from "_ui.html" import page_head, note, card, unreadable %}
 {% block title %}{{ t("settings.title") }}{% endblock %}
 {% block head %}{{ page_head(t("settings.title"), sub=t("settings.sub", path=path)) }}{% endblock %}
 {% block main %}
@@ -12,7 +12,9 @@
 <div class="row form"><fieldset><label class="field wide">{{ t("settings.spine.include") }}<input type="text" name="include" value="{{ values.include }}"></label></fieldset></div>
 <div class="help"><p>{{ t("settings.spine.hint") }}</p>
 {% if not check.trouble %}<p>{{ t("settings.spine.ok", home=check.home, chats=check.chats, noted=check.noted, model=check.model) }}</p>{% endif %}</div>
-{% if check.trouble %}{{ note("warn", text=t("trouble." ~ check.trouble), inset=true) }}{% endif %}
+{% if check.trouble %}{{ note("warn", text=t("trouble." ~ check.trouble), inset=true) }}
+{% elif not check.chats and not check.unreadable %}{{ note("info", text=t("unreadable.empty"), inset=true) }}{% endif %}
+{{ unreadable(check.unreadable, inset=true) }}
 {% endcall %}
 {% call card(t("settings.questions.title")) %}
 <div class="row form"><fieldset>{% for key in settings %}<label class="field">{{ t("settings.questions." ~ key) }}<input type="number" name="{{ key }}" min="1" value="{{ values[key] }}"></label>{% endfor %}</fieldset></div>

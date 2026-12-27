@@ -156,3 +156,23 @@ async def test_settled_questions_with_what_came_out_and_what_followed(web, page,
     assert (await post(client, f"/done/{id}/delete")).headers["location"] == "/done"
     assert state.runner.store.get(id) is None and state.runner.store.reactions() == []
     assert shown(await page("/questions")) == ["Frost-free?"]
+
+
+async def test_an_answer_that_waits_for_the_run_stands_under_settled(web, page):
+    state, _ = web
+    id = add(state, "Which heater?", 1)
+    state.runner.store.answer(id, "Only for lemons.", NOW)
+    assert shown(await page("/questions")) == [] and shown(await page("/done")) == ["Which heater?"]
+
+
+async def test_an_empty_wiki_and_an_unreadable_file_are_named(web, page):
+    state, _ = web
+    files = sorted((state.instance.home.parent / "home").glob("chats/*/*.md"))
+    files[0].write_text("broken", encoding="utf-8")
+    for path in ("/questions", "/settings"):
+        text = await page(path)
+        assert "chats/2026/s-1.md" in text and "1 file" in text
+    for file in files:
+        file.unlink()
+    for path in ("/questions", "/settings"):
+        assert "no chats yet" in await page(path)

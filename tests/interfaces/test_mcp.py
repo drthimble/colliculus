@@ -148,3 +148,15 @@ async def test_both_rules_are_in_the_instructions_the_tool_and_every_result(mcp)
 
 async def test_three_tools_and_no_more(mcp):
     assert {t.name for t in await mcp.list_tools()} == {"next_questions", "answer_question", "mark_question"}
+
+
+async def test_what_was_just_answered_is_not_offered_again(mcp):
+    ids = fill(mcp, 2)
+    await mcp.ask("answer_question", id=ids[0], result="Yes.")
+    assert [q["id"] for q in (await mcp.ask("next_questions"))["questions"]] == [ids[1]]
+
+
+async def test_later_works_although_the_own_file_is_broken(mcp):
+    (id,) = fill(mcp, 1)
+    (mcp.folder / "colliculus.toml").write_text("later_days = 0", encoding="utf-8")
+    assert (await mcp.ask("mark_question", id=id, state="later"))["ok"] is True

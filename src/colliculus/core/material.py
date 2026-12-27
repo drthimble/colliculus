@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
+from colliculus.core.llm import BadAnswer
+
 NOTHING = "(nothing yet)"
-STOP_AFTER = 2  # failed calls in a row: the endpoint is down, and each further call may take its whole time limit
-_MARK = re.compile(r"</?(?=(?:questions|chats|notebook|talk|own|so_far|reactions)\b)", re.IGNORECASE)
+HALVINGS = 2  # a packet the model cannot answer is tried in halves, and these in halves again
+_MARK = re.compile(
+    r"</?(?=(?:questions|chats|notebook|talk|own|so_far|reactions|likes|never)\b)", re.IGNORECASE
+)
 
 
 @dataclass
@@ -35,6 +39,24 @@ def packets[T](items: Sequence[T], size: Callable[[T], int], limit: int) -> list
         packed[-1].append(item)
         used += length
     return packed
+
+
+def in_parts[T, R](
+    packet: list[T], ask: Callable[[list[T]], R], halvings: int = HALVINGS
+) -> Iterator[tuple[list[T], R | BadAnswer]]:
+    """Ask about `packet`; when the model has no usable answer, about its halves. Each part comes with its reply, or
+    with the BadAnswer that remained. Unreachable rises at once."""
+    try:
+        reply = ask(packet)
+    except BadAnswer as exc:
+        if not halvings or len(packet) == 1:
+            yield packet, exc
+            return
+        middle = (len(packet) + 1) // 2
+        yield from in_parts(packet[:middle], ask, halvings - 1)
+        yield from in_parts(packet[middle:], ask, halvings - 1)
+        return
+    yield packet, reply
 
 
 def number(text: str) -> str:

@@ -37,11 +37,17 @@ def _values(config: Config) -> dict[str, Any]:
 def _check(state: WebState) -> dict[str, Any]:
     """What comes from Spine: `trouble` with its code, or the facts of the page's line."""
     try:
-        spine, chats = state.runner.spine(), state.runner.chats()
+        spine, wiki = state.runner.spine(), state.runner.wiki()
     except SpineError as exc:
         return {"trouble": exc.code}
-    noted = sum(chat.asked is not None for chat in chats)
-    return {"home": spine.home, "chats": len(chats), "noted": noted, "model": spine.llm.model}
+    noted = sum(chat.asked is not None for chat in wiki.chats)
+    return {
+        "home": spine.home,
+        "chats": len(wiki.chats),
+        "noted": noted,
+        "model": spine.llm.model,
+        "unreadable": wiki.unreadable,
+    }
 
 
 async def _page(request: Request, *, status: int = 200, typed: Mapping[str, Any] | None = None, error: str = "") -> Response:
@@ -76,7 +82,7 @@ async def save(request: Request) -> Response:
     async with state.edit_lock:
         try:
             before = load_config(state.instance.config_path)
-            _store(state, form)
+            _store(state, form, before)
         except ConfigError as exc:
             return await _page(request, status=422, typed=typed, error=str(exc))
         after = load_config(state.instance.config_path)
@@ -84,7 +90,7 @@ async def save(request: Request) -> Response:
     return RedirectResponse(f"/settings?said={'restart' if moved else 'saved'}", status_code=303)
 
 
-def _store(state: WebState, form: Mapping[str, str]) -> None:
+def _store(state: WebState, form: Mapping[str, str], before: Config) -> None:
     host = form.get("host", DEFAULT_HOST)
     if host not in HOSTS:
         raise ConfigError("server.host: must be one of " + ", ".join(HOSTS))
@@ -97,11 +103,13 @@ def _store(state: WebState, form: Mapping[str, str]) -> None:
     changes["llm.base_url"] = form.get("base_url") or None
     changes["llm.model"] = form.get("model") or None
     key, key_file = form.get("key", ""), state.instance.secrets_dir / KEY_FILE
-    drop = "key_drop" in form or not (form.get("base_url") or form.get("model"))
+    # A key belongs to its address: it neither stays without a model of one's own nor follows to another address.
+    drop = "key_drop" in form or form.get("base_url", "") != before.llm.get("base_url", "")
+    drop = drop or not (form.get("base_url") or form.get("model"))
     if key:
-        changes["llm.api_key_file"] = f"secrets/{KEY_FILE}"
+        changes |= {"llm.api_key_file": f"secrets/{KEY_FILE}", "llm.api_key_env": None}
     elif drop:
-        changes["llm.api_key_file"] = None
+        changes |= {"llm.api_key_file": None, "llm.api_key_env": None}
     edit(state.instance.config_path, changes)
     if key:
         fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

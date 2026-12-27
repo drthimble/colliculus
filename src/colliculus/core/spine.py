@@ -8,12 +8,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from colliculus.core.config import Config, ConfigError, anchored, read_toml
+from colliculus.core.config import SAMPLING, Config, ConfigError, anchored, read_toml
 
 LANGUAGES = {"de": "German", "en": "English"}  # Spine's shipped language packs; another id goes into the prompt as it is
-SAMPLING = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty")
 TIMEOUT = 900.0
 MAX_OUTPUT_TOKENS = 8192
+ROOM_TO_THINK = 32768  # the least max_output_tokens of a model that thinks: its thoughts count
 # How an extra_body turns a model's thinking off (Spine's spine/enrich/thinking_off.json). For summaries that is right;
 # finding questions got much worse without: three recurring ones instead of eleven.
 THINKING_OFF = {"chat_template_kwargs": {"enable_thinking": False, "thinking": False}}
@@ -83,6 +83,12 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
     # A key belongs to its address: with an address of its own, Spine's key is never sent there.
     alone = own.keys() & {"base_url", "api_key_file", "api_key_env"}
     source, anchor = (own, config.path.parent) if alone else (enrich, folder)
+    try:
+        timeout, room = float(both.get("timeout", TIMEOUT)), int(both.get("max_output_tokens", MAX_OUTPUT_TOKENS))
+    except (TypeError, ValueError):
+        raise SpineError("no_enrich", "[enrich] of spine.toml has a value that is no number") from None
+    if config.thinking and "max_output_tokens" not in own:
+        room = max(room, ROOM_TO_THINK)
     extra = both.get("extra_body")
     if config.thinking and "extra_body" not in own and isinstance(extra, dict):
         extra = _thinking(extra)
@@ -90,8 +96,8 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
         base_url=both["base_url"].rstrip("/"),
         model=both["model"],
         api_key=_key(source, anchor, environ),
-        timeout=float(both.get("timeout", TIMEOUT)),
-        max_output_tokens=int(both.get("max_output_tokens", MAX_OUTPUT_TOKENS)),
+        timeout=timeout,
+        max_output_tokens=room,
         sampling={key: both[key] for key in SAMPLING if both.get(key) is not None},
         extra_body=dict(extra) if isinstance(extra, dict) else {},
     )

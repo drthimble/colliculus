@@ -10,7 +10,7 @@ from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
-from colliculus.core.taste import FILES, read_taste, write_taste
+from colliculus.core.taste import FILES, LOCK, read_taste, write_taste
 from colliculus.interfaces.web.render import render
 from colliculus.interfaces.web.state import WebState, web_state
 
@@ -48,7 +48,7 @@ async def save(request: Request) -> Response:
     if name not in FILES:
         raise HTTPException(404)
     text = "\n".join(line.rstrip() for line in str(form.get("text", "")).splitlines()).strip()
-    async with state.edit_lock:
+    with LOCK:  # agents and the run write these files as well; held for a moment only
         stored = _texts(state)[name]
         if text != stored:
             if form.get("seen") != _mark(stored):

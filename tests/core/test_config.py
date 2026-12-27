@@ -34,6 +34,12 @@ def test_values_are_read_and_include_is_absolute(tmp_path):
         ("llm = 5", "llm"),
         ("later_day = 5", "later_day"),
         ("thinking = 1", "thinking"),
+        ("later_days = 99999999", "later_days"),
+        ('[llm]\ntimeout = "15m"', "llm.timeout"),
+        ("[llm]\nmax_output_tokens = 0", "llm.max_output_tokens"),
+        ("[llm]\nmodel = 5", "llm.model"),
+        ('[llm]\ntemperature = "hot"', "llm.temperature"),
+        ("[llm]\nextra_body = 5", "llm.extra_body"),
     ],
 )
 def test_an_error_names_the_key_and_never_the_value(tmp_path, text, key):

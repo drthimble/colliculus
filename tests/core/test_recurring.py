@@ -1,7 +1,8 @@
 from colliculus.core import recurring
 from colliculus.core.chats import Chat
-from colliculus.core.llm import LlmError, Tally
+from colliculus.core.llm import BadAnswer, Tally, Unreachable
 from colliculus.core.recurring import find_recurring
+from colliculus.core.taste import Taste
 from fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"
@@ -20,9 +21,12 @@ def found(*numbers, question="Better drill by now?", id=""):
     return {"questions": [{"id": id, "question": question, "about": "drilling", "chats": [str(n) for n in numbers]}]}
 
 
-def scan(store, model, chats=CHATS, now=NOW):
+NONE = {"questions": []}
+
+
+def scan(store, model, chats=CHATS, now=NOW, likes=lambda: Taste("", "", ())):
     store.notice(chats, now)
-    return find_recurring(store, model, chats, never="", taste="", language="German", now=now, tally=Tally())
+    return find_recurring(store, model, chats, likes=likes, language="German", now=now, tally=Tally())
 
 
 def test_a_find_needs_three_days(store):
@@ -85,11 +89,55 @@ def test_unknown_and_double_numbers_and_an_empty_text_are_dropped(store):
     assert [q.text for q in store.questions()] == ["B?"]
 
 
-def test_a_failed_packet_keeps_the_others_and_the_scan_stays_due(store, monkeypatch):
+MANY = CHATS + [chat(n, "2026-09-02") for n in range(5, 12)]
+
+
+def test_an_endpoint_that_is_down_ends_the_search_and_the_next_one_goes_on_from_there(store, monkeypatch):
     monkeypatch.setattr(recurring, "PACKET", 250)
-    outcome = scan(store, FakeModel(found(1, 2, 3), LlmError("down"), found(1)), CHATS * 1 + [chat(n, "2026-09-02") for n in range(5, 12)])
-    assert (outcome.new, outcome.errors[:1]) == (1, ["down"])
-    assert store.get_meta("recurring_at") is None
+    outcome = scan(store, FakeModel(found(1, 2, 3), Unreachable("down")), MANY)
+    assert (outcome.new, outcome.errors, store.get_meta("recurring_at")) == (1, ["down"], None)
+    store.delete(store.questions()[0].id)
+    model = FakeModel(*[NONE] * 5)
+    scan(store, model, MANY, now=LATER)
+    assert "Chat 1 " not in "".join(user for _, user in model.calls)  # done, so what was deleted does not come back
+    assert store.get_meta("recurring_at") == LATER and store.questions() == []
+
+
+def test_a_packet_the_model_cannot_answer_is_tried_in_halves_and_then_left(store):
+    bad = BadAnswer("no valid answer")
+    model = FakeModel(bad, found(1, 2, 3, question="A?"), found(6, 7, 8, question="B?"))
+    days = [chat(n, f"2026-0{n}-01") for n in range(1, 9)]
+    assert scan(store, model, days).errors == [] and len(model.calls) == 3
+    model = FakeModel(*[bad] * 7)
+    outcome = scan(store, model, days, now=LATER)
+    assert outcome.errors == ["no valid answer"] * 4 and store.get_meta("recurring_at") == LATER
+
+
+def test_a_question_deleted_during_the_call_does_not_come_back(store):
+    scan(store, FakeModel(found(1, 2, 3)))
+    id = store.questions()[0].id
+
+    def reply(system, user):
+        store.delete(id)
+        return found(1, 2, 3, 4, id=id)
+
+    newer = [*CHATS, chat(9, "2026-09-05")]
+    assert scan(store, FakeModel(reply), newer, now=LATER).new == 0
+    assert store.questions() == []
+
+
+def test_never_again_said_during_the_search_holds_at_once(store, monkeypatch):
+    monkeypatch.setattr(recurring, "PACKET", 250)
+    never = []
+    likes = lambda: Taste("", "", tuple(never))
+
+    def first(system, user):
+        never.append("Better drill, by now?")
+        return found(1, 2, 3)
+
+    model = FakeModel(first, *[NONE] * 5)
+    assert scan(store, model, MANY, likes=likes).new == 0
+    assert "Better drill, by now?" in model.calls[1][0]
 
 
 def test_a_later_packet_sees_the_finds_of_an_earlier_one(store, monkeypatch):

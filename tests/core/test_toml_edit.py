@@ -44,3 +44,9 @@ def test_an_edit_that_changes_nothing_does_not_touch_the_file(path):
     before = path.stat().st_mtime_ns
     edit(path, {"later_days": 3})
     assert path.stat().st_mtime_ns == before
+
+
+def test_a_table_with_comments_stays_when_its_last_key_goes(path):
+    path.write_text(TEXT + '\n[llm]\n# tried on Sunday\nmodel = "x"\n', encoding="utf-8")
+    edit(path, {"llm.model": None})
+    assert "# tried on Sunday" in path.read_text(encoding="utf-8") and load_config(path).llm == {}

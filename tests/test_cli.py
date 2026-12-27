@@ -1,5 +1,6 @@
 import pytest
 
+from colliculus.app.instance import open_instance, try_lock
 from colliculus.cli import main
 from colliculus.core import runner
 from fakes import FakeModel
@@ -40,3 +41,10 @@ def test_what_is_missing_is_said_in_one_line(config, capsys):
     (config.parent.parent / "spine.toml").write_text("", encoding="utf-8")
     assert main(["run", "--dry", "--config", str(config)]) == 2
     assert capsys.readouterr().err == "colli run: spine.toml has no home wiki\n"
+
+
+def test_a_run_beside_the_running_app_is_refused_a_dry_one_is_not(config, capsys):
+    with try_lock(open_instance(str(config))):
+        assert main(["run", "--config", str(config)]) == 2
+        assert "Search now" in capsys.readouterr().err
+        assert main(["run", "--dry", "--config", str(config)]) == 0

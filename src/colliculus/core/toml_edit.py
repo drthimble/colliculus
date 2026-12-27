@@ -47,7 +47,7 @@ def _set(document: tomlkit.TOMLDocument, key: str, value: Any) -> tomlkit.TOMLDo
             document.pop(name, None)
         elif name in document:
             document[name].pop(sub, None)
-            if not document[name]:
+            if not document[name] and "#" not in document[name].as_string():  # the user's comments stay
                 document.pop(name)
     elif sub:
         if name not in document:

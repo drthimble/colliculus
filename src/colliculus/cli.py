@@ -13,7 +13,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from colliculus.app.instance import Instance, InstanceError, locate_instance, minimal_config, open_instance
+from colliculus.app.instance import Instance, InstanceError, locate_instance, minimal_config, open_instance, try_lock
 from colliculus.core.choose import activity, ranked
 from colliculus.core.config import ConfigError, load_config
 from colliculus.core.runner import Runner
@@ -57,7 +57,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _run(config: str | None, *, dry: bool) -> int:
     if not dry:
         instance = open_instance(config)
-        return _once(instance.config_path, instance.db_path, instance.home)
+        lock = try_lock(instance)
+        if lock is None:
+            print("colli run: the app is running; use Search now on its page Questions, or --dry", file=sys.stderr)
+            return 2
+        with lock:
+            return _once(instance.config_path, instance.db_path, instance.home)
     with tempfile.TemporaryDirectory(prefix="colliculus-") as temp:
         instance, folder = locate_instance(config), Path(temp)
         return _once(_copy(instance, folder), folder / instance.db_path.name, folder)

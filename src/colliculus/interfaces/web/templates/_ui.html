@@ -28,6 +28,11 @@
 </div>
 {%- endmacro %}
 
+{# What of the wiki cannot be read: it is left out, and until it is mended nothing deleted in Spine is forgotten here. #}
+{% macro unreadable(paths, inset=false) -%}
+{% if paths %}{% call note("warn", text=t("unreadable.text", count=paths | length), inset=inset) %}<ul>{% for path in paths[:5] %}<li>{{ path }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
+{%- endmacro %}
+
 {# A card: its head with the title (and "Copy" of the element `copy` names), the caller its
    body. #}
 {% macro card(title, card=none, id=none, copy=none) -%}

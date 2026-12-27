@@ -1,7 +1,8 @@
 from colliculus.core import news
 from colliculus.core.chats import Chat
-from colliculus.core.llm import LlmError, Tally
+from colliculus.core.llm import BadAnswer, Tally, Unreachable
 from colliculus.core.news import read_news
+from colliculus.core.taste import Taste
 from fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"
@@ -16,10 +17,10 @@ def new(text, mark="c1", about="drilling"):
     return {"question": text, "about": about, "chat": mark}
 
 
-def read(store, model, *chats, notice=True):
+def read(store, model, *chats, notice=True, likes=lambda: Taste("", "", ())):
     if notice:
         store.notice(chats, NOW)
-    return read_news(store, model, chats, never="", taste="", language="German", now=NOW, tally=Tally())
+    return read_news(store, model, chats, likes=likes, language="German", now=NOW, tally=Tally())
 
 
 def test_a_chat_that_asks_again_adds_its_date_and_never_changes_the_text(store):
@@ -79,18 +80,58 @@ def test_the_notebook_shows_the_questions_of_the_same_topic_first(store, monkeyp
     assert "Better drill?" in model.calls[0][1] and "Which fence?" not in model.calls[0][1]
 
 
-def test_a_failed_packet_leaves_its_chats_waiting_and_the_others_read(store, monkeypatch):
+def test_an_endpoint_that_is_down_ends_the_way_and_what_is_read_stays_read(store, monkeypatch):
     monkeypatch.setattr(news, "PACKET", 100)
-    outcome = read(store, FakeModel({"again": [], "new": [new("A?")]}, LlmError("down"), NOTHING), chat(1), chat(2), chat(3))
+    outcome = read(store, FakeModel({"again": [], "new": [new("A?")]}, Unreachable("down")), chat(1), chat(2), chat(3))
     assert (outcome.new, outcome.errors) == (1, ["down"])
-    assert list(store.waiting()) == ["s:2"]
+    assert list(store.waiting()) == ["s:2", "s:3"]
 
 
-def test_two_failures_in_a_row_end_the_way(store, monkeypatch):
+def test_a_packet_the_model_cannot_answer_starves_no_other_and_is_given_up_in_the_end(store, monkeypatch):
     monkeypatch.setattr(news, "PACKET", 100)
-    model = FakeModel(LlmError("down"), LlmError("down"))
-    assert read(store, model, *(chat(n) for n in range(1, 6))).errors == ["down", "down"]
-    assert len(store.waiting()) == 5
+    bad = BadAnswer("no valid answer")
+    chats = [chat(n) for n in range(1, 5)]
+    outcome = read(store, FakeModel(bad, bad, NOTHING, NOTHING), *chats)
+    assert outcome.errors == ["no valid answer"] * 2 and list(store.waiting()) == ["s:1", "s:2"]
+    model = FakeModel(bad, bad)
+    read(store, model, *chats)
+    assert list(store.waiting()) == ["s:1", "s:2"]
+    read(store, FakeModel(bad, bad), *chats)
+    assert list(store.waiting()) == []
+
+
+def test_a_packet_is_tried_in_halves(store):
+    model = FakeModel(BadAnswer("x"), NOTHING, NOTHING)
+    assert read(store, model, *(chat(n) for n in range(1, 5))).errors == []
+    assert "Chat 1" in model.calls[1][1] and "Chat 3" not in model.calls[1][1] and "Chat 3" in model.calls[2][1]
+    assert store.waiting() == {}
+
+
+def test_the_talk_about_a_question_is_not_the_user_asking_it(store):
+    settled = store.add("Which heater?", "", [chat(1, "2026-08-01")], now=NOW)
+    store.answer(settled, "Lemons.", NOW, followups=("Frost-free?",))
+    often = store.add("Better drill?", "", [chat(n, f"2026-0{n}-01") for n in (5, 6, 7)], now=NOW)
+    store.answer(often, "No.", NOW, followups=("Which bits?",))
+    talk = chat(9, "2026-09-10")
+    reply = {"again": [{"id": often, "chat": "c1"}, {"id": settled, "chat": "c1"}], "new": [new("which heater")]}
+    model = FakeModel(reply)
+    assert read(store, model, talk).new == 0
+    assert "Which heater?" in model.calls[0][1]  # the model sees what was settled lately
+    assert store.get(settled).state == "done"
+    assert "2026-09-10" not in store.get(often).asked_days
+    assert "s:9" in [e.chat_id for e in store.get(often).evidence]
+
+
+def test_a_question_settled_long_ago_may_be_asked_anew(store):
+    old = store.add("Which heater?", "", [chat(1, "2026-01-01")], now="2026-01-01T10:00:00+01:00")
+    store.answer(old, "Lemons.", "2026-01-02T10:00:00+01:00", followups=("Frost-free?",))
+    model = FakeModel({"again": [], "new": [new("Which heater?")]})
+    assert read(store, model, chat(2)).new == 1 and "settled" not in model.calls[0][1]
+
+
+def test_never_again_holds_against_the_model(store):
+    likes = lambda: Taste("", "", ("Better drill?",))
+    assert read(store, FakeModel({"again": [], "new": [new("better drill")]}), chat(1), likes=likes).new == 0
 
 
 def test_a_question_deleted_during_the_call_does_not_come_back(store):

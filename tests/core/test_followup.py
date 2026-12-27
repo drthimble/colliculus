@@ -2,7 +2,8 @@ import pytest
 
 from colliculus.core.chats import Chat
 from colliculus.core.followup import follow_up
-from colliculus.core.llm import LlmError, Tally
+from colliculus.core.llm import Tally, Unreachable
+from colliculus.core.taste import Taste
 from fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"
@@ -12,8 +13,8 @@ def chat(n, date="2026-06-01"):
     return Chat(f"s:{n}", "s", f"Chat {n}", date, ("diy/drill",), "fp", f"chats/2026/s-{n}.md", ())
 
 
-def run(store, model):
-    return follow_up(store, model, never="", taste="", language="German", now=NOW, tally=Tally())
+def run(store, model, likes=lambda: Taste("", "", ())):
+    return follow_up(store, model, likes=likes, language="German", now=NOW, tally=Tally())
 
 
 def reply(*questions, result="Only lemons."):
@@ -56,7 +57,7 @@ def test_a_followup_that_repeats_a_question_is_dropped(store, answered):
 
 
 def test_a_failed_call_leaves_the_answer_waiting(store, answered):
-    assert run(store, FakeModel(LlmError("down"))).errors == ["down"]
+    assert run(store, FakeModel(Unreachable("down"))).errors == ["down"]
     assert len(store.pending()) == 1 and store.get(answered).state == "open"
 
 
@@ -75,3 +76,11 @@ def test_the_answer_cannot_leave_its_marks(store):
     model = FakeModel(reply())
     run(store, model)
     assert model.calls[0][1].count("</talk>") == 1
+
+
+def test_an_answer_still_warm_waits(store, answered):
+    model = FakeModel()
+    assert follow_up(
+        store, model, likes=lambda: Taste("", "", ()), language="German", now=NOW, tally=Tally(), before="2026-09-10T09:00:00+02:00"
+    ).again == 0
+    assert len(store.pending()) == 1

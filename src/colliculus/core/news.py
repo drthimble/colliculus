@@ -3,19 +3,25 @@ one. A chat never changes the text of a question; that made them unintelligible.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import json
+from collections.abc import Callable, Sequence
+from datetime import date
 from itertools import groupby
 
 from pydantic import BaseModel
 
 from colliculus.core.chats import Chat
-from colliculus.core.llm import LlmError, Model, Tally, load_prompt
-from colliculus.core.material import NOTHING, STOP_AFTER, Outcome, fenced, number, packets, plain
+from colliculus.core.llm import BadAnswer, Model, Tally, Unreachable, load_prompt
+from colliculus.core.material import Outcome, fenced, in_parts, number, packets, plain
 from colliculus.core.store import Question, Store
+from colliculus.core.taste import Taste
 
 PACKET = 30_000  # characters of chats in one call
 NOTEBOOK = 60  # questions shown with them
 ITEMS = 3  # of each list of a chat
+SETTLED = 30  # days a settled question still counts as known
+TRIES = 3  # runs in which the model may fail on a chat
+FAILED = "news_failed"  # meta: how often it did, by chat
 
 
 class Again(BaseModel):
@@ -35,54 +41,88 @@ class Reply(BaseModel):
 
 
 def read_news(
-    store: Store, model: Model, chats: Sequence[Chat], *, never: str, taste: str, language: str, now: str, tally: Tally
+    store: Store, model: Model, chats: Sequence[Chat], *, likes: Callable[[], Taste], language: str, now: str, tally: Tally
 ) -> Outcome:
     """Read the waiting ones of `chats`, by group, oldest first. One whose file is from before Spine noted the user's
-    questions keeps waiting: its file will be written anew."""
+    questions keeps waiting: its file will be written anew. Chats the model cannot answer to come last the next time and
+    are given up after TRIES runs, so that they never keep others waiting."""
     waiting = store.waiting()
     todo = [chat for chat in chats if chat.chat_id in waiting and chat.asked is not None]
     store.mark_read([chat for chat in todo if not _says_something(chat)])
-    todo = sorted((chat for chat in todo if _says_something(chat)), key=lambda c: (c.group, c.date, c.chat_id))
-    system = load_prompt("news", language=language, taste=taste or NOTHING, never=never or NOTHING)
+    tries: dict[str, int] = json.loads(store.get_meta(FAILED) or "{}")
+    todo = [chat for chat in todo if _says_something(chat)]
+    todo.sort(key=lambda c: (tries.get(c.chat_id, 0), c.group, c.date, c.chat_id))
     outcome = Outcome()
-    failed = 0
-    for group, members in groupby(todo, key=lambda chat: chat.group):
+    for (_, group), members in groupby(todo, key=lambda chat: (tries.get(chat.chat_id, 0), chat.group)):
+
+        def ask(packet: list[Chat], group: str = group) -> Reply:
+            notebook = [
+                f"[{q.id}] {q.text} ({q.about})" + (" - settled" if q.state == "done" else "")
+                for q in _notebook(store, group, packet, now)
+            ]
+            shown = [_shown(f"c{n}", chat) for n, chat in enumerate(packet, 1)]
+            system = load_prompt("news", language=language, **likes().for_prompt)
+            return model.ask(system, f"{fenced('notebook', notebook)}\n\n{fenced('chats', shown)}", Reply, tally)
+
         for packet in packets(list(members), lambda chat: len(_shown("c00", chat)), PACKET):
-            marked = {f"c{n}": chat for n, chat in enumerate(packet, 1)}
-            notebook = [f"[{q.id}] {q.text} ({q.about})" for q in _notebook(store.questions(), group, packet)]
-            shown = [_shown(mark, chat) for mark, chat in marked.items()]
             try:
-                reply = model.ask(system, f"{fenced('notebook', notebook)}\n\n{fenced('chats', shown)}", Reply, tally)
-            except LlmError as exc:
+                for part, reply in in_parts(packet, ask):
+                    with store.transaction():
+                        if isinstance(reply, BadAnswer):
+                            outcome.errors.append(str(reply))
+                            _failed(store, part, tries)
+                        else:
+                            _take(store, reply, part, likes(), now, outcome)
+                            store.mark_read(part)
+            except Unreachable as exc:
                 outcome.errors.append(str(exc))
-                failed += 1
-                if failed == STOP_AFTER:
-                    return outcome
-                continue
-            failed = 0
-            with store.transaction():
-                _take(store, reply, marked, now, outcome)
-                store.mark_read(packet)
+                return outcome
     return outcome
 
 
-def _take(store: Store, reply: Reply, marked: dict[str, Chat], now: str, outcome: Outcome) -> None:
+def _failed(store: Store, chats: Sequence[Chat], tries: dict[str, int]) -> None:
+    for chat in chats:
+        tries[chat.chat_id] = tries.get(chat.chat_id, 0) + 1
+    store.mark_read([chat for chat in chats if tries[chat.chat_id] >= TRIES])
+    store.set_meta(FAILED, json.dumps({id: n for id, n in tries.items() if n < TRIES}))
+
+
+def _take(store: Store, reply: Reply, chats: Sequence[Chat], likes: Taste, now: str, outcome: Outcome) -> None:
+    marked = {f"c{n}": chat for n, chat in enumerate(chats, 1)}
     for again in reply.again:
-        chat = marked.get(f"c{number(again.chat)}")
-        if chat is not None and store.ask_again(again.id.strip("[] "), [chat]):
-            outcome.again += 1
+        chat, question = marked.get(f"c{number(again.chat)}"), store.get(again.id.strip("[] "))
+        if chat is not None and question is not None:
+            _again(store, question, chat, outcome)
     for new in reply.new:
         chat = marked.get(f"c{number(new.chat)}")
         text = " ".join(new.question.split())
-        if chat is None or not text:
+        if chat is None or not text or likes.forbids(text):
             continue
-        known = next((q for q in store.questions() if plain(q.text) == plain(text)), None)
+        known = next((q for q in _known(store, now) if plain(q.text) == plain(text)), None)
         if known is not None:
-            store.ask_again(known.id, [chat])
-            outcome.again += 1
+            _again(store, known, chat, outcome)
         else:
             store.add(text, " ".join(new.about.split()), [chat], now=now)
             outcome.new += 1
+
+
+def _again(store: Store, question: Question, chat: Chat, outcome: Outcome) -> None:
+    """The chat asks the question again. Not so the talk in which an agent asked it: that comes back through Spine as a
+    chat as well, and is only noted beside a question that is settled or was answered about that day."""
+    if question.state == "open" and not any(_days(answer.date, chat.date) <= 1 for answer in question.answers):
+        store.ask_again(question.id, [chat])
+        outcome.again += 1
+    else:
+        store.mention(question.id, [chat])
+
+
+def _days(a: str, b: str) -> int:
+    return abs((date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])).days)
+
+
+def _known(store: Store, now: str) -> list[Question]:
+    """The open questions and those settled lately."""
+    return [*store.questions(), *(q for q in store.questions("done") if q.answers and _days(q.answers[-1].date, now) <= SETTLED)]
 
 
 def _says_something(chat: Chat) -> bool:
@@ -96,8 +136,8 @@ def _shown(mark: str, chat: Chat) -> str:
     return "\n".join(lines)
 
 
-def _notebook(questions: Sequence[Question], group: str, packet: Sequence[Chat]) -> list[Question]:
-    """The open questions of the group: those on a topic of the packet first, then those asked most often."""
+def _notebook(store: Store, group: str, packet: Sequence[Chat], now: str) -> list[Question]:
+    """The questions of the group: those on a topic of the packet first, then those asked most often."""
     topics = {chat.topic for chat in packet}
-    of_group = [q for q in questions if q.topic.partition("/")[0] == group]
+    of_group = [q for q in _known(store, now) if q.topic.partition("/")[0] == group]
     return sorted(of_group, key=lambda q: (q.topic not in topics, -len(q.asked_days)))[:NOTEBOOK]

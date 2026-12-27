@@ -3,9 +3,11 @@ The prose of the summary is never read; questions made from it turned out to be 
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +34,7 @@ class Chat:
     chat_id: str
     source: str
     title: str
-    date: str  # YYYY-MM-DD
+    date: str  # YYYY-MM-DD, always a real day
     topics: tuple[str, ...]  # the main one first
     fingerprint: str  # of the chat itself: a summary written anew keeps it
     path: str  # relative to the wiki
@@ -55,7 +57,7 @@ class Chat:
 @dataclass(frozen=True)
 class WikiRead:
     chats: tuple[Chat, ...]  # oldest first
-    unreadable: tuple[str, ...]  # paths relative to the wiki
+    unreadable: tuple[str, ...]  # files and folders, relative to the wiki
 
 
 def short_topic(topics: tuple[str, ...]) -> str:
@@ -64,7 +66,13 @@ def short_topic(topics: tuple[str, ...]) -> str:
 
 def read_wiki(home: Path) -> WikiRead:
     chats, unreadable = [], []
-    for file in sorted(home.glob("chats/*/*.md")):
+    files: list[Path] = []
+    for folder in sorted(home.glob("chats/*/")):
+        try:
+            files += [folder / name for name in sorted(os.listdir(folder)) if name.endswith(".md")]
+        except OSError:
+            unreadable.append(folder.relative_to(home).as_posix())
+    for file in files:
         if file.name == "README.md":  # Spine's list of the year
             continue
         path = file.relative_to(home).as_posix()
@@ -96,7 +104,7 @@ def _chat(text: str, path: str) -> Chat | None:
         chat_id=_text(front, "chat_id"),
         source=str(front.get("source") or _text(front, "chat_id").partition(":")[0]),
         title=" ".join(str(front.get("title") or "").split()),
-        date=_text(front, "chat_date")[:10],
+        date=date.fromisoformat(_text(front, "chat_date")[:10]).isoformat(),
         topics=tuple(topic for topic in topics if isinstance(topic, str)) if isinstance(topics, list) else (),
         fingerprint=_text(front, "content_fingerprint"),
         path=path,

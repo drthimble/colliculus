@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from colliculus.core.chats import Chat
 from colliculus.core.choose import activity, candidates, ranked
-from colliculus.core.store import Evidence, Question
+from colliculus.core.store import Answer, Evidence, Question
 
 TODAY = "2026-09-10"
 
@@ -90,3 +90,15 @@ def test_one_area_does_not_fill_the_top_alone():
     asked = [question(f"d{n}", ("2026-08-01", "2026-09-01"), f"diy/{n}") for n in range(6)]
     order = ids(ranked([*asked, question("g", ("2026-09-01",), "garden/fence")], {}, TODAY))
     assert "g" in order[1:4]
+
+
+def test_what_was_just_answered_is_not_asked_again():
+    waiting = question("answered", answers=(Answer(1, TODAY, "x", "", False),))
+    settled = question("recurring", answers=(Answer(2, TODAY, "x", "x", True),))
+    assert ids(ranked([waiting, settled], {}, TODAY)) == ["recurring"]
+
+
+def test_a_followup_does_not_sink_because_the_user_asks_it():
+    asked = question("asked", (TODAY,), parent="q-old1", created=f"{TODAY}T10:00:00+02:00")
+    quiet = question("quiet", (TODAY,), parent="q-old1", created=f"{TODAY}T10:00:00+02:00", evidence=())
+    assert ids(ranked([quiet, asked], {}, TODAY)) == ["asked", "quiet"]

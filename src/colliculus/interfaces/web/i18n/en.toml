@@ -60,6 +60,14 @@ no_enrich = "Spine has no language model. Set one up in Spine, or name one of yo
 no_key = "The key of the language model cannot be read. Check it in Spine, or in the settings here."
 config = "Your colliculus.toml has an error. The settings say where."
 
+# The wiki is there, but something in it is not.
+[unreadable]
+empty = "The home wiki has no chats yet. Let Spine run once."
+
+[unreadable.text]
+one = "1 file of the home wiki cannot be read and is left out. Mend it, or have Spine write it anew:"
+other = "{count} files of the home wiki cannot be read and are left out. Mend them, or have Spine write them anew:"
+
 [questions]
 title = "Questions"
 sub = "The most fitting ones first. You talk about them with your agent."

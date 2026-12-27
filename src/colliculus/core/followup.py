@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
+
 from pydantic import BaseModel
 
-from colliculus.core.llm import LlmError, Model, Tally, load_prompt
-from colliculus.core.material import NOTHING, STOP_AFTER, Outcome, fenced, plain
+from colliculus.core.llm import BadAnswer, Model, Tally, Unreachable, load_prompt
+from colliculus.core.material import Outcome, fenced, plain
 from colliculus.core.store import Answer, Question, Store
+from colliculus.core.taste import Taste
 
 
 class Next(BaseModel):
@@ -19,26 +23,31 @@ class Reply(BaseModel):
     questions: list[Next]
 
 
-def follow_up(store: Store, model: Model, *, never: str, taste: str, language: str, now: str, tally: Tally) -> Outcome:
-    """Settle the answers that wait: `again` counts them, `new` the questions that followed."""
-    system = load_prompt("followup", language=language, taste=taste or NOTHING, never=never or NOTHING)
+def follow_up(
+    store: Store, model: Model, *, likes: Callable[[], Taste], language: str, now: str, tally: Tally, before: str | None = None
+) -> Outcome:
+    """Settle the answers that wait, those given until `before` if given: `again` counts them, `new` the questions that
+    followed. One the model cannot answer to is settled as it is."""
     outcome = Outcome()
-    failed = 0
     for question, answer in store.pending():
-        chain = _chain(store, question)
+        if before is not None and datetime.fromisoformat(answer.date) > datetime.fromisoformat(before):
+            continue
+        chain, taste = _chain(store, question), likes()
+        system = load_prompt("followup", language=language, **taste.for_prompt)
         try:
             reply = model.ask(system, fenced("talk", _talk(chain, answer)), Reply, tally)
-        except LlmError as exc:
+        except Unreachable as exc:
             outcome.errors.append(str(exc))
-            failed += 1
-            if failed == STOP_AFTER:
-                break
-            continue
-        failed = 0
+            break
+        except BadAnswer as exc:
+            outcome.errors.append(str(exc))
+            reply = Reply(result=answer.text, questions=[])
         with store.transaction():
             known = {plain(q.text) for q in [*chain, *store.questions()]}
             wanted = {plain(n.question): (" ".join(n.question.split()), " ".join(n.about.split())) for n in reply.questions}
-            followups = [value for key, value in wanted.items() if key and key not in known]
+            followups = [
+                value for key, value in wanted.items() if key and key not in known and not likes().forbids(value[0])
+            ]
             outcome.new += len(store.settle(answer.id, reply.result.strip(), followups, now))
             outcome.again += 1
     return outcome

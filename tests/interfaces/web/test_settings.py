@@ -89,3 +89,20 @@ async def test_a_file_in_error_says_where_and_offers_no_form(web, page):
     state.instance.config_path.write_text("later_days = 0\n", encoding="utf-8")
     text = await page("/settings")
     assert "later_days: must be a whole number from 1" in text and 'action="/settings"' not in text
+
+
+async def test_a_stored_key_does_not_follow_to_another_address(web, page, post):
+    state, client = web
+    await page("/settings")
+    await post(client, "/settings", data(state, base_url="http://own.test/v1", model="big", key="s3cret"))
+    await post(client, "/settings", data(state, base_url="http://other.test/v1", model="big"))
+    assert state.runner.spine().llm.api_key is None and not (state.instance.secrets_dir / "llm.key").exists()
+
+
+async def test_removing_the_key_also_removes_a_variable(web, page, post):
+    state, client = web
+    path = state.instance.config_path
+    path.write_text(path.read_text(encoding="utf-8") + '\n[llm]\nbase_url = "http://o.test"\napi_key_env = "X"\n', encoding="utf-8")
+    assert "A key is stored" in await page("/settings")
+    await post(client, "/settings", data(state, base_url="http://o.test", key_drop="1"))
+    assert "api_key_env" not in path.read_text(encoding="utf-8")

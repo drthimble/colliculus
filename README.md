@@ -48,6 +48,8 @@ neither. Spine can start Colliculus, and Colliculus can start Spine.
 - **Users:** install [Dr.Thimble](https://github.com/drthimble/drthimble); it brings Colliculus along.
   Then switch on **Start Colliculus with Spine** in Spine's settings, page **Data & instance**: it
   starts Colliculus and tells it where Spine lies.
+- **From PyPI:** `uv tool install drthimble-colliculus`, beside a [Spine](https://github.com/drthimble/spine)
+  you have already.
 - **From source:** with [uv](https://docs.astral.sh/uv/), pinned to the committed `uv.lock`
   (Python 3.14 or later):
 
@@ -101,7 +103,8 @@ uv run pytest -q
 uvx ruff check
 ```
 
-The tests need neither a language model nor the network.
+The tests need neither a language model nor the network. They run on Linux and Windows on every push
+that changes code, and on macOS on the maintainer's own Mac before every release.
 
 `main` holds the releases, work happens on `develop`. What changed in each release is in
 [CHANGELOG.md](CHANGELOG.md).
@@ -115,3 +118,5 @@ the design documents behind that work are in
 Support is best effort: issues are welcome, but there are no guarantees on response times, and I do
 not take outside contributions for now. To report a security problem, see
 [SECURITY.md](SECURITY.md). Licensed under the [Apache License 2.0](LICENSE).
+
+<!-- mcp-name: io.github.drthimble/colliculus -->

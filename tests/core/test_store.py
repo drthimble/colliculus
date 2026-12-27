@@ -1,0 +1,195 @@
+import sqlite3
+
+import pytest
+
+from colliculus.core import store as module
+from colliculus.core.chats import Chat
+from colliculus.core.store import Store, clean_id
+
+NOW = "2026-09-10T10:00:00+02:00"
+
+
+def chat(n, date="2026-06-01", topics=("diy/drill/bits",), fingerprint="fp"):
+    return Chat(f"s:{n}", "s", f"Chat {n}", date, tuple(topics), fingerprint, f"chats/2026/s-{n}.md", ())
+
+
+@pytest.fixture
+def store(tmp_path):
+    store = Store(tmp_path / "colliculus.db")
+    yield store
+    store.close()
+
+
+def recurring(store, *dates):
+    return store.add("Better drill?", "drilling", [chat(i, date) for i, date in enumerate(dates)], now=NOW)
+
+
+def test_a_question_comes_back_as_it_was_stored(store):
+    id = store.add("Better drill?", "drilling", [chat(2, "2026-07-01"), chat(1)], now=NOW)
+    (question,) = store.questions()
+    assert question == store.get(id)
+    assert (question.text, question.about, question.state, question.parent, question.depth) == (
+        "Better drill?", "drilling", "open", None, 1
+    )  # fmt: skip
+    assert [e.chat_id for e in question.evidence] == ["s:1", "s:2"]
+    assert (question.asked_days, question.topic) == (("2026-06-01", "2026-07-01"), "diy/drill")
+    assert (question.evidence[0].title, question.evidence[0].path) == ("Chat 1", "chats/2026/s-1.md")
+
+
+def test_ids_are_short_and_taken_as_people_write_them(store):
+    id = store.add("a?", "", [chat(1)], now=NOW)
+    assert id.startswith("q-") and len(id) == 6
+    assert store.get(id.upper()) == store.get(id[2:]) == store.get(f" {id} ") == store.get(id)
+    assert (clean_id("Q-7F3K"), clean_id("7f3k")) == ("q-7f3k", "q-7f3k")
+    assert store.get("q-none") is None
+
+
+def test_a_taken_id_is_drawn_again(store, monkeypatch):
+    draws = iter(["q-aaaa", "q-aaaa", "q-bbbb"])
+    monkeypatch.setattr(module, "_draw", lambda: next(draws))
+    assert [store.add("a?", "", [chat(1)], now=NOW) for _ in range(2)] == ["q-aaaa", "q-bbbb"]
+
+
+def test_three_days_make_a_question_recurring_three_chats_of_one_day_do_not(store):
+    assert store.get(recurring(store, "2026-06-01", "2026-06-01", "2026-06-01")).recurring is False
+    assert store.get(recurring(store, "2026-06-01", "2026-06-02", "2026-06-03")).recurring is True
+
+
+def test_asking_again_adds_the_chat_once_and_keeps_the_text(store):
+    id = recurring(store, "2026-06-01")
+    assert store.ask_again(id, [chat(7, "2026-08-01"), chat(7, "2026-08-01")]) is True
+    assert store.ask_again(id, [chat(7, "2026-08-01")]) is True
+    question = store.get(id)
+    assert (question.text, question.asked_days) == ("Better drill?", ("2026-06-01", "2026-08-01"))
+
+
+def test_an_answered_question_is_done_and_its_followups_take_its_place(store):
+    id = store.add("Which heater?", "greenhouse", [chat(1)], now=NOW)
+    assert store.answer(id, "only for lemons", NOW) is True
+    (pending,) = store.pending()
+    assert (pending[0].id, pending[1].text) == (id, "only for lemons")
+    ids = store.settle(pending[1].id, "Only lemons.", [("Frost-free?", "lemons"), ("Keep it?", "effort")], NOW)
+    assert [q.id for q in store.questions()] == ids and store.pending() == []
+    first = store.get(ids[0])
+    assert (first.text, first.about, first.parent, first.depth) == ("Frost-free?", "lemons", id, 2)
+    assert [e.chat_id for e in first.evidence] == ["s:1"]
+    assert [(q.id, q.answers[0].result) for q in store.questions("done")] == [(id, "Only lemons.")]
+
+
+def test_followups_from_the_talk_become_questions_at_once(store):
+    id = store.add("Which heater?", "greenhouse", [chat(1)], now=NOW)
+    assert store.answer(id, "only for lemons", NOW, followups=("Frost-free?", " ")) is True
+    assert store.pending() == []
+    (followup,) = store.questions()
+    assert (followup.text, followup.about, followup.parent) == ("Frost-free?", "greenhouse", id)
+    assert store.get(id).answers[0].result == "only for lemons"
+
+
+@pytest.mark.parametrize(
+    ("dates", "until"),
+    [(("2026-06-01", "2026-07-15", "2026-08-31"), "2026-10-25"), (("2026-06-01", "2026-06-02", "2026-06-03"), "2026-10-08")],
+)
+def test_a_recurring_question_stays_and_comes_back_in_its_rhythm(store, dates, until):
+    id = recurring(store, *dates)
+    store.answer(id, "still fine", NOW)
+    (followup,) = store.settle(store.pending()[0][1].id, "Still fine.", [("Bits?", "")], NOW)
+    question = store.get(id)
+    assert (question.state, question.text, question.hidden_until) == ("open", "Better drill?", until)
+    # what it inherits is background, not a day on which the user asked it
+    assert (store.get(followup).asked_days, store.get(followup).recurring) == ((), False)
+    assert len(store.get(followup).evidence) == 3
+
+
+def test_two_answers_before_a_run_are_both_kept(store):
+    id = recurring(store, "2026-06-01", "2026-06-02", "2026-06-03")
+    store.answer(id, "one", NOW)
+    store.answer(id, "two", NOW)
+    assert [answer.text for _, answer in store.pending()] == ["one", "two"]
+
+
+def test_later_hides_and_offered_is_noted(store):
+    id = recurring(store, "2026-06-01")
+    assert store.later(id, "2026-09-24") is True
+    store.offered([id, "q-gone"], NOW)
+    assert (store.get(id).hidden_until, store.get(id).offered_at) == ("2026-09-24", NOW)
+
+
+def test_deleting_leaves_nothing_of_the_question(store, tmp_path):
+    id = store.add("secret drill?", "drilling", [chat(1)], now=NOW)
+    store.answer(id, "secret answer", NOW, followups=("next?",))
+    child = store.questions()[0].id
+    assert store.delete(id) == "secret drill?"
+    assert (store.get(id), store.delete(id), store.get(child).parent) == (None, None, None)
+    rows = sqlite3.connect(tmp_path / "colliculus.db")
+    dump = "\n".join(rows.iterdump())
+    rows.close()
+    assert "secret" not in dump and id not in dump
+
+
+def test_a_result_for_a_deleted_question_changes_nothing(store):
+    id = store.add("a?", "", [chat(1)], now=NOW)
+    store.answer(id, "x", NOW)
+    answer = store.pending()[0][1].id
+    store.delete(id)
+    assert store.ask_again(id, [chat(2)]) is False
+    assert store.settle(answer, "x", [("b?", "")], NOW) == []
+    assert store.answer(id, "x", NOW) is False
+    assert store.later(id, "2026-10-01") is False
+    assert store.questions() == []
+
+
+def test_a_changed_chat_waits_again_a_rewritten_summary_does_not(store):
+    store.notice([chat(1), chat(2)], "2026-09-01T00:00:00+02:00")
+    store.notice([chat(1)], "2026-09-05T00:00:00+02:00")
+    assert store.waiting() == {"s:1": "2026-09-01T00:00:00+02:00", "s:2": "2026-09-01T00:00:00+02:00"}
+    store.mark_read([chat(1), chat(2)])
+    store.notice([chat(1)], NOW)
+    assert store.waiting() == {}
+    store.notice([chat(1, fingerprint="grown")], NOW)
+    assert store.waiting() == {"s:1": NOW}
+
+
+def test_forget_missing_drops_evidence_and_a_question_without_any(store):
+    lost = store.add("a?", "", [chat(1)], now=NOW)
+    partly = store.add("b?", "", [chat(1), chat(2)], now=NOW)
+    answered = store.add("c?", "", [chat(1)], now=NOW)
+    store.answer(answered, "x", NOW, followups=("d?",))
+    store.notice([chat(1), chat(2)], NOW)
+    assert store.forget_missing({"s:2"}) == 1
+    assert store.get(lost) is None
+    assert [e.chat_id for e in store.get(partly).evidence] == ["s:2"]
+    assert store.get(answered) is not None and [q.text for q in store.questions()] == ["b?", "d?"]
+    assert list(store.waiting()) == ["s:2"]
+
+
+def test_a_failing_transaction_changes_nothing(store):
+    with pytest.raises(ZeroDivisionError), store.transaction():
+        store.add("a?", "", [chat(1)], now=NOW)
+        store.mark_read([chat(1)])
+        1 / 0  # noqa: B018
+    assert store.questions() == []
+    store.add("b?", "", [chat(1)], now=NOW)
+    assert len(store.questions()) == 1
+
+
+def test_reactions_and_meta(store):
+    store.react("delete", "a?", NOW)
+    store.react("later", "b?", NOW)
+    first, second = store.reactions()
+    assert (first[1:], second[1:]) == (("delete", "a?"), ("later", "b?"))
+    store.drop_reactions(first[0])
+    assert store.reactions() == [second]
+    assert store.get_meta("x") is None
+    store.set_meta("x", "1")
+    store.set_meta("x", "2")
+    assert store.get_meta("x") == "2"
+
+
+def test_what_is_stored_survives_a_restart(tmp_path):
+    for _ in range(2):
+        store = Store(tmp_path / "colliculus.db")
+        store.add("a?", "", [chat(1)], now=NOW)
+        store.close()
+    store = Store(tmp_path / "colliculus.db")
+    assert len(store.questions()) == 2
+    store.close()

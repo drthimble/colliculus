@@ -49,6 +49,7 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 ignore = [
     "BLE001",  # `except Exception` stands only at boundaries (one way of a run), each commented
+    "TRY004",  # a wrong shape of outside data (a file, an answer of the model) is no TypeError
 ]
 
 [tool.ruff.lint.isort]

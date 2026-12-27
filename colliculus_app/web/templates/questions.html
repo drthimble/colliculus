@@ -1,24 +1,16 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note, fold, unreadable %}
+{% from "_ui.html" import page_head, note, fold, lacks %}
 {% from "_question.html" import follows, chats %}
-{% from "_run.html" import running, last_run %}
+{% from "_run.html" import running %}
 {% block title %}{{ t("questions.title") }}{% endblock %}
 {# The page Questions (web.questions), top to bottom: what a button just did, what Spine lacks, the
-   search under way, the open questions (the first ones, or all with ?all=1), those put off, folded,
-   and the last search. #}
-{% block head %}
-{% call page_head(t("questions.title")) %}
-{% if not busy and not view.trouble %}<form method="post" action="/run"><button class="btn plain" type="submit">{{ t("run.now") }}</button></form>{% endif %}
-{% endcall %}
-{% endblock %}
+   search under way, the open questions (the first ones, or all with ?all=1) and those put off,
+   folded. #}
+{% block head %}{{ page_head(t("questions.title")) }}{% endblock %}
 {% block main %}
 {% if said in ("later", "delete", "never") %}{{ note("ok", text=t("questions.marked_" ~ said)) }}
-{% elif said == "gone" %}{{ note("info", text=t("questions.gone")) }}
-{% elif said == "busy" %}{{ note("info", text=t("run.busy")) }}{% endif %}
-{% if view.trouble %}{% call note("warn", t("trouble.title"), t("trouble." ~ view.trouble)) %}<p><a href="/settings">{{ t("trouble.settings") }}</a></p>{% endcall %}
-{% elif view.unsummarized %}{{ note("info", t("trouble.title"), t("questions.unsummarized")) }}{% endif %}
-{% if view.empty %}{{ note("info", t("trouble.title"), t("unreadable.empty")) }}{% endif %}
-{{ unreadable(view.unreadable) }}
+{% elif said == "gone" %}{{ note("info", text=t("questions.gone")) }}{% endif %}
+{{ lacks(view) }}
 {% if busy %}{{ running() }}{% endif %}
 <div class="stack">
 <div class="help plain" data-help><p>{{ t("questions.help") }}</p></div>
@@ -54,6 +46,5 @@
 {% endfor %}
 {% endcall %}
 {% endif %}
-{% if last and not busy %}{{ last_run(*last) }}{% endif %}
 </div>
 {% endblock %}

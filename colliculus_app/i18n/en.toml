@@ -11,11 +11,13 @@ fold = "Collapse sidebar"
 unfold = "Expand sidebar"
 
 [base.nav]
+overview = "Overview"
 questions = "Questions"
 done = "Settled"
 taste = "What you like"
 connect = "Access"
 settings = "Settings"
+spine = "Spine"
 
 [ui]
 more = "More"
@@ -28,6 +30,7 @@ long_date = "{weekday}, {month} {day}"
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 time = "{day} {month} {year}, {hhmm}"
 day = "{day} {month} {year}"
+today = "today, {hhmm}"
 
 [locked]
 title = "Locked"
@@ -49,12 +52,12 @@ host = "It was sent to another host name, not to the address of Colliculus."
 origin = "It did not come from a page of the app. Another website may not use Colliculus; nothing was changed."
 key = "The key in the address does not match this start of Colliculus."
 
-# What keeps the app from working, on the page Questions: a SpineError's code, or "config".
+# What keeps the app from working, on the pages Overview and Questions: a SpineError's code, or "config".
 [trouble]
 title = "Something is missing"
 settings = "Open the settings"
-no_include = "Colliculus does not know your Spine yet. Name its spine.toml in the settings."
-unreadable = "The spine.toml cannot be read. Check the path in the settings, or the file itself."
+no_include = "Colliculus does not know your Spine yet. Switch on “Start Colliculus with Spine” in Spine's settings, or start it once with colli app --include and the path of the spine.toml."
+unreadable = "The spine.toml cannot be read. If Spine has moved, start Colliculus once from there; else check the file itself."
 no_home_wiki = "Spine has no home wiki yet. Set one up in Spine under Settings › Sinks."
 home_missing = "The folder of Spine's home wiki does not exist. Let Spine run once, or check the path in spine.toml."
 no_enrich = "Spine has no language model. Set one up there under Settings › Processing, or one of its own in the settings here."
@@ -68,6 +71,49 @@ empty = "The home wiki has no chats yet. Let Spine run once."
 [unreadable.text]
 one = "1 file of the home wiki cannot be read and is left out. Mend it, or have Spine write it anew:"
 other = "{count} files of the home wiki cannot be read and are left out. Mend them, or have Spine write them anew:"
+
+# The start page (overview.html), as Thalamus': the tiles, the card Server and Spine's row in the
+# card Companion apps.
+[overview]
+title = "Overview"
+
+[overview.tiles]
+next = "Next question"
+born = "New questions"
+answered = "Last answered"
+none_yet = "none yet"
+
+[overview.tiles.questions]
+one = "{count} question"
+other = "{count} questions"
+
+[overview.server]
+title = "Server"
+local = "Only this computer reaches it."
+everywhere = "Clients on other computers reach it too."
+restart = "restart needed"
+connect = "Connect a client"
+
+[overview.companions]
+title = "Companion apps"
+spine = "collects your chats and writes the wikis and banks"
+open = "Open ↗"
+start = "Start"
+no_output = "no output, see logs/spine.log"
+
+[overview.companions.state]
+not_installed = "Spine is not installed."
+no_file = "Its spine.toml is no longer there."
+starting = "Spine is starting …"
+running = "Spine is running."
+not_running = "Spine is not running or does not answer."
+failed = "Spine did not start:"
+
+# The page of the sidebar's item "Spine" when it cannot open Spine.
+[spine]
+title = "Spine"
+not_installed = "Spine is not installed."
+not_running = "Spine is not running. The overview can start it."
 
 [questions]
 title = "Questions"
@@ -105,7 +151,6 @@ never_hint = "Deletes it and notes it down, so that it is never asked again."
 now = "Search now"
 running_hint = "The first search reads all your chats and may take an hour. You can close this page."
 last = "Last search"
-found = "{new} new, {again} asked again, {chats} chats read"
 busy = "A search is already in progress."
 
 # A search's state, in the words of Spine's runs.
@@ -196,7 +241,7 @@ unusable = "colliculus.toml cannot be used"
 [settings.spine]
 title = "Spine"
 include = "Path of the spine.toml"
-hint = "From there come your home wiki and the language model. Colliculus only reads."
+hint = "From there come your home wiki and the language model. Colliculus only reads. The path is entered when Colliculus is started from Spine, or with colli app --include."
 ok = "Home wiki: {home}. {chats} chats, {noted} of them with your questions. Language model: {model}."
 
 [settings.questions]

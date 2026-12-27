@@ -25,7 +25,7 @@ async def test_start_with_wrong_key_refused(web):
 async def test_start_sets_cookie_and_hides_key(web):
     state, client = web
     r = await client.get(f"/start?key={state.secret}")
-    assert r.status_code == 303 and r.headers["location"] == "/questions"
+    assert r.status_code == 303 and r.headers["location"] == "/overview"
     cookie = r.headers["set-cookie"]
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Max-Age=31536000" in cookie
     assert (
@@ -40,7 +40,7 @@ async def test_root_leads_to_overview(web, login):
     state, client = web
     await login(client, state)
     r = await client.get("/")
-    assert r.status_code == 303 and r.headers["location"] == "/questions"
+    assert r.status_code == 303 and r.headers["location"] == "/overview"
 
 
 async def test_health_proves_the_secret(web):
@@ -128,11 +128,13 @@ async def test_brand_and_nav(web, login):
     assert '<link rel="icon" href="/static/colliculus-favicon.svg" type="image/svg+xml">' in page
     nav = re.search(r'<nav class="nav">(.*?)</nav>', page, re.DOTALL).group(1)
     assert re.findall(r'href="([^"]+)"', nav) == [
+        "/overview",
         "/questions",
         "/done",
         "/taste",
         "/connect",
         "/settings",
+        "/spine",
     ]
     assert re.findall(r'class="on" aria-current="page" href="([^"]+)"', nav) == ["/connect"]
     assert "Beenden" in page and 'name="next" value="/connect"' in page

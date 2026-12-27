@@ -1,6 +1,7 @@
-"""The page Settings: where Spine lies and what comes from there, the three numbers, the address,
-and a language model of one's own. It edits colliculus.toml, keeping its comments; a value that is
-the default is left out of the file."""
+"""The page Settings: which Spine Colliculus reads (shown, not edited: the start enters it,
+`--include`) and what comes from there, the three numbers, the address, and a language model of
+one's own. It edits colliculus.toml, keeping its comments; a value that is the default is left out
+of the file."""
 
 from __future__ import annotations
 
@@ -32,7 +33,6 @@ KEY_FILE = "llm.key"  # in the instance's secrets/
 
 def _values(config: Config) -> dict[str, Any]:
     return {
-        "include": str(config.include or ""),
         **{key: getattr(config, key) for key in SETTINGS},
         "thinking": config.thinking,
         "host": DEFAULT_HOST if config.host == "localhost" else config.host,
@@ -50,7 +50,7 @@ def _check(state: WebState) -> dict[str, Any]:
         return {"trouble": exc.code}
     noted = sum(chat.asked is not None for chat in wiki.chats)
     return {
-        "home": spine.home,
+        "home": spine.home.resolve(),
         "chats": len(wiki.chats),
         "noted": noted,
         "model": spine.llm.model,
@@ -78,6 +78,7 @@ async def _page(
         status=status,
         nav="settings",
         path=state.instance.config_path,
+        include=None if config.include is None else config.include.resolve(),
         values=typed or _values(config),
         check=await asyncio.to_thread(_check, state),
         own={key: config.llm.get(key, "") for key in ("model", "base_url")}
@@ -113,7 +114,7 @@ def _store(state: WebState, form: Mapping[str, str], before: Config) -> None:
     host = form.get("host", DEFAULT_HOST)
     if host not in HOSTS:
         raise ConfigError("server.host: must be one of " + ", ".join(HOSTS))
-    changes: dict[str, Any] = {"include": form.get("include") or None}
+    changes: dict[str, Any] = {}
     for key, default in SETTINGS.items():
         changes[key] = _unless(_number(form, key), default)
     changes["thinking"] = _unless("thinking" in form, True)

@@ -36,6 +36,21 @@ def test_a_question_comes_back_as_it_was_stored(store):
     )
 
 
+def test_when_questions_last_came_up_and_when_one_was_answered(store):
+    assert (store.last_born(), store.last_answered()) == (None, None)
+    later = "2026-09-11T10:00:00+02:00"
+    old = store.add("a?", "", [chat(1)], now=NOW)
+    new = [store.add(text, "", [chat(1)], now=later) for text in ("b?", "c?")]
+    assert store.last_born() == (later, 2)
+    store.answer(old, "Fine.", "2026-09-12T10:00:00+02:00")
+    store.answer(new[0], "Fine too.", "2026-09-13T10:00:00+02:00")
+    assert store.last_answered() == "2026-09-13T10:00:00+02:00"
+    for id in new:
+        store.delete(id)
+    # nothing is kept of what was deleted
+    assert (store.last_born(), store.last_answered()) == ((NOW, 1), "2026-09-12T10:00:00+02:00")
+
+
 def test_ids_are_short_and_taken_as_people_write_them(store):
     id = store.add("a?", "", [chat(1)], now=NOW)
     assert id.startswith("q-") and len(id) == 6

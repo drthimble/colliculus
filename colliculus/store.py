@@ -153,6 +153,21 @@ class Store:
             ).fetchall()
             return [self._question(row) for row in rows]
 
+    def last_born(self) -> tuple[str, int] | None:
+        """When questions last came up, and how many of them came then; None without one. Of a
+        deleted question nothing is kept, so it does not count."""
+        with self.transaction():
+            row = self._con.execute(
+                "SELECT created, COUNT(*) AS number FROM question"
+                " WHERE created = (SELECT MAX(created) FROM question) GROUP BY created"
+            ).fetchone()
+            return None if row is None else (row["created"], row["number"])
+
+    def last_answered(self) -> str | None:
+        """When a question was last answered; None while none was."""
+        with self.transaction():
+            return self._con.execute("SELECT MAX(date) FROM answer").fetchone()[0]
+
     def get(self, id: str) -> Question | None:
         with self.transaction():
             row = self._con.execute(

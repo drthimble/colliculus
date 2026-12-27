@@ -16,7 +16,7 @@ from colliculus_app.web.security import cookie_name, matches
 from colliculus_app.web.state import web_state
 
 COOKIE_MAX_AGE = 31_536_000  # a year: it outlives a restart of the browser, not of the app
-HOME = "/questions"  # where the start and / lead
+HOME = "/overview"  # where the start and / lead
 
 
 async def start(request: Request) -> Response:

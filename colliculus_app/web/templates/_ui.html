@@ -33,6 +33,15 @@
 {% if paths %}{% call note("warn", text=t("unreadable.text", count=paths | length), inset=inset) %}<ul>{% for path in paths[:5] %}<li>{{ path }}</li>{% endfor %}</ul>{% endcall %}{% endif %}
 {%- endmacro %}
 
+{# What keeps questions from coming, on Overview and Questions (`view`, questions.look): what Spine
+   lacks, chats without the section, an empty wiki, files that cannot be read. #}
+{% macro lacks(view) -%}
+{% if view.trouble %}{% call note("warn", t("trouble.title"), t("trouble." ~ view.trouble)) %}<p><a href="/settings">{{ t("trouble.settings") }}</a></p>{% endcall %}
+{% elif view.unsummarized %}{{ note("info", t("trouble.title"), t("questions.unsummarized")) }}{% endif %}
+{% if view.empty %}{{ note("info", t("trouble.title"), t("unreadable.empty")) }}{% endif %}
+{{ unreadable(view.unreadable) }}
+{%- endmacro %}
+
 {# A card: its head with the title (and "Copy" of the element `copy` names), the caller its
    body. #}
 {% macro card(title, card=none, id=none, copy=none) -%}

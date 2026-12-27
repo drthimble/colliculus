@@ -35,6 +35,10 @@ long as your agent reaches your notes in another way.
 
 ## Install
 
+[Dr.Thimble](https://github.com/drthimble/drthimble) installs Colliculus together with Spine and
+Thalamus. Then switch on **Start Colliculus with Spine** in Spine's settings, page **Data &
+instance**: it starts Colliculus and tells it where Spine lies.
+
 From source, with Python 3.14 and [uv](https://docs.astral.sh/uv/), in this folder:
 
 ```bash
@@ -47,9 +51,8 @@ uv sync --locked
 uv run colli app
 ```
 
-The browser opens. If Spine lies in its usual folder, Colliculus finds it by itself; otherwise name
-its `spine.toml` under **Settings**, or start with
-`uv run colli app --include /path/to/spine.toml`. The first search reads all your chats and may take
+The browser opens. If Spine lies in its usual folder, Colliculus finds it by itself; otherwise start
+it once with `uv run colli app --include /path/to/spine.toml`. The first search reads all your chats and may take
 an hour; you can close the page meanwhile.
 
 Then connect your agent on the page **Access** ([docs/clients.md](docs/clients.md)) and ask it: *"Do

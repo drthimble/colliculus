@@ -1,6 +1,6 @@
-"""The page Questions: the open ones, the most fitting first, how to talk about one, and the search
-for new ones. There is no field for an answer: questions are answered in a talk with the agent
-(mcp.py)."""
+"""The page Questions: the open ones, the most fitting first, and how to talk about one; the search
+for new ones is on the overview (overview.py). There is no field for an answer: questions are
+answered in a talk with the agent (mcp.py)."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from colliculus_app.web.state import WebState, web_state
 
 # shown at once; the rest is behind a link that names no number, so that it does not weigh on anyone
 FIRST = 10
-SAID = ("later", "delete", "never", "gone", "busy")  # what a redirect may say
+SAID = ("later", "delete", "never", "gone")  # what a redirect may say
 STATES = ("later", "delete", "never")
 
 
@@ -82,7 +82,6 @@ async def page(request: Request) -> Response:
         everything=everything,
         said=said if said in SAID else None,
         busy=state.worker.busy,
-        last=state.runner.last(),
     )
 
 
@@ -104,22 +103,8 @@ async def show(request: Request) -> Response:
     return RedirectResponse("/questions" if there else "/questions?said=gone", status_code=303)
 
 
-async def run(request: Request) -> Response:
-    asked = web_state(request).worker.ask()
-    return RedirectResponse("/questions" if asked else "/questions?said=busy", status_code=303)
-
-
-async def panel(request: Request) -> Response:
-    # The poll of the page while a search is under way: the page anew once it is over.
-    if web_state(request).worker.busy:
-        return render(request, "_run.html", poll=True)
-    return Response(headers={"HX-Refresh": "true"})
-
-
 routes = [
     Route("/questions", page),
     Route("/questions/{id}", put, methods=["POST"]),
     Route("/questions/{id}/show", show, methods=["POST"]),
-    Route("/run", run, methods=["POST"]),
-    Route("/run", panel),
 ]

@@ -1,0 +1,55 @@
+{# The page Overview (web.overview), the start page, top to bottom: the title with the day and
+   "Search now", as Spine's "Update now"; what Spine lacks and the search under way, as on
+   Questions; three tiles: the question that comes first, when questions last came up (`born`: when
+   and how many) with the last search (`last`), and when one was last answered; never how many are
+   open. Below them the card Server (`server`), as Thalamus', and the card Companion apps only while
+   colliculus.toml names a spine.toml (`companions`), its row loaded on its own (_companions.html),
+   so the page does not wait for Spine. #}
+{% extends "base.html" %}
+{% from "_ui.html" import page_head, note, card, lacks %}
+{% from "_run.html" import running %}
+{% block head %}
+{% call page_head(t("overview.title"), crumbs=[(day | long_date, none)]) %}
+{% if not busy and not view.trouble %}<form method="post" action="/run"><button class="btn primary" type="submit">{{ t("run.now") }}</button></form>{% endif %}
+{% endcall %}
+{% endblock %}
+{% block main %}
+{% if said == "busy" %}{{ note("info", text=t("run.busy")) }}{% endif %}
+{{ lacks(view) }}
+{% if busy %}{{ running() }}{% endif %}
+<div class="stats">
+  <div class="stat" data-tile="next">
+    <div class="k">{{ t("overview.tiles.next") }}</div>
+    {% if view.shown %}<a class="v words" href="/questions#{{ view.shown[0].id }}">{{ view.shown[0].text }}</a>
+    {% else %}<div class="v words">{{ t("questions.empty") }}</div>{% endif %}
+  </div>
+  <div class="stat" data-tile="born">
+    <div class="k">{{ t("overview.tiles.born") }}</div>
+    <div class="v words">{{ born[0] | moment if born else t("overview.tiles.none_yet") }}</div>
+    {% if born %}<div class="s">{{ t("overview.tiles.questions", count=born[1]) }}</div>{% endif %}
+    {% if last %}{% set at, report = last %}
+    <div class="s">{{ t("run.last") }}: {{ at | moment }}, {{ t("run.state.errors") if report.errors else t("run.state.ok") }}</div>
+    {% for error in report.errors | unique %}<div class="s err">{{ error }}</div>{% endfor %}
+    {% endif %}
+  </div>
+  <div class="stat" data-tile="answered">
+    <div class="k">{{ t("overview.tiles.answered") }}</div>
+    {% if answered %}<a class="v words" href="/done">{{ answered | moment }}</a>
+    {% else %}<div class="v words">{{ t("overview.tiles.none_yet") }}</div>{% endif %}
+  </div>
+</div>
+
+<div class="cols">
+{% call card(t("overview.server.title"), card="server") %}
+  <div class="row"><div class="grow">
+    <div class="t"><code>{{ server.listen }}</code></div>
+    <div class="d list">{{ t("overview.server.everywhere") if server.everywhere else t("overview.server.local") }}{% if server.restart %} <span class="chip" data-chip="restart" title="{{ t('settings.restart') }}">{{ t("overview.server.restart") }}</span>{% endif %}</div>
+  </div><a class="btn plain small" href="/connect">{{ t("overview.server.connect") }}</a></div>
+{% endcall %}
+{% if companions %}
+{% call card(t("overview.companions.title"), card="companions") %}
+  <div class="row" hx-get="/overview/companions" hx-trigger="load" hx-swap="outerHTML"><div class="d">…</div></div>
+{% endcall %}
+{% endif %}
+</div>
+{% endblock %}

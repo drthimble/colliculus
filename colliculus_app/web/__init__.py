@@ -1,6 +1,7 @@
 """The pages of `colli app`: Starlette routes and Jinja templates behind the guard of a web app on
 127.0.0.1, in the look and structure of Spine's and Thalamus' apps. Each page has a module with its
-`routes`; security, session, language, sidebar and render are copies of Thalamus'
+`routes`; security, overview, spine, session, language, sidebar and render are copies of
+Thalamus'
 (src/thalamus/interfaces/web/)."""
 
 from __future__ import annotations
@@ -14,16 +15,20 @@ from colliculus_app.web import (
     connect,
     done,
     language,
+    overview,
     questions,
     session,
     settings,
     sidebar,
+    spine,
     taste,
 )
 from colliculus_app.web.security import WebGuard
 from colliculus_app.web.state import WebState
 
-PAGE_MODULES = (session, language, sidebar, questions, done, taste, connect, settings)
+PAGE_MODULES = (
+    session, language, sidebar, overview, questions, done, taste, connect, settings, spine
+)  # fmt: skip
 
 
 def build_app(state: WebState, mcp_app: Starlette | None = None) -> Starlette:

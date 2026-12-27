@@ -28,6 +28,8 @@ import colliculus
 from colliculus_app.i18n import DEFAULT_LANGUAGE, LANGUAGE_NAMES, MissingKey, catalog
 from colliculus_app.web.language import current_language
 from colliculus_app.web.sidebar import is_folded
+from colliculus_app.web.spine import spine_config
+from colliculus_app.web.state import web_state
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +98,18 @@ def day(moment: str) -> str:
     )
 
 
+def moment(when: str) -> str:
+    """An ISO timestamp as a tile names it: "today, 14:10" (format.today), on another day the day
+    alone; a text that is none, as it is."""
+    try:
+        local = datetime.fromisoformat(when).astimezone()
+    except (ValueError, OverflowError, OSError):
+        return when
+    if local.date() != datetime.now().astimezone().date():
+        return day(local.isoformat())
+    return catalog(_language.get()).t("format.today", hhmm=f"{local:%H:%M}")
+
+
 def long_date(when: date) -> str:
     """`when` with its weekday, as Spine's overview names it: "Saturday, November 14"
     (format.long_date), in the language of the page being rendered."""
@@ -130,6 +144,7 @@ env.globals["t"] = t
 env.filters["local_time"] = local_time
 env.filters["long_date"] = long_date
 env.filters["day"] = day
+env.filters["moment"] = moment
 env.filters["code_spans"] = code_spans
 env.filters["since"] = since
 env.globals["language_names"] = LANGUAGE_NAMES
@@ -157,6 +172,7 @@ def render(
         "here": _here(request),
         "folded": is_folded(request),
         "nav": None,
+        "spine_nav": spine_config(web_state(request)) is not None,
         "release": colliculus.__version__,
         **context,
     }

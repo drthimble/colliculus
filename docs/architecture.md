@@ -44,8 +44,9 @@ one `Store`, which lets one thread in at a time.
 - `launcher.py`: the start of `colli app`, one app per instance; `instance.py`: the instance folder;
   `token.py`: the token of `/mcp`.
 - `mcp.py`: the three tools of the agents (FastMCP).
-- `web/`: the pages (Starlette, Jinja, htmx), one module per page (`questions.py`, `done.py`,
-  `taste.py`, `connect.py`, `settings.py`), the guards of a web app on `127.0.0.1` (`security.py`),
+- `web/`: the pages (Starlette, Jinja, htmx), one module per page (`overview.py`,
+  `questions.py`, `done.py`, `taste.py`, `connect.py`, `settings.py`), the link to Spine and its
+  start (`spine.py`), the guards of a web app on `127.0.0.1` (`security.py`),
   the request's language (`language.py`).
 - `i18n/`: the texts, `en.toml` (the reference) and `de.toml`.
 
@@ -55,8 +56,9 @@ one `Store`, which lets one thread in at a time.
 ## Shared with Spine and Thalamus
 
 These files are the same byte for byte in all three apps; change all of them together:
-`static/base.css` (the look), `static/htmx.min.js`, `templates/locked.html`, `templates/bye.html`.
-`security.py`, `session.py`, `language.py`, `sidebar.py`, `render.py`, `templates/base.html`,
+`static/base.css` (the look), `static/htmx.min.js`, `static/spine-favicon.svg`,
+`templates/locked.html`, `templates/bye.html`; `static/colliculus-favicon.svg` is in Spine as well.
+Dr.Thimble builds no zip while they differ. `overview.py`, `spine.py`, `security.py`, `session.py`, `language.py`, `sidebar.py`, `render.py`, `templates/base.html`,
 `templates/_ui.html`, `instance.py` and `launcher.py` are copies of Thalamus' with small changes, as
 Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 

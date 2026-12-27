@@ -4,14 +4,19 @@
 in your browser, and offers your agents `/mcp` on the same port. It speaks English or German, and is
 light or dark as your system is set.
 
+- **Overview**, the start page: the question that comes first, when questions last came up, with the
+  last search, and when you last answered one. It does not count what is open: the list is an offer,
+  not a to-do list. **Search now** looks for new questions. The card **Server** says who reaches
+  `/mcp`; the card **Companion apps** says whether Spine runs, and opens or starts it.
 - **Questions**: the open ones, the most fitting first. **Talk about it** copies a sentence for your
-  agent; **Later**, **Delete** and **Never again** sort them; **Search now** looks for new ones.
+  agent; **Later**, **Delete** and **Never again** sort them.
 - **Settled**: what you talked about, what came out, and which questions followed.
 - **What you like**: your own words, what the language model noted of your reactions, and the
   questions never to ask again.
 - **Access**: the token and what each client needs to connect ([clients.md](clients.md)).
-- **Settings**: where Spine's `spine.toml` lies, how often to search, a language model of its own,
-  and who reaches `/mcp`.
+- **Settings**: which Spine Colliculus reads, how often to search, a language model of its own, and
+  who reaches `/mcp`.
+- **Spine**: opens the running Spine in a new tab.
 
 ## Starting and stopping
 
@@ -23,6 +28,15 @@ colli app --no-browser                       # serve, but do not open the browse
 colli app --url                              # print the start URL of the running app
 colli app --quit                             # stop it
 ```
+
+Spine starts Colliculus as well, with `colli app --include <spine.toml> --no-browser`, once **Start
+Colliculus with Spine** is on in its settings. Quitting Spine does not stop Colliculus: your agents
+use it with Spine closed as well. The other way round, the overview starts Spine with
+`spine-app --config <spine.toml> --no-browser`, its output in `logs/spine.log`, and never stops it.
+
+Colliculus reads **one Spine**: the path `--include` enters takes the place of the one before, and
+the pages only show it. A start from another Spine therefore turns Colliculus to that one, and the next
+search forgets the questions that came from chats of the first alone and were never answered.
 
 There is one app per instance: a second start opens the one that runs. The start URL holds the
 app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.
@@ -41,7 +55,7 @@ Without `--config` everything lies in one folder of your user: on macOS
 | `colliculus.db` | the questions, where they come from, your answers |
 | `taste/` | the three texts of the page **What you like** |
 | `secrets/` | the app's key, the token of `/mcp`, the key of a language model of its own |
-| `logs/` | the app's log, without questions or answers |
+| `logs/` | the app's log, without questions or answers; the output of a Spine started here |
 | `app.lock`, `app.json` | one app per instance, and where it runs |
 
 A deleted question leaves nothing in the database once the language model has taken note of your

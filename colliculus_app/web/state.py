@@ -31,6 +31,9 @@ class WebState:
     # where the app listens: 127.0.0.1, or 0.0.0.0 for /mcp from other computers too
     address: str = "127.0.0.1"
     edit_lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one change of a file at a time
+    # the start of Spine from the overview (overview.start_spine): None once it answers, else why
+    # it does not
+    spine_start: asyncio.Future[str | None] | None = None
 
 
 def web_state(request: Request) -> WebState:

@@ -128,34 +128,9 @@ async def test_chats_without_the_section_are_said(web, page):
     assert "summarize your chats once more" in await page("/questions")
 
 
-async def test_search_now(web, page, post):
-    state, client = web
-    assert "Search now" in await page("/questions")
-    assert (await post(client, "/run")).headers["location"] == "/questions"
-    assert state.worker.busy
+async def test_the_search_is_on_the_overview(web, page):
     text = await page("/questions")
-    assert "The first search reads all your chats" in text and 'hx-get="/run"' in text and 'action="/run"' not in text
-    assert (await post(client, "/run")).headers["location"] == "/questions?said=busy"
-
-
-async def test_the_panel_loads_the_page_anew_once_the_search_is_over(web, page):
-    state, client = web
-    state.worker.ask()
-    waiting = await client.get("/run")
-    assert waiting.status_code == 200 and "HX-Refresh" not in waiting.headers
-    state.worker._wanted = False
-    assert (await client.get("/run")).headers["HX-Refresh"] == "true"
-
-
-async def test_the_last_search_and_its_failures(web, page):
-    state, _ = web
-    state.runner.store.set_meta(
-        "last_run",
-        '{"at": "2026-05-10T10:00:00+02:00", "report": {"new": 2, "again": 1, "answers": 0, "chats": 7,'
-        ' "tokens_in": 1, "tokens_out": 1, "errors": ["the language model cannot be reached"]}}',
-    )
-    text = await page("/questions")
-    assert "2 new, 1 asked again, 7 chats read" in text and "cannot be reached" in text
+    assert 'action="/run"' not in text and "Search now" not in text
 
 
 async def test_settled_questions_with_what_came_out_and_what_followed(web, page, post):

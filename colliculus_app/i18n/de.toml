@@ -11,11 +11,13 @@ fold = "Seitenleiste einklappen"
 unfold = "Seitenleiste ausklappen"
 
 [base.nav]
+overview = "Übersicht"
 questions = "Fragen"
 done = "Erledigt"
 taste = "Was du magst"
 connect = "Zugang"
 settings = "Einstellungen"
+spine = "Spine"
 
 [ui]
 more = "Mehr dazu"
@@ -28,6 +30,7 @@ long_date = "{weekday}, {day}. {month}"
 months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 time = "{day}. {month} {year}, {hhmm}"
 day = "{day}. {month} {year}"
+today = "heute, {hhmm}"
 
 [locked]
 title = "Gesperrt"
@@ -52,8 +55,8 @@ key = "Der Schlüssel im Aufruf passt nicht zu diesem Start von Colliculus."
 [trouble]
 title = "Es fehlt noch etwas"
 settings = "Einstellungen öffnen"
-no_include = "Colliculus kennt dein Spine noch nicht. Nenne die spine.toml in den Einstellungen."
-unreadable = "Die spine.toml lässt sich nicht lesen. Prüfe den Pfad in den Einstellungen oder die Datei selbst."
+no_include = "Colliculus kennt dein Spine noch nicht. Schalte in Spines Einstellungen „Colliculus mit Spine starten“ ein, oder starte es einmal mit colli app --include und dem Pfad der spine.toml."
+unreadable = "Die spine.toml lässt sich nicht lesen. Ist Spine umgezogen, starte Colliculus einmal von dort; sonst prüfe die Datei selbst."
 no_home_wiki = "Spine hat noch kein Home-Wiki. Richte es in Spine unter Einstellungen › Ziele ein."
 home_missing = "Den Ordner von Spines Home-Wiki gibt es nicht. Lass Spine einmal laufen, oder prüfe den Pfad in der spine.toml."
 no_enrich = "Spine hat kein Sprachmodell. Richte es dort unter Einstellungen › Verarbeitung ein, oder hier in den Einstellungen ein eigenes."
@@ -67,6 +70,49 @@ empty = "Das Home-Wiki hat noch keine Chats. Lass Spine einmal laufen."
 [unreadable.text]
 one = "1 Datei des Home-Wikis lässt sich nicht lesen und bleibt außen vor. Repariere sie, oder lass Spine sie neu schreiben:"
 other = "{count} Dateien des Home-Wikis lassen sich nicht lesen und bleiben außen vor. Repariere sie, oder lass Spine sie neu schreiben:"
+
+# Die Startseite (overview.html), wie die von Thalamus: die Kacheln, die Karte Server und die Zeile
+# von Spine in der Karte Begleit-Apps.
+[overview]
+title = "Übersicht"
+
+[overview.tiles]
+next = "Nächste Frage"
+born = "Neue Fragen"
+answered = "Zuletzt beantwortet"
+none_yet = "noch keine"
+
+[overview.tiles.questions]
+one = "{count} Frage"
+other = "{count} Fragen"
+
+[overview.server]
+title = "Server"
+local = "Nur dieser Rechner erreicht ihn."
+everywhere = "Auch Clients auf anderen Rechnern erreichen ihn."
+restart = "Neustart nötig"
+connect = "Client anbinden"
+
+[overview.companions]
+title = "Begleit-Apps"
+spine = "sammelt deine Chats und schreibt die Wikis und Banken"
+open = "Öffnen ↗"
+start = "Starten"
+no_output = "keine Ausgabe, siehe logs/spine.log"
+
+[overview.companions.state]
+not_installed = "Spine ist nicht installiert."
+no_file = "Seine spine.toml gibt es nicht mehr."
+starting = "Spine startet …"
+running = "Spine läuft."
+not_running = "Spine läuft nicht oder antwortet nicht."
+failed = "Spine ist nicht gestartet:"
+
+# Die Seite des Punkts „Spine“ in der Seitenleiste, wenn sie Spine nicht öffnen kann.
+[spine]
+title = "Spine"
+not_installed = "Spine ist nicht installiert."
+not_running = "Spine läuft nicht. Die Übersicht kann es starten."
 
 [questions]
 title = "Fragen"
@@ -104,7 +150,6 @@ never_hint = "Löscht sie und merkt sie vor, damit sie nie wieder gefragt wird."
 now = "Jetzt suchen"
 running_hint = "Die erste Suche liest alle deine Chats und kann eine Stunde dauern. Du kannst die Seite schließen."
 last = "Letzte Suche"
-found = "{new} neu, {again} wieder gefragt, {chats} Chats gelesen"
 busy = "Es läuft schon eine Suche."
 
 # Der Zustand einer Suche, in den Worten von Spines Läufen.
@@ -195,7 +240,7 @@ unusable = "Die colliculus.toml lässt sich nicht verwenden"
 [settings.spine]
 title = "Spine"
 include = "Pfad der spine.toml"
-hint = "Daraus kommen dein Home-Wiki und das Sprachmodell. Colliculus liest nur."
+hint = "Daraus kommen dein Home-Wiki und das Sprachmodell. Colliculus liest nur. Den Pfad trägt der Start aus Spine ein, oder colli app --include."
 ok = "Home-Wiki: {home}. {chats} Chats, {noted} davon mit deinen Fragen. Sprachmodell: {model}."
 
 [settings.questions]

@@ -10,7 +10,7 @@ FIELDS = {
 
 
 def data(state, **changes):
-    return {**FIELDS, "include": str(state.instance.home.parent / "spine.toml"), **changes}
+    return {**FIELDS, **changes}
 
 
 async def test_what_comes_from_spine_is_checked_and_shown(web, page):
@@ -19,6 +19,25 @@ async def test_what_comes_from_spine_is_checked_and_shown(web, page):
     assert "4 chats, 4 of them with your questions" in text and "m-1" in text
     (state.instance.home.parent / "spine.toml").write_text("", encoding="utf-8")
     assert "Spine has no home wiki yet" in await page("/settings")
+
+
+async def test_the_path_of_spine_is_shown_and_not_edited(web, page, post):
+    state, client = web
+    text = html.unescape(await page("/settings"))
+    # as Spine knows it, not "own/../spine.toml"
+    path = (state.instance.home.parent / "spine.toml").resolve()
+    assert f"<code>{path}</code>" in text and 'name="include"' not in text
+    before = load_config(state.instance.config_path).include
+    await post(client, "/settings", data(state, include="/elsewhere/spine.toml"))
+    await post(client, "/settings", data(state))
+    assert load_config(state.instance.config_path).include == before
+
+
+async def test_without_a_spine_the_page_says_how_to_name_it(web, page):
+    state, _ = web
+    state.instance.config_path.write_text("[server]\nport = 8750\n", encoding="utf-8")
+    text = await page("/settings")
+    assert "Start Colliculus with Spine" in text and "colli app --include" in text
 
 
 async def test_saving_keeps_comments_and_leaves_defaults_out(web, page, post):

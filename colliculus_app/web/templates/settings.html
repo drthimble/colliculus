@@ -14,7 +14,7 @@
 {% if not broken %}
 <form method="post" action="/settings" class="stack">
 {% call card(t("settings.spine.title"), card="spine") %}
-<div class="row form"><fieldset><label class="field wide">{{ t("settings.spine.include") }}<input type="text" name="include" value="{{ values.include }}"></label></fieldset></div>
+{% if include %}<div class="row"><div class="grow"><div class="t">{{ t("settings.spine.include") }}</div><div class="d list"><code>{{ include }}</code></div></div></div>{% endif %}
 <div class="help" data-help><p>{{ t("settings.spine.hint") }}</p>
 {% if not check.trouble %}<p>{{ t("settings.spine.ok", home=check.home, chats=check.chats, noted=check.noted, model=check.model) }}</p>{% endif %}</div>
 {% if check.trouble %}{{ note("warn", text=t("trouble." ~ check.trouble), inset=true) }}

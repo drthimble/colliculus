@@ -8,11 +8,11 @@ from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 from colliculus_app.web.render import render
-from colliculus_app.web.state import web_state
+from colliculus_app.web.state import app_state
 
 
 async def page(request: Request) -> Response:
-    store = web_state(request).runner.store
+    store = app_state(request).runner.store
     # An answer the run has not thought about yet belongs here already.
     done = [
         *store.questions("done"),
@@ -32,7 +32,7 @@ async def page(request: Request) -> Response:
 
 
 async def delete(request: Request) -> Response:
-    web_state(request).runner.store.delete(request.path_params["id"])
+    app_state(request).runner.store.delete(request.path_params["id"])
     return RedirectResponse("/done", status_code=303)
 
 

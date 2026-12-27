@@ -1,6 +1,6 @@
 """What the routes of one app share: its instance, the secret and the cookie value of this start,
-its port, the run and its worker, the token of /mcp and how it quits. build_app keeps one WebState
-in `app.state.web`; a route reads it through web_state(request)."""
+its port, the run and its worker, the token of /mcp and how it quits. create_app keeps one AppState
+in `app.state.web`; a route reads it through app_state(request)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from colliculus_app.token import McpToken
 
 
 @dataclass
-class WebState:
+class AppState:
     instance: Instance
     secret: str  # the app's secret: the start URL's key
     # the cookie's value for this start of the app (secrets.token_urlsafe(32)), never the secret
@@ -36,6 +36,6 @@ class WebState:
     spine_start: asyncio.Future[str | None] | None = None
 
 
-def web_state(request: Request) -> WebState:
-    """The WebState of the app that handles `request`."""
+def app_state(request: Request) -> AppState:
+    """The AppState of the app that handles `request`."""
     return request.app.state.web

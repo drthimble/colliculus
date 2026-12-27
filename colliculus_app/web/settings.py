@@ -25,7 +25,7 @@ from colliculus.config import (
 from colliculus.config_edit import edit_config
 from colliculus.spine import SpineError
 from colliculus_app.web.render import render
-from colliculus_app.web.state import WebState, web_state
+from colliculus_app.web.state import AppState, app_state
 
 HOSTS = ("127.0.0.1", "0.0.0.0")  # as app/launcher.py takes them
 KEY_FILE = "llm.key"  # in the instance's secrets/
@@ -42,7 +42,7 @@ def _values(config: Config) -> dict[str, Any]:
     }
 
 
-def _check(state: WebState) -> dict[str, Any]:
+def _check(state: AppState) -> dict[str, Any]:
     """What comes from Spine: `trouble` with its code, or the facts of the page's line."""
     try:
         spine, wiki = state.runner.spine(), state.runner.wiki()
@@ -61,7 +61,7 @@ def _check(state: WebState) -> dict[str, Any]:
 async def _page(
     request: Request, *, status: int = 200, typed: Mapping[str, Any] | None = None, error: str = ""
 ) -> Response:
-    state = web_state(request)
+    state = app_state(request)
     try:
         config = load_config(state.instance.config_path)
     except ConfigError as exc:
@@ -96,7 +96,7 @@ async def page(request: Request) -> Response:
 
 
 async def save(request: Request) -> Response:
-    state = web_state(request)
+    state = app_state(request)
     form = {key: str(value).strip() for key, value in (await request.form()).items()}
     typed = {**form, "thinking": "thinking" in form}
     async with state.edit_lock:
@@ -110,7 +110,7 @@ async def save(request: Request) -> Response:
     return RedirectResponse(f"/settings?said={'restart' if moved else 'saved'}", status_code=303)
 
 
-def _store(state: WebState, form: Mapping[str, str], before: Config) -> None:
+def _store(state: AppState, form: Mapping[str, str], before: Config) -> None:
     host = form.get("host", DEFAULT_HOST)
     if host not in HOSTS:
         raise ConfigError("server.host: must be one of " + ", ".join(HOSTS))

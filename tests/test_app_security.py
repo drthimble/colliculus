@@ -3,7 +3,7 @@
 import httpx2
 from starlette.routing import Route
 
-from colliculus_app.web import build_app
+from colliculus_app.web import create_app
 from colliculus_app.web.security import NO_FRAMING, allowed_hosts, cookie_name, matches
 
 OWN = "http://127.0.0.1:8750"  # the app's origin (conftest.OWN)
@@ -103,7 +103,7 @@ async def test_mcp_not_guarded(web):
 
 async def test_other_scopes_refused(web):
     state, _ = web
-    app = build_app(state)
+    app = create_app(state)
     sent = []
 
     async def receive():
@@ -122,7 +122,7 @@ async def test_other_scopes_refused(web):
 
 async def test_lifespan_passes(web):
     state, _ = web
-    app = build_app(state)
+    app = create_app(state)
     events = iter([{"type": "lifespan.startup"}, {"type": "lifespan.shutdown"}])
     sent = []
 
@@ -138,7 +138,7 @@ async def test_lifespan_passes(web):
 
 async def test_server_error_forbids_framing(web):
     state, _ = web
-    app = build_app(state)
+    app = create_app(state)
 
     async def boom(request):
         raise RuntimeError("boom")

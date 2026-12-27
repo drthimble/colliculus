@@ -29,7 +29,7 @@ from colliculus_app.i18n import DEFAULT_LANGUAGE, LANGUAGE_NAMES, MissingKey, ca
 from colliculus_app.web.language import current_language
 from colliculus_app.web.sidebar import is_folded
 from colliculus_app.web.spine import spine_config
-from colliculus_app.web.state import web_state
+from colliculus_app.web.state import app_state
 
 log = logging.getLogger(__name__)
 
@@ -172,7 +172,7 @@ def render(
         "here": _here(request),
         "folded": is_folded(request),
         "nav": None,
-        "spine_nav": spine_config(web_state(request)) is not None,
+        "spine_nav": spine_config(app_state(request)) is not None,
         "release": colliculus.__version__,
         **context,
     }

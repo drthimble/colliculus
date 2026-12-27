@@ -24,14 +24,14 @@ from colliculus_app.web import (
     taste,
 )
 from colliculus_app.web.security import WebGuard
-from colliculus_app.web.state import WebState
+from colliculus_app.web.state import AppState
 
 PAGE_MODULES = (
     session, language, sidebar, overview, questions, done, taste, connect, settings, spine
 )  # fmt: skip
 
 
-def build_app(state: WebState, mcp_app: Starlette | None = None) -> Starlette:
+def create_app(state: AppState, mcp_app: Starlette | None = None) -> Starlette:
     """The app of the pages on `state`, behind WebGuard; with `mcp_app` (FastMCP's
     http_app(path="/mcp")) mounted last, so /mcp reaches it, and its lifespan as the app's. The app
     logs no request URL: the start URL carries the secret."""

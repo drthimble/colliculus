@@ -14,7 +14,7 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from colliculus_app.web.render import render
-from colliculus_app.web.state import web_state
+from colliculus_app.web.state import app_state
 
 NAME = "colliculus"
 
@@ -100,7 +100,7 @@ def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, li
 
 
 def _page(request: Request, *, token: bool = False, renewed: bool = False) -> Response:
-    state = web_state(request)
+    state = app_state(request)
     url = f"http://127.0.0.1:{state.port}/mcp"
     return render(
         request,
@@ -123,7 +123,7 @@ async def show(request: Request) -> Response:
 
 
 async def renew(request: Request) -> Response:
-    web_state(request).mcp_token.renew()
+    app_state(request).mcp_token.renew()
     return _page(request, token=True, renewed=True)
 
 

@@ -32,7 +32,7 @@ from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
 
 from colliculus.config import ConfigError, load_config
-from colliculus_app.web.state import WebState, web_state
+from colliculus_app.web.state import AppState, app_state
 
 URL_TIMEOUT = 3.0  # seconds `spine-app --url` may take
 START_TIMEOUT = 20.0  # seconds a start may take until `spine-app --url` answers
@@ -43,7 +43,7 @@ LOG_NAME = "spine.log"  # in the instance's logs/
 log = logging.getLogger(__name__)
 
 
-def spine_config(state: WebState) -> Path | None:
+def spine_config(state: AppState) -> Path | None:
     """The spine.toml colliculus.toml names, the Spine whose app the item opens; None without one,
     or while the file cannot be used (no item)."""
     try:
@@ -184,7 +184,7 @@ async def page(request: Request) -> Response:
     spine.toml in the config."""
     from colliculus_app.web.render import render  # not on top: render asks spine_config
 
-    config = spine_config(web_state(request))
+    config = spine_config(app_state(request))
     if config is None:
         raise HTTPException(404)
     exe = find_spine_app()

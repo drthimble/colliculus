@@ -31,7 +31,7 @@ from colliculus_app.launcher import APP_HOSTS
 from colliculus_app.web import spine
 from colliculus_app.web.questions import look
 from colliculus_app.web.render import render
-from colliculus_app.web.state import WebState, web_state
+from colliculus_app.web.state import AppState, app_state
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +47,7 @@ class Server:
     restart: bool
 
 
-def server_card(state: WebState) -> Server:
+def server_card(state: AppState) -> Server:
     try:
         config = load_config(state.instance.config_path)
         restart = (APP_HOSTS.get(config.host), config.port) != (state.address, state.port)
@@ -61,7 +61,7 @@ def server_card(state: WebState) -> Server:
 
 
 async def page(request: Request) -> Response:
-    state = web_state(request)
+    state = app_state(request)
     store = state.runner.store
     return render(
         request,
@@ -80,20 +80,20 @@ async def page(request: Request) -> Response:
 
 
 async def run(request: Request) -> Response:
-    asked = web_state(request).worker.ask()
+    asked = app_state(request).worker.ask()
     return RedirectResponse("/overview" if asked else "/overview?said=busy", status_code=303)
 
 
 async def panel(request: Request) -> Response:
     # The poll of the page while a search is under way: the page anew once it is over.
-    if web_state(request).worker.busy:
+    if app_state(request).worker.busy:
         return render(request, "_run.html", poll=True)
     return Response(headers={"HX-Refresh": "true"})
 
 
 def _spine_config(request: Request) -> Path:
     """The spine.toml of the config; 404 without one (no card)."""
-    config = spine.spine_config(web_state(request))
+    config = spine.spine_config(app_state(request))
     if config is None:
         raise HTTPException(404)
     return config
@@ -104,7 +104,7 @@ async def companions(request: Request) -> Response:
     starting, running, no_file (its spine.toml is gone: a start could only fail), failed (`reason`:
     what the last start wrote, "" for nothing) or not_running."""
     config = _spine_config(request)
-    task = web_state(request).spine_start
+    task = app_state(request).spine_start
     exe = spine.find_spine_app()
     reason = None
     if exe is None:
@@ -127,7 +127,7 @@ async def start_spine(request: Request) -> Response:
     then back to the overview, whose row says "starting" until it has ended. Without spine-app or
     the spine.toml nothing starts; the row says why."""
     config = _spine_config(request)
-    state = web_state(request)
+    state = app_state(request)
     exe = spine.find_spine_app()
     idle = state.spine_start is None or state.spine_start.done()
     if exe is not None and config.is_file() and idle:

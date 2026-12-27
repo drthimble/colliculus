@@ -23,7 +23,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from colliculus_app.instance import Instance
 from colliculus_app.web.render import render
-from colliculus_app.web.state import WebState
+from colliculus_app.web.state import AppState
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})  # they never change anything
 OPEN_PATHS = frozenset({"/start", "/health"})  # and everything below /static/
@@ -71,7 +71,7 @@ class WebGuard:
     no HTTP request is refused (a websocket closed with 1008). The guard is plain ASGI, not
     BaseHTTPMiddleware, which would buffer the streams of /mcp."""
 
-    def __init__(self, app: ASGIApp, *, state: WebState) -> None:
+    def __init__(self, app: ASGIApp, *, state: AppState) -> None:
         self.app = app
         self.state = state
 

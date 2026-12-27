@@ -13,10 +13,10 @@ from starlette.routing import Route
 
 from colliculus.taste import FILES, LOCK, read_taste, write_taste
 from colliculus_app.web.render import render
-from colliculus_app.web.state import WebState, web_state
+from colliculus_app.web.state import AppState, app_state
 
 
-def _texts(state: WebState) -> dict[str, str]:
+def _texts(state: AppState) -> dict[str, str]:
     taste = read_taste(state.runner.taste)
     return {"mine": taste.mine, "ai": taste.ai, "never": "\n".join(taste.never)}
 
@@ -28,7 +28,7 @@ def _mark(text: str) -> str:
 def _page(request: Request, *, status: int = 200, typed: tuple[str, str] | None = None) -> Response:
     """The page; `typed` (name, text) is what the user tried to save over a text that changed
     meanwhile."""
-    texts = _texts(web_state(request))
+    texts = _texts(app_state(request))
     return render(
         request,
         "taste.html",
@@ -46,7 +46,7 @@ async def page(request: Request) -> Response:
 
 
 async def save(request: Request) -> Response:
-    state, name, form = web_state(request), request.path_params["name"], await request.form()
+    state, name, form = app_state(request), request.path_params["name"], await request.form()
     if name not in FILES:
         raise HTTPException(404)
     text = "\n".join(line.rstrip() for line in str(form.get("text", "")).splitlines()).strip()

@@ -20,7 +20,7 @@ from colliculus.spine import SpineError
 from colliculus.store import Question
 from colliculus_app.mcp import mark
 from colliculus_app.web.render import render
-from colliculus_app.web.state import WebState, web_state
+from colliculus_app.web.state import AppState, app_state
 
 # shown at once; the rest is behind a link that names no number, so that it does not weigh on anyone
 FIRST = 10
@@ -40,7 +40,7 @@ class View:
     unreadable: tuple[str, ...]
 
 
-def look(state: WebState, everything: bool) -> View:
+def look(state: AppState, everything: bool) -> View:
     today = datetime.now().astimezone().date().isoformat()
     store, trouble, wiki = state.runner.store, None, WikiRead((), ())
     try:
@@ -70,7 +70,7 @@ def look(state: WebState, everything: bool) -> View:
 
 
 async def page(request: Request) -> Response:
-    state = web_state(request)
+    state = app_state(request)
     everything = request.query_params.get("all") == "1"
     view = await asyncio.to_thread(look, state, everything)
     said = request.query_params.get("said")
@@ -91,7 +91,7 @@ async def put(request: Request) -> Response:
     if wanted not in STATES:
         raise HTTPException(400)
     done = await asyncio.to_thread(
-        mark, web_state(request).runner, request.path_params["id"], wanted
+        mark, app_state(request).runner, request.path_params["id"], wanted
     )
     return RedirectResponse(f"/questions?said={wanted if done['ok'] else 'gone'}", status_code=303)
 
@@ -99,7 +99,7 @@ async def put(request: Request) -> Response:
 async def show(request: Request) -> Response:
     # "Offer again" of one that was put off.
     today = datetime.now().astimezone().date().isoformat()
-    there = web_state(request).runner.store.later(request.path_params["id"], today)
+    there = app_state(request).runner.store.later(request.path_params["id"], today)
     return RedirectResponse("/questions" if there else "/questions?said=gone", status_code=303)
 
 

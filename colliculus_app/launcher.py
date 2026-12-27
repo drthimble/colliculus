@@ -395,8 +395,8 @@ async def run_app(
     from colliculus.worker import Worker
     from colliculus_app.mcp import build_server
     from colliculus_app.token import McpToken
-    from colliculus_app.web import build_app
-    from colliculus_app.web.state import WebState
+    from colliculus_app.web import create_app
+    from colliculus_app.web.state import AppState
 
     address, port = sock.getsockname()[:2]
     store = Store(instance.db_path)
@@ -410,7 +410,7 @@ async def run_app(
         def shutdown() -> None:  # POST /quit, once its page has gone out
             server.should_exit = True
 
-        state = WebState(
+        state = AppState(
             instance=instance,
             secret=secret,
             token=secrets.token_urlsafe(32),
@@ -423,7 +423,7 @@ async def run_app(
         )
         # No access log: the start URL carries the secret. No websockets: the app has no route for them.
         config = uvicorn.Config(
-            build_app(state, mcp_app),
+            create_app(state, mcp_app),
             log_config=None,
             lifespan="on",
             access_log=False,

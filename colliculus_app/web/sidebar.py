@@ -13,7 +13,7 @@ from starlette.routing import Route
 
 from colliculus_app.instance import Instance
 from colliculus_app.web.language import COOKIE_MAX_AGE, local_target
-from colliculus_app.web.state import web_state
+from colliculus_app.web.state import app_state
 
 FOLDED = "1"
 
@@ -25,7 +25,7 @@ def sidebar_cookie(instance: Instance) -> str:
 
 def is_folded(request: Request) -> bool:
     """Whether the sidebar of `request`'s page is folded."""
-    return request.cookies.get(sidebar_cookie(web_state(request).instance)) == FOLDED
+    return request.cookies.get(sidebar_cookie(app_state(request).instance)) == FOLDED
 
 
 async def fold(request: Request) -> RedirectResponse:
@@ -36,7 +36,7 @@ async def fold(request: Request) -> RedirectResponse:
         raise HTTPException(400)
     response = RedirectResponse(local_target(str(form.get("next", "/"))), status_code=303)
     response.set_cookie(
-        sidebar_cookie(web_state(request).instance),
+        sidebar_cookie(app_state(request).instance),
         folded,
         max_age=COOKIE_MAX_AGE,
         path="/",

@@ -15,8 +15,8 @@ from colliculus.worker import Worker
 from colliculus_app.instance import open_instance
 from colliculus_app.mcp import build_server
 from colliculus_app.token import McpToken
-from colliculus_app.web import build_app, render
-from colliculus_app.web.state import WebState
+from colliculus_app.web import create_app, render
+from colliculus_app.web.state import AppState
 from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat
 
@@ -59,7 +59,7 @@ async def web(tmp_path):
     runner = Runner(
         lambda: load_config(instance.config_path), store, instance.home, lambda llm: FakeModel()
     )
-    state = WebState(
+    state = AppState(
         instance=instance,
         secret=SECRET,
         token="cookie-of-this-start",
@@ -70,7 +70,7 @@ async def web(tmp_path):
         shutdown=Mock(),
     )
     mcp_app = build_server(runner, state.mcp_token.matches).http_app(path="/mcp")
-    app = build_app(state, mcp_app)
+    app = create_app(state, mcp_app)
     async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), base_url=OWN) as client:
         yield state, client
     store.close()

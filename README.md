@@ -8,6 +8,10 @@ and a few you never said out loud: *Is there something better for me by now? Did
 built? What is it for?* Colliculus collects them from the summaries Spine writes of your chats. When
 you have a moment, you ask your agent for one or two and talk about them.
 
+[![A tour of Colliculus' app: the questions it found, a talk with an agent about one, and what came out of it](docs/images/colliculus-tour.gif)](docs/colliculus-tour.md)
+
+Too fast? [The same tour, step by step](docs/colliculus-tour.md).
+
 - **Your agent asks.** It takes a question over MCP, looks into your notes first, and asks you
   together with what it found. There is no field for an answer: a talk often needs a look into your
   notes or a web search, and it comes back through Spine as a chat of its own.

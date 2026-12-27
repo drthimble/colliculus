@@ -33,8 +33,8 @@ def ranked(questions: Sequence[Question], active: Mapping[str, int], today: str)
         days = question.asked_days
         moved = days[-1] if days and question.parent is None else question.created[:10]
         age = max((date.fromisoformat(today) - date.fromisoformat(moved)).days, 0)
-        # a follow-up comes from a talk with the user
-        asked = max(len(days), 2 * (question.parent is not None))
+        # a follow-up comes from a talk with the user, a contradiction from two statements
+        asked = max(len(days), 2 * (question.parent is not None or bool(question.claims)))
         return min(asked, 6) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
 
     shown = [

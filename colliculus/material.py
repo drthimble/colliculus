@@ -12,7 +12,7 @@ from colliculus.llm import InvalidAnswer
 NOTHING = "(nothing yet)"
 HALVINGS = 2  # a packet the model cannot answer is tried in halves, and these in halves again
 _MARK = re.compile(
-    r"</?(?=(?:questions|chats|notebook|talk|own|so_far|reactions|likes|never)\b)", re.IGNORECASE
+    r"</?(?=(?:questions|chats|notebook|talk|own|so_far|reactions|likes|never|contradictions)\b)", re.IGNORECASE
 )
 
 

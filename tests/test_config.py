@@ -55,3 +55,15 @@ def test_a_file_that_is_no_toml_or_is_missing(tmp_path):
         load_config(write(tmp_path, "a = = b"))
     with pytest.raises(ConfigError, match="cannot be read"):
         load_config(tmp_path / "none.toml")
+
+
+def test_contradictions_is_a_list_of_names(tmp_path):
+    path = tmp_path / "colliculus.toml"
+    path.write_text('contradictions = ["full"]\n', encoding="utf-8")
+    assert load_config(path).contradictions == ("full",)
+    path.write_text("", encoding="utf-8")
+    assert load_config(path).contradictions == ()
+    for wrong in ('"full"', "[1]", '[""]', "true"):
+        path.write_text(f"contradictions = {wrong}\n", encoding="utf-8")
+        with pytest.raises(ConfigError, match="contradictions: must be a list of names"):
+            load_config(path)

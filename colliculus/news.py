@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from colliculus.chats import Chat
 from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.material import Outcome, fenced, in_parts, number, packets, plain
-from colliculus.store import Question, Store
+from colliculus.store import HOME, Question, Store
 from colliculus.taste import Taste
 
 PACKET = 30_000  # characters of chats in one call
@@ -140,10 +140,10 @@ def _days(a: str, b: str) -> int:
 def _known(store: Store, now: str) -> list[Question]:
     """The open questions and those settled lately."""
     return [
-        *store.questions(),
+        *store.questions(wiki=HOME),
         *(
             q
-            for q in store.questions("done")
+            for q in store.questions("done", wiki=HOME)
             if q.answers and _days(q.answers[-1].date, now) <= SETTLED
         ),
     ]

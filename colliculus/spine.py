@@ -46,6 +46,7 @@ class LLMConfig:
 @dataclass(frozen=True)
 class Spine:
     home: Path  # the working copy of the home wiki
+    wikis: dict[str, Path]  # the others by the name of their sink, those whose folder is there
     language: str  # as the prompts name it: "German"
     llm: LLMConfig
 
@@ -65,6 +66,7 @@ def read_spine(config: Config, environ: Mapping[str, str]) -> Spine:
     language = str(enrich.get("language", "de"))
     return Spine(
         home=home,
+        wikis=_wikis(data.get("sinks"), folder, home),
         language=LANGUAGES.get(language, language),
         llm=_llm(enrich, folder, config, environ),
     )
@@ -84,6 +86,17 @@ def _home(sinks: object, folder: Path) -> Path:
     if not home.is_dir():
         raise SpineError("home_missing", "the folder of the home wiki does not exist")
     return home
+
+
+def _wikis(sinks: object, folder: Path, home: Path) -> dict[str, Path]:
+    found = {
+        name: anchored(sink["repo"], folder)
+        for name, sink in (sinks.items() if isinstance(sinks, dict) else ())
+        if isinstance(sink, dict)
+        and sink.get("provider") == "wiki"
+        and isinstance(sink.get("repo"), str)
+    }
+    return {name: path for name, path in found.items() if path != home and path.is_dir()}
 
 
 def _llm(

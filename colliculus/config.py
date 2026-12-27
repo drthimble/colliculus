@@ -31,12 +31,13 @@ class Config:
     recurring_every_weeks: int  # how often the whole history is searched for recurring questions
     recurring_months: int  # how far back that search looks
     thinking: bool  # let the model think, also when Spine turned it off for its summaries
+    contradictions: tuple[str, ...]  # the wikis (sinks of spine.toml) read for contradictions
     llm: dict[str, Any]  # the keys of [llm]; each wins over the same key of Spine's [enrich]
 
 
 def load_config(path: Path) -> Config:
     data = read_toml(path)
-    unknown = sorted(set(data) - {"include", "server", "llm", "thinking", *SETTINGS})
+    unknown = sorted(set(data) - {"include", "server", "llm", "thinking", "contradictions", *SETTINGS})
     if unknown:
         raise ConfigError(f"unknown key: {', '.join(unknown)}")
     include = data.get("include")
@@ -49,12 +50,16 @@ def load_config(path: Path) -> Config:
     thinking = data.get("thinking", True)
     if not isinstance(thinking, bool):
         raise ConfigError("thinking: must be true or false")
+    names = data.get("contradictions", [])
+    if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+        raise ConfigError("contradictions: must be a list of names")
     return Config(
         path=path,
         include=None if include is None else anchored(include, path.parent),
         host=host,
         port=_number(server.get("port", DEFAULT_PORT), "server.port", 1, 65535),
         thinking=thinking,
+        contradictions=tuple(dict.fromkeys(names)),
         llm=_llm(_table(data, "llm")),
         **{
             key: _number(data.get(key, default), key, 1, MOST[key])

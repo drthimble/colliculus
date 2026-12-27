@@ -10,20 +10,21 @@ import secrets
 import sqlite3
 import threading
 from collections import Counter
-from collections.abc import Collection, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, timedelta
 from itertools import pairwise
 from pathlib import Path
 from statistics import median
+from typing import Any
 
 from colliculus.chats import Chat, short_topic
 
 ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/l/i
 RECURRING_DAYS = 3  # asked on this many days, a question is one the user keeps coming back to
 SHORTEST_RHYTHM = 28  # days until an answered recurring question comes back, at the earliest
-HOME = "home"  # the only wiki so far; the column is there for the others
+HOME = "home"  # the list of the home wiki; the others are named as their sink in spine.toml
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS question (
@@ -42,6 +43,10 @@ CREATE TABLE IF NOT EXISTS chat (
   chat_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, since TEXT NOT NULL, read INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS reaction (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS conflict (  -- the contradictions of a wiki that were judged
+  id INTEGER PRIMARY KEY AUTOINCREMENT, wiki TEXT NOT NULL, marks TEXT NOT NULL,
+  question TEXT REFERENCES question(id) ON DELETE SET NULL,  -- NULL: none became of it, or it was deleted
+  data TEXT NOT NULL);  -- its subject and claims, "" without a question
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -78,6 +83,9 @@ class Question:
     offered_at: str | None
     evidence: tuple[Evidence, ...]
     answers: tuple[Answer, ...]
+    wiki: str = HOME  # whose list it is in
+    subject: str = ""  # of the contradiction it asks about
+    claims: tuple[dict[str, Any], ...] = ()  # its sides: text, sources (date, title, path)
 
     @property
     def asked_days(self) -> tuple[str, ...]:
@@ -92,6 +100,15 @@ class Question:
         """The topic most of its chats share, "" without one."""
         topics = Counter(short for e in self.evidence if (short := short_topic(e.topics)))
         return topics.most_common(1)[0][0] if topics else ""
+
+
+@dataclass(frozen=True)
+class Judged:
+    """A contradiction the language model has judged; `marks` tell it from the others."""
+
+    id: int
+    marks: frozenset[str]
+    question: str | None
 
 
 def clean_id(text: str) -> str:
@@ -146,10 +163,13 @@ class Store:
 
     # --- questions ---
 
-    def questions(self, state: str = "open") -> list[Question]:
+    def questions(self, state: str = "open", *, wiki: str | None = None) -> list[Question]:
+        """Those of one wiki's list, or of all."""
         with self.transaction():
             rows = self._con.execute(
-                "SELECT * FROM question WHERE state = ? ORDER BY created, rowid", (state,)
+                "SELECT * FROM question WHERE state = ? AND wiki = COALESCE(?, wiki)"
+                " ORDER BY created, rowid",
+                (state, wiki),
             ).fetchall()
             return [self._question(row) for row in rows]
 
@@ -182,6 +202,10 @@ class Store:
         answers = self._con.execute(
             "SELECT * FROM answer WHERE question = ? ORDER BY id", (row["id"],)
         )
+        conflict = self._con.execute(
+            "SELECT data FROM conflict WHERE question = ? AND data <> ''", (row["id"],)
+        ).fetchone()
+        sides = {"subject": "", "claims": []} if conflict is None else json.loads(conflict["data"])
         return Question(
             id=row["id"],
             text=row["text"],
@@ -207,25 +231,40 @@ class Store:
                 Answer(a["id"], a["date"], a["text"], a["result"], bool(a["handled"]))
                 for a in answers
             ),
+            wiki=row["wiki"],
+            subject=sides["subject"],
+            claims=tuple(sides["claims"]),
         )
 
-    def add(self, text: str, about: str, chats: Sequence[Chat], *, now: str) -> str:
+    def add(
+        self,
+        text: str,
+        about: str,
+        chats: Sequence[Chat | Evidence],
+        *,
+        now: str,
+        wiki: str = HOME,
+        asked: bool = True,
+    ) -> str:
         with self.transaction():
-            id = self._insert(text, about, None, 1, now)
-            self._evidence(id, chats)
+            id = self._insert(wiki, text, about, None, 1, now)
+            self._evidence(id, chats, asked=asked)
             return id
 
-    def _insert(self, text: str, about: str, parent: str | None, depth: int, now: str) -> str:
+    def _insert(
+        self, wiki: str, text: str, about: str, parent: str | None, depth: int, now: str
+    ) -> str:
         while self._con.execute("SELECT 1 FROM question WHERE id = ?", (id := _draw(),)).fetchone():
             pass
         self._con.execute(
             "INSERT INTO question (id, wiki, text, about, state, parent, depth, created) "
             "VALUES (?, ?, ?, ?, 'open', ?, ?, ?)",
-            (id, HOME, text, about, parent, depth, now),
+            (id, wiki, text, about, parent, depth, now),
         )
         return id
 
-    def _evidence(self, id: str, chats: Sequence[Chat], *, asked: bool = True) -> None:
+    def _evidence(
+        self, id: str, chats: Sequence[Chat | Evidence], *, asked: bool = True) -> None:
         self._con.executemany(
             "INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?, "
             + (
@@ -283,6 +322,9 @@ class Store:
             row = self._con.execute(
                 "SELECT text FROM question WHERE id = ?", (clean_id(id),)
             ).fetchone()
+            self._con.execute(
+                "UPDATE conflict SET data = '' WHERE question = ?", (clean_id(id),)
+            )
             self._con.execute("DELETE FROM question WHERE id = ?", (clean_id(id),))
         with self._lock:
             if self._depth == 0:  # what is deleted also leaves the write-ahead log
@@ -354,7 +396,9 @@ class Store:
                 self._con.execute("UPDATE question SET state = 'done' WHERE id = ?", (question.id,))
             ids = []
             for text, about in followups:
-                id = self._insert(text, about, question.id, question.depth + 1, now)
+                id = self._insert(
+                    question.wiki, text, about, question.id, question.depth + 1, now
+                )
                 self._con.execute(
                     "INSERT INTO evidence SELECT ?, chat_id, date, title, path, topics, 0 FROM evidence "
                     "WHERE question = ?",
@@ -400,8 +444,8 @@ class Store:
             )
 
     def forget_missing(self, chat_ids: Collection[str]) -> int:
-        """Forget every chat that is not in `chat_ids`: what is deleted in Spine does not live on
-        here. A question left without a chat goes too, unless the user answered it or it came from
+        """Forget every chat of the home wiki that is not in `chat_ids`: what is deleted in Spine
+        does not live on here. A question left without a chat goes too, unless the user answered it or it came from
         an answer. The number of those."""
         with self.transaction():
             self._con.execute("CREATE TEMP TABLE IF NOT EXISTS present (chat_id TEXT PRIMARY KEY)")
@@ -412,12 +456,69 @@ class Store:
             self._con.execute("DELETE FROM chat WHERE chat_id NOT IN (SELECT chat_id FROM present)")
             self._con.execute(
                 "DELETE FROM evidence WHERE chat_id NOT IN (SELECT chat_id FROM present)"
+                " AND question IN (SELECT id FROM question WHERE wiki = ?)",
+                (HOME,),
             )
             gone = self._con.execute(
-                "DELETE FROM question WHERE parent IS NULL AND id NOT IN (SELECT question FROM evidence)"
-                " AND id NOT IN (SELECT question FROM answer)"
+                "DELETE FROM question WHERE wiki = ? AND parent IS NULL"
+                " AND id NOT IN (SELECT question FROM evidence)"
+                " AND id NOT IN (SELECT question FROM answer)",
+                (HOME,),
             )
             return gone.rowcount
+
+    # --- the contradictions judged so far ---
+
+    def judged(self, wiki: str) -> list[Judged]:
+        with self.transaction():
+            rows = self._con.execute(
+                "SELECT id, marks, question FROM conflict WHERE wiki = ? ORDER BY id", (wiki,)
+            )
+            return [
+                Judged(row["id"], frozenset(json.loads(row["marks"])), row["question"])
+                for row in rows
+            ]
+
+    def judge(
+        self, wiki: str, marks: Collection[str], question: str | None, data: Mapping[str, Any]
+    ) -> None:
+        """Note a contradiction as judged; without a question nothing of its text is kept."""
+        with self.transaction():
+            self._con.execute(
+                "INSERT INTO conflict (wiki, marks, question, data) VALUES (?, ?, ?, ?)",
+                (wiki, json.dumps(sorted(marks)), question, _dumped(data) if question else ""),
+            )
+
+    def renew(self, judged: Judged, marks: Collection[str], data: Mapping[str, Any]) -> None:
+        """The page words it anew, or names other sources."""
+        with self.transaction():
+            self._con.execute(
+                "UPDATE conflict SET marks = ?, data = CASE WHEN question IS NULL THEN '' ELSE ? END"
+                " WHERE id = ?",
+                (json.dumps(sorted(marks)), _dumped(data), judged.id),
+            )
+
+    def unjudge(self, judged: Judged) -> None:
+        """It left its page: so does its question, unless the user answered it."""
+        with self.transaction():
+            question = self.get(judged.question) if judged.question else None
+            if question is not None and not question.answers:
+                self.delete(question.id)
+            self._con.execute("DELETE FROM conflict WHERE id = ?", (judged.id,))
+
+    def forget_sources(self, wiki: str, there: Callable[[str], bool]) -> None:
+        """Forget the sources of a wiki's questions whose file is gone."""
+        with self.transaction():
+            rows = self._con.execute(
+                "SELECT DISTINCT path FROM evidence JOIN question ON question.id = evidence.question"
+                " WHERE wiki = ?",
+                (wiki,),
+            ).fetchall()
+            self._con.executemany(
+                "DELETE FROM evidence WHERE path = ?"
+                " AND question IN (SELECT id FROM question WHERE wiki = ?)",
+                [(row["path"], wiki) for row in rows if not there(row["path"])],
+            )
 
     # --- what the user did lately, and notes of the run ---
 
@@ -451,3 +552,7 @@ class Store:
                 "INSERT INTO meta VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value",
                 (key, value),
             )
+
+
+def _dumped(data: Mapping[str, Any]) -> str:
+    return json.dumps(data, ensure_ascii=False)

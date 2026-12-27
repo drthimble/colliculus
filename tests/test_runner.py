@@ -10,7 +10,7 @@ from colliculus.runner import Busy, Runner
 from colliculus.spine import SpineError
 from colliculus.taste import never_again, read_taste, write_taste
 from tests.fakes import FakeModel
-from tests.wiki_helpers import write_chat
+from tests.wiki_helpers import write_chat, write_conflicts
 
 NOW = datetime.fromisoformat("2026-09-10T10:00:00+02:00")
 NONE = {"questions": []}
@@ -235,3 +235,34 @@ def test_the_last_report_is_kept(runner, home):
     first_run(runner, home, "2026-09-01")
     at, report = runner.last()
     assert at == NOW.isoformat() and report.chats == 1
+
+
+def with_wiki(tmp_path, *names):
+    lines = "".join(f'[sinks.{n}]\nprovider = "wiki"\nrepo = "{n}"\n' for n in ("full", "other"))
+    text = SPINE.replace('repo = "home"\n', 'repo = "home"\nhome = true\n') + lines
+    (tmp_path / "spine.toml").write_text(text, encoding="utf-8")
+    listed = ", ".join(f'"{n}"' for n in names)
+    (tmp_path / "colliculus.toml").write_text(
+        f'include = "spine.toml"\ncontradictions = [{listed}]\n', encoding="utf-8"
+    )
+    for n in ("full", "other"):
+        write_chat(tmp_path / n, "s:1", date="2026-01-01")
+        write_chat(tmp_path / n, "s:2", date="2026-02-01")
+        write_conflicts(
+            tmp_path / n, "diy/shed", ("Heating", ("15.", "2026/s-1"), ("None.", "2026/s-2"))
+        )
+
+
+def test_contradictions_of_the_chosen_wiki_only_and_as_soon_as_there_are_new_ones(
+    runner, home, tmp_path, store
+):
+    first_run(runner, home, "2026-09-01")
+    with_wiki(tmp_path)
+    assert runner.due(NOW) == set() and runner.lists() == ["home"]
+    with_wiki(tmp_path, "full", "gone")
+    assert runner.due(NOW) == {"contradictions"} and runner.lists() == ["home", "full"]
+    runner.use({"questions": [{"number": 1, "question": "Heat it?", "about": "you"}]})
+    report = runner.run(NOW)
+    assert (report.new, report.errors) == (1, ())
+    assert [q.wiki for q in store.questions()] == ["full"]
+    assert runner.due(NOW) == set()

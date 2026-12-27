@@ -1,0 +1,267 @@
+"""Questions from what Spine's topic pages list as contradictions: statements that cannot both hold,
+while no source says which one does. The entries come from the page data Spine keeps beside each
+page (`_meta/pages/**/*.json`), read only, so neither the language nor the look of a page matters.
+
+An entry is judged once: the language model says whether the user has to decide it. It is known again
+by its topic and sources, not by its words, which a page written anew changes. When it leaves the page,
+its question leaves too, unless the user answered it."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel
+
+from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
+from colliculus.material import Outcome, fenced, in_parts, packets, plain
+from colliculus.store import Evidence, Judged, Store
+from colliculus.taste import Taste
+
+PACKET = 30_000  # characters of entries in one call
+PAGES = "_meta/pages"
+
+
+@dataclass(frozen=True)
+class Source:
+    ref: str  # as Spine names it: "2026/s-1" for a chat, "@home/shed.md" for a page
+    path: str  # relative to the wiki
+    chat_id: str  # of a page: its ref
+    date: str  # "" when it is not known
+    title: str
+
+
+@dataclass(frozen=True)
+class Claim:
+    text: str
+    sources: tuple[Source, ...]
+
+
+@dataclass(frozen=True)
+class Conflict:
+    topic: str
+    subject: str
+    claims: tuple[Claim, ...]
+
+    @property
+    def marks(self) -> frozenset[str]:
+        """What it is known by: its topic with each source, hashed, so that they may stay when the
+        user deletes the question."""
+        return frozenset(
+            hashlib.sha256(f"{self.topic}|{source.ref}".encode()).hexdigest()[:16]
+            for claim in self.claims
+            for source in claim.sources
+        )
+
+    @property
+    def data(self) -> dict[str, Any]:
+        """What the agent and the pages show of it."""
+        return {
+            "subject": self.subject,
+            "claims": [
+                {
+                    "text": claim.text,
+                    "sources": [
+                        {"date": s.date, "title": s.title, "path": s.path} for s in claim.sources
+                    ],
+                }
+                for claim in self.claims
+            ],
+        }
+
+
+@dataclass(frozen=True)
+class ConflictRead:
+    conflicts: tuple[Conflict, ...]
+    pages: int  # read
+    unreadable: tuple[str, ...]  # relative to the wiki
+
+
+class Found(BaseModel):
+    number: int
+    question: str
+    about: str
+
+
+class Reply(BaseModel):
+    questions: list[Found]
+
+
+def read_conflicts(folder: Path) -> ConflictRead:
+    conflicts: list[Conflict] = []
+    pages, unreadable = 0, []
+    for file in sorted(folder.glob(f"{PAGES}/**/*.json")):
+        try:
+            conflicts += _conflicts(folder, json.loads(file.read_text(encoding="utf-8")))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            unreadable.append(file.relative_to(folder).as_posix())
+            continue
+        pages += 1
+    return ConflictRead(tuple(conflicts), pages, tuple(unreadable))
+
+
+def _conflicts(folder: Path, data: Mapping[str, Any]) -> list[Conflict]:
+    return [
+        Conflict(
+            topic=str(data["topic"]),
+            subject=" ".join(str(entry["subject"]).split()),
+            claims=tuple(
+                Claim(
+                    " ".join(str(claim["text"]).split()),
+                    tuple(_source(folder, str(ref)) for ref in claim["sources"]),
+                )
+                for claim in entry["claims"]
+            ),
+        )
+        for entry in data["content"].get("conflicts", ())
+    ]
+
+
+def _source(folder: Path, ref: str) -> Source:
+    path = ref[1:] if ref.startswith("@") else f"chats/{ref}.md"
+    front = _front(folder, path)
+    day = str(front.get("chat_date") or front.get("updated") or "")[:10]
+    try:
+        day = date.fromisoformat(day).isoformat()
+    except ValueError:
+        day = ""
+    return Source(
+        ref=ref,
+        path=path,
+        chat_id=str(front.get("chat_id") or ref),
+        date=day,
+        title=" ".join(str(front.get("title") or "").split()),
+    )
+
+
+def _front(folder: Path, path: str) -> Mapping[str, Any]:
+    """The front matter of a file of the wiki; {} without one, and for a path that leads out of the
+    wiki, which others may write too."""
+    file = (folder / path).resolve()
+    if not file.is_relative_to(folder.resolve()):
+        return {}
+    try:
+        start, _, rest = file.read_text(encoding="utf-8").partition("---\n")
+        head, end, _ = rest.partition("\n---\n")
+        front = yaml.safe_load(head) if end and not start else None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError, ValueError):
+        return {}
+    return front if isinstance(front, dict) else {}
+
+
+def sync(store: Store, wiki: str, folder: Path) -> list[Conflict]:
+    """Bring the store in line with the pages of `wiki` in `folder`, without the language model; the
+    entries nobody judged yet. While a page cannot be read, or there is none, nothing leaves."""
+    read = read_conflicts(folder)
+    with store.transaction():
+        pairs, gone, new = _matched(store.judged(wiki), read.conflicts)
+        for judged, conflict in pairs:
+            store.renew(judged, conflict.marks, conflict.data)
+        if read.pages and not read.unreadable:
+            for judged in gone:
+                store.unjudge(judged)
+            store.forget_sources(wiki, lambda path: (folder / path).exists())
+    return new
+
+
+def _matched(
+    known: Sequence[Judged], conflicts: Sequence[Conflict]
+) -> tuple[list[tuple[Judged, Conflict]], list[Judged], list[Conflict]]:
+    """Which entry is which: the same marks, else two of them in common. The best fit first, each
+    once."""
+    fits = [
+        (judged.marks == conflict.marks, len(judged.marks & conflict.marks), i, j)
+        for i, judged in enumerate(known)
+        for j, conflict in enumerate(conflicts)
+        if judged.marks == conflict.marks or len(judged.marks & conflict.marks) >= 2
+    ]
+    pairs: dict[int, int] = {}
+    for _, _, i, j in sorted(fits, key=lambda fit: (-fit[0], -fit[1], fit[2], fit[3])):
+        if i not in pairs and j not in pairs.values():
+            pairs[i] = j
+    taken = set(pairs.values())
+    return (
+        [(known[i], conflicts[j]) for i, j in pairs.items()],
+        [judged for i, judged in enumerate(known) if i not in pairs],
+        [conflict for j, conflict in enumerate(conflicts) if j not in taken],
+    )
+
+
+def find_contradictions(
+    store: Store,
+    model: Model,
+    wiki: str,
+    conflicts: Sequence[Conflict],
+    *,
+    likes: Callable[[], Taste],
+    language: str,
+    now: str,
+    tally: LLMTally,
+) -> Outcome:
+    """Have the entries `conflicts` (from sync) judged: those the user has to decide become
+    questions in the list of `wiki`. What the model cannot answer to is left out; what the endpoint
+    cut short waits for the next run."""
+    outcome = Outcome()
+
+    def ask(packet: list[Conflict]) -> Reply:
+        system = load_prompt("contradictions", language=language, **likes().for_prompt)
+        lines = [_shown(number, conflict) for number, conflict in enumerate(packet, 1)]
+        return model.ask_json(system, fenced("contradictions", lines), Reply, tally)
+
+    for packet in packets(conflicts, lambda conflict: len(_shown(100, conflict)), PACKET):
+        try:
+            for part, reply in in_parts(packet, ask):
+                with store.transaction():
+                    if isinstance(reply, InvalidAnswer):
+                        outcome.errors.append(str(reply))
+                        reply = Reply(questions=[])
+                    _take(store, wiki, reply, part, likes(), now, outcome)
+        except Unreachable as exc:
+            outcome.errors.append(str(exc))
+            break
+    return outcome
+
+
+def _take(
+    store: Store,
+    wiki: str,
+    reply: Reply,
+    conflicts: Sequence[Conflict],
+    likes: Taste,
+    now: str,
+    outcome: Outcome,
+) -> None:
+    found = {entry.number: entry for entry in reversed(reply.questions)}
+    for number, conflict in enumerate(conflicts, 1):
+        entry, id = found.get(number), None
+        text = " ".join(entry.question.split()) if entry else ""
+        there = {plain(question.text) for question in store.questions(wiki=wiki)}
+        if text and not likes.forbids(text) and plain(text) not in there:
+            sources = {s.chat_id: s for claim in conflict.claims for s in claim.sources}
+            id = store.add(
+                text,
+                " ".join(entry.about.split()),
+                [
+                    Evidence(s.chat_id, s.date, s.title, s.path, (conflict.topic,), False)
+                    for s in sources.values()
+                ],
+                now=now,
+                wiki=wiki,
+                asked=False,
+            )
+            outcome.new += 1
+        store.judge(wiki, conflict.marks, id, conflict.data)
+
+
+def _shown(number: int, conflict: Conflict) -> str:
+    lines = [f"{number} · {conflict.topic} · {conflict.subject[:200]}"]
+    for claim in conflict.claims:
+        days = ", ".join(sorted({source.date for source in claim.sources if source.date}))
+        lines.append(f"  - {days or 'no date'}: {claim.text[:600]}")
+    return "\n".join(lines)

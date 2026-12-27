@@ -58,3 +58,22 @@ def write_chat(
     )
     path.write_text(f"---\n{head}---\n\n" + "\n\n".join(body) + "\n", encoding="utf-8")
     return path
+
+
+def write_conflicts(wiki: Path, topic: str, *conflicts) -> Path:
+    """Write the page data Spine keeps of a topic page. A conflict is (subject, (text, ref, ...),
+    (text, ref, ...)); a ref is "2026/s-1" for a chat or "@home/shed.md" for a page."""
+    content = {
+        "title": topic,
+        "conflicts": [
+            {
+                "subject": subject,
+                "claims": [{"text": text, "sources": refs} for text, *refs in claims],
+            }
+            for subject, *claims in conflicts
+        ],
+    }
+    path = wiki / "_meta" / "pages" / f"{topic}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"topic": topic, "content": content}), encoding="utf-8")
+    return path

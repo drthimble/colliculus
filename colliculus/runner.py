@@ -1,7 +1,7 @@
 """The run: what is due, in which order, one at a time. First what is deleted in Spine is forgotten,
 then the answers bring their follow-up questions, then the whole history is searched for recurring
-questions, the new chats are read and the text on the user's taste is cared for. Each way stands for
-itself: one that fails stops no other."""
+questions, the new chats are read, the contradictions of the chosen wikis are judged, and the text on
+the user's taste is cared for. Each way stands for itself: one that fails stops no other."""
 
 from __future__ import annotations
 
@@ -15,14 +15,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from colliculus.chats import Chat, WikiRead, read_wiki
-from colliculus.config import Config
+from colliculus.config import Config, ConfigError
+from colliculus.contradictions import Conflict, find_contradictions, sync
 from colliculus.followup import follow_up
 from colliculus.llm import LLMCallError, LLMTally, Model
 from colliculus.material import Outcome
 from colliculus.news import read_news
 from colliculus.recurring import SCANNED, find_recurring
-from colliculus.spine import LLMConfig, Spine, read_spine
-from colliculus.store import Store
+from colliculus.spine import LLMConfig, Spine, SpineError, read_spine
+from colliculus.store import HOME, Store
 from colliculus.taste import care, read_taste
 
 log = logging.getLogger(__name__)
@@ -80,9 +81,31 @@ class Runner:
     def chats(self) -> tuple[Chat, ...]:
         return self.wiki().chats
 
+    def lists(self) -> list[str]:
+        """The lists of questions there are: the home wiki's and one per wiki read for
+        contradictions."""
+        try:
+            chosen = self._chosen(self.spine())
+        except (SpineError, ConfigError):
+            chosen = {}
+        return [HOME, *chosen]
+
+    def _chosen(self, spine: Spine) -> dict[str, Path]:
+        """The wikis to read for contradictions; one Spine no longer has is passed over."""
+        names = self.config().contradictions
+        return {name: spine.wikis[name] for name in names if name in spine.wikis}
+
     def due(self, now: datetime) -> set[str]:
-        """What waits for a run: "answers", "recurring", "news"."""
-        return self._due(self._look(now), now)
+        """What waits for a run: "answers", "recurring", "news", "contradictions"."""
+        due = self._due(self._look(now), now)
+        return due | {"contradictions"} if self._unjudged(self.spine()) else due
+
+    def _unjudged(self, spine: Spine) -> dict[str, list[Conflict]]:
+        """The contradictions nobody judged yet, by wiki; those gone from their page are forgotten."""
+        found = {
+            name: sync(self.store, name, folder) for name, folder in self._chosen(spine).items()
+        }
+        return {name: conflicts for name, conflicts in found.items() if conflicts}
 
     def ready(self, now: datetime) -> bool:
         """Whether the last failure is long enough ago to try again: the longer it goes on, the
@@ -197,9 +220,17 @@ class Runner:
         if "news" in due:
             news = way("news", lambda: read_news(self.store, model, wiki.chats, now=at, **texts))
         read = before - len(self.store.waiting())
+        unjudged: dict[str, list[Conflict]] = {}
+        opened = way("contradictions", lambda: unjudged.update(self._unjudged(spine)) or Outcome())
+        for name, conflicts in unjudged.items():
+
+            def judge(name: str = name, conflicts: list[Conflict] = conflicts) -> Outcome:
+                return find_contradictions(self.store, model, name, conflicts, now=at, **texts)
+
+            opened.new += way("contradictions", judge).new
         way("taste", lambda: self._care(model, spine, tally))
         report = Report(
-            new=settled.new + found.new + news.new,
+            new=settled.new + found.new + news.new + opened.new,
             again=found.again + news.again,
             answers=settled.again,
             chats=read,

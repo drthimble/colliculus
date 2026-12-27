@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from colliculus.chats import Chat
 from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.material import Outcome, fenced, in_parts, number, packets
-from colliculus.store import RECURRING_DAYS, Question, Store, clean_id
+from colliculus.store import HOME, RECURRING_DAYS, Question, Store, clean_id
 from colliculus.taste import Taste
 
 PACKET = 50_000  # characters of chats in one call
@@ -60,7 +60,7 @@ def find_recurring(
     seen: set[str] = set()  # the ids shown in the call under way
 
     def ask(packet: list[tuple[int, str]]) -> Reply:
-        known = store.questions()
+        known = store.questions(wiki=HOME)
         seen.clear()
         seen.update(question.id for question in known)
         system = load_prompt("recurring", language=language, **likes().for_prompt)
@@ -107,7 +107,7 @@ def _take(
     if not text or not chats or likes.forbids(text):
         return
     questions, id = (
-        store.questions(),
+        store.questions(wiki=HOME),
         clean_id(found.id.strip("[] ")) if found.id.strip("[] ") else "",
     )
     if id in seen and all(question.id != id for question in questions):

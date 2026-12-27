@@ -51,6 +51,9 @@ ignore = [
     "BLE001",  # `except Exception` stands only at boundaries (one way of a run), each commented
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["colliculus", "wiki", "fakes"]  # the helpers of tests/ are found by pytest's pythonpath
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
     "RUF059",  # fixtures hand out tuples: a test unpacks what it does not use

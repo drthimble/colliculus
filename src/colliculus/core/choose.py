@@ -32,7 +32,8 @@ def ranked(questions: Sequence[Question], active: Mapping[str, int], today: str)
         days = question.asked_days
         moved = days[-1] if days and question.parent is None else question.created[:10]
         age = max((date.fromisoformat(today) - date.fromisoformat(moved)).days, 0)
-        return min(len(days), 6) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
+        asked = len(days) or 2 * (question.parent is not None)  # a follow-up comes from a talk with the user
+        return min(asked, 6) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
 
     shown = [q for q in questions if q.hidden_until is None or q.hidden_until <= today]
     fresh = [q for q in shown if (q.offered_at or "")[:10] != today]

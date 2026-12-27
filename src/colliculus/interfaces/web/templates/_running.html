@@ -1,0 +1,2 @@
+{# The panel of a search under way; it asks again every few seconds and is replaced as a whole. #}
+<div class="note" role="status" hx-get="/run" hx-trigger="every 3s" hx-swap="outerHTML"><div class="t">{{ t("run.running") }}</div><p>{{ t("run.running_hint") }}</p></div>

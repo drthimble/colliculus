@@ -105,3 +105,11 @@ def test_an_extra_body_of_its_own_is_left_as_it_is(tmp_path):
 def test_nothing_is_left_of_a_block_that_only_turned_thinking_off(tmp_path):
     text = HOME + ENRICH.replace("{ a = 1 }", "{ chat_template_kwargs = { enable_thinking = false } }")
     assert read_spine(config_of(tmp_path, text), {}).llm.extra_body == {}
+
+
+def test_spines_key_never_goes_to_another_address(tmp_path):
+    text = HOME + ENRICH + 'api_key_env = "LLM_KEY"\n'
+    config = config_of(tmp_path, text, own='[llm]\nbase_url = "http://other.test/v1"\n')
+    assert read_spine(config, {"LLM_KEY": "spines"}).llm.api_key is None
+    config = config_of(tmp_path, text, own='[llm]\nmodel = "bigger"\n')
+    assert read_spine(config, {"LLM_KEY": "spines"}).llm.api_key == "spines"

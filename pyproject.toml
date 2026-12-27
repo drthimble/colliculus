@@ -56,6 +56,7 @@ ignore = [
 known-first-party = ["colliculus", "wiki", "fakes"]  # the helpers of tests/ are found by pytest's pythonpath
 
 [tool.ruff.lint.per-file-ignores]
+"icon/**" = ["C408"]  # copied from Dr.Thimble
 "tests/**" = [
     "RUF059",  # fixtures hand out tuples: a test unpacks what it does not use
 ]

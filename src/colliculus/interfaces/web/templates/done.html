@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_head, note %}
+{% from "_question.html" import follows, chats %}
+{% block title %}{{ t("done.title") }}{% endblock %}
+{% block head %}{{ page_head(t("done.title"), sub=t("done.sub")) }}{% endblock %}
+{% block main %}
+{% for q in questions %}
+<article class="card question" data-question="{{ q.id }}">
+  <h3>{{ q.text }}</h3>
+  {{ follows(q, parents) }}
+  {% for answer in q.answers %}<p>{{ answer.text }} <span class="hint">{{ answer.date | day }}</span></p>{% endfor %}
+  {% if followups[q.id] %}<p class="hint">{{ t("done.followups") }}</p><ul class="chats">{% for next in followups[q.id] %}<li>{{ next.text }}</li>{% endfor %}</ul>{% endif %}
+  {{ chats(q) }}
+  <div class="actions"><form method="post" action="/done/{{ q.id }}/delete"><button class="btn plain small" type="submit">{{ t("done.delete") }}</button></form></div>
+</article>
+{% else %}{{ note("info", t("done.empty")) }}
+{% endfor %}
+{% endblock %}

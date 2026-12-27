@@ -1,4 +1,4 @@
-"""colli: run."""
+"""colli: app | run."""
 
 from __future__ import annotations
 
@@ -26,10 +26,26 @@ SHOWN = 20
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="colli", description="Colliculus: the questions worth asking")
     commands = parser.add_subparsers(dest="command", required=True)
+    app = commands.add_parser("app", help="run the local app: its pages and /mcp")
+    app.add_argument("--config", metavar="PATH", help="the colliculus.toml of the instance; its folder is the instance")
+    app.add_argument("--include", metavar="PATH", help="the spine.toml to read; it is entered in the config file")
+    exclusive = app.add_mutually_exclusive_group()
+    exclusive.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    exclusive.add_argument("--quit", action="store_true", help="stop the running app and wait until it has stopped")
+    exclusive.add_argument(
+        "--url", action="store_true", help="print the start URL of the running app (exit code 1 when none runs)"
+    )
     run = commands.add_parser("run", help="look for questions once, now, and print the first ones")
     run.add_argument("--config", metavar="PATH", help="the colliculus.toml of the instance; its folder is the instance")
     run.add_argument("--dry", action="store_true", help="work on a copy and change nothing")
     args = parser.parse_args(argv)
+    if args.command == "app":
+        from colliculus.app import launcher
+
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+        for noisy in ("httpx2", "httpcore2", "mcp", "fastmcp"):
+            logging.getLogger(noisy).setLevel(logging.WARNING)
+        return launcher.main(args.config, args.include, browser=not args.no_browser, quit=args.quit, url=args.url)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
     try:
         return _run(args.config, dry=args.dry)

@@ -226,20 +226,19 @@ class Store:
 
     # --- answers ---
 
-    def answer(self, id: str, text: str, now: str, followups: Sequence[str] = ()) -> bool:
-        """Note what came out of a talk. With `followups` (questions that came up in it) the answer is settled at once,
-        else it waits for the run (pending). False: the question is gone or done."""
+    def answer(self, id: str, text: str, now: str, followups: Sequence[str] = ()) -> list[str] | None:
+        """Note what came out of a talk. With `followups` (questions that came up in it) the answer is settled at once
+        and their ids are returned, else it waits for the run (pending). None: the question is gone or done."""
         with self.transaction():
             question = self.get(id)
             if question is None or question.state != "open":
-                return False
+                return None
             answer = self._con.execute(
                 "INSERT INTO answer (question, date, text, result, handled) VALUES (?, ?, ?, '', 0)",
                 (question.id, now, text),
             ).lastrowid
-            if wanted := [(followup.strip(), question.about) for followup in followups if followup.strip()]:
-                self.settle(answer, text, wanted, now)
-            return True
+            wanted = [(clean, question.about) for text_ in followups if (clean := " ".join(text_.split()))]
+            return self.settle(answer, text, wanted, now) if wanted else []
 
     def pending(self) -> list[tuple[Question, Answer]]:
         """The answers whose follow-up questions nobody thought about yet, oldest first."""

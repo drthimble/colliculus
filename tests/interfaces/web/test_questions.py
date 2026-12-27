@@ -1,0 +1,158 @@
+import html
+import re
+from datetime import date, timedelta
+
+import pytest
+
+from colliculus.core.taste import read_taste
+
+NOW = "2026-05-10T10:00:00+02:00"
+
+
+def add(state, text, *numbers, about="drilling"):
+    chats = [chat for chat in state.runner.chats() if int(chat.chat_id[2:]) in numbers]
+    return state.runner.store.add(text, about, chats, now=NOW)
+
+
+def shown(page):
+    return [html.unescape(text) for text in re.findall(r'data-question="[^"]+">\s*<h3>([^<]*)</h3>', page)]
+
+
+async def test_the_questions_in_their_order_with_how_often_and_what_came_out(web, page):
+    state, _ = web
+    add(state, "Once?", 4)
+    often = add(state, "Often?", 1, 2, 3, 4)
+    state.runner.store.answer(often, "The old one is fine.", NOW, followups=("Which bits?",))
+    state.runner.store.later(often, "2026-01-01")  # its rhythm has brought it back
+    text = await page("/questions", "de")
+    assert shown(text) == ["Often?", "Which bits?", "Once?"]
+    assert "an 4 Tagen gefragt, zuletzt am 1. April 2026" in text and "einmal gefragt, am 1. April 2026" in text
+    assert "Zuletzt herausgekommen, am 10. Mai 2026: The old one is fine." in text
+    assert "Folgt aus: Often?" in text
+    assert "Chat 1" in text and "1. Januar 2026" in text
+
+
+async def test_only_the_first_ten_and_the_rest_without_a_number(web, page):
+    state, _ = web
+    for n in range(13):
+        add(state, f"Question {n}?", 1)
+    text = await page("/questions")
+    assert len(shown(text)) == 10 and "Show all" in text and "13" not in re.sub(r"<[^>]*>|Question 1\d\?", "", text)
+    assert len(shown(await page("/questions?all=1"))) == 13
+
+
+async def test_a_sentence_for_the_agent_instead_of_a_field_for_an_answer(web, page):
+    state, _ = web
+    id = add(state, "Once?", 1)
+    text = await page("/questions", "de")
+    assert f"Lass uns über die Frage {id} aus Colliculus sprechen." in text
+    assert f'data-copy="talk-{id}"' in text and "<textarea" not in text
+
+
+@pytest.mark.parametrize("mark", ["later", "delete", "never"])
+async def test_putting_a_question_off_or_away(web, page, post, mark):
+    state, client = web
+    id = add(state, "Once?", 1)
+    response = await post(client, f"/questions/{id}", {"state": mark})
+    assert response.status_code == 303 and response.headers["location"] == f"/questions?said={mark}"
+    assert shown(await page(response.headers["location"])) == []
+    question = state.runner.store.get(id)
+    if mark == "later":
+        assert question.hidden_until == (date.today() + timedelta(days=14)).isoformat()
+    else:
+        assert question is None
+    assert read_taste(state.runner.taste).never == (("Once?",) if mark == "never" else ())
+    assert [r[1] for r in state.runner.store.reactions()] == [mark]
+
+
+async def test_a_question_put_off_can_be_offered_again(web, page, post):
+    state, client = web
+    id = add(state, "Once?", 1)
+    await post(client, f"/questions/{id}", {"state": "later"})
+    assert "Offer again" in await page("/questions")
+    await post(client, f"/questions/{id}/show")
+    assert shown(await page("/questions")) == ["Once?"]
+
+
+async def test_a_question_that_is_gone_and_a_state_that_is_none(web, page, post):
+    state, client = web
+    id = add(state, "Once?", 1)
+    state.runner.store.delete(id)
+    response = await post(client, f"/questions/{id}", {"state": "later"})
+    assert response.headers["location"] == "/questions?said=gone"
+    assert "gone already" in await page("/questions?said=gone")
+    assert (await post(client, f"/questions/{id}", {"state": "x"})).status_code == 400
+    assert "nonsense" not in await page("/questions?said=nonsense")
+
+
+async def test_text_is_never_markup(web, page, post):
+    state, _ = web
+    evil = "<script>alert(1)</script>"
+    id = add(state, evil, 1, about=evil)
+    state.runner.store.answer(id, evil, NOW, followups=(evil + "?",))
+    for path in ("/questions", "/done"):
+        assert "<script>alert" not in await page(path)
+
+
+async def test_an_empty_list(web, page):
+    text = await page("/questions", "de")
+    assert "Gerade keine offene Frage." in text
+
+
+async def test_what_spine_lacks_is_said_with_a_way_to_mend_it(web, page):
+    state, _ = web
+    (state.instance.home.parent / "spine.toml").write_text("", encoding="utf-8")
+    text = await page("/questions", "de")
+    assert "Spine hat noch kein Home-Wiki." in text and 'href="/settings"' in text
+    state.instance.config_path.write_text("later_days = 0", encoding="utf-8")
+    assert "enthält einen Fehler" in await page("/questions", "de")
+
+
+async def test_chats_without_the_section_are_said(web, page):
+    state, _ = web
+    for file in (state.instance.home.parent / "home").glob("chats/*/*.md"):
+        file.write_text(file.read_text(encoding="utf-8").replace("## Fragen des Nutzers", "## X"), encoding="utf-8")
+    assert "summarize your chats once more" in await page("/questions")
+
+
+async def test_search_now(web, page, post):
+    state, client = web
+    assert "Search now" in await page("/questions")
+    assert (await post(client, "/run")).headers["location"] == "/questions"
+    assert state.worker.busy
+    text = await page("/questions")
+    assert "Searching" in text and 'hx-get="/run"' in text and 'action="/run"' not in text
+    assert (await post(client, "/run")).headers["location"] == "/questions?said=busy"
+
+
+async def test_the_panel_loads_the_page_anew_once_the_search_is_over(web, page):
+    state, client = web
+    state.worker.ask()
+    waiting = await client.get("/run")
+    assert waiting.status_code == 200 and "HX-Refresh" not in waiting.headers
+    state.worker._wanted = False
+    assert (await client.get("/run")).headers["HX-Refresh"] == "true"
+
+
+async def test_the_last_search_and_its_failures(web, page):
+    state, _ = web
+    state.runner.store.set_meta(
+        "last_run",
+        '{"at": "2026-05-10T10:00:00+02:00", "report": {"new": 2, "again": 1, "answers": 0, "chats": 7,'
+        ' "tokens_in": 1, "tokens_out": 1, "errors": ["the language model cannot be reached"]}}',
+    )
+    text = await page("/questions")
+    assert "2 new, 1 asked again, 7 chats read" in text and "cannot be reached" in text
+
+
+async def test_settled_questions_with_what_came_out_and_what_followed(web, page, post):
+    state, client = web
+    assert "Nothing settled yet." in await page("/done")
+    id = add(state, "Which heater?", 1)
+    state.runner.store.answer(id, "Only for lemons.", NOW, followups=("Frost-free?",))
+    text = await page("/done")
+    assert shown(text) == ["Which heater?"]
+    assert "Only for lemons." in text and "10 May 2026" in text and "Frost-free?" in text
+    assert (await post(client, f"/done/{id}/delete")).headers["location"] == "/done"
+    assert state.runner.store.get(id) is None and state.runner.store.reactions() == []
+    assert shown(await page("/questions")) == ["Frost-free?"]

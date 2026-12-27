@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_head, note, card %}
+{% block title %}{{ t("settings.title") }}{% endblock %}
+{% block head %}{{ page_head(t("settings.title"), sub=t("settings.sub", path=path)) }}{% endblock %}
+{% block main %}
+{% if broken %}{{ note("warn", t("trouble.config"), broken) }}
+{% else %}
+{% if failed %}{{ note("warn", t("settings.error", error=failed), alert=true) }}
+{% elif said in ("saved", "restart") %}{{ note("ok", t("settings.saved"), t("settings.restart") if said == "restart" else none) }}{% endif %}
+<form method="post" action="/settings" class="stack">
+{% call card(t("settings.spine.title")) %}
+<div class="row form"><fieldset><label class="field wide">{{ t("settings.spine.include") }}<input type="text" name="include" value="{{ values.include }}"></label></fieldset></div>
+<div class="help"><p>{{ t("settings.spine.hint") }}</p>
+{% if not check.trouble %}<p>{{ t("settings.spine.ok", home=check.home, chats=check.chats, noted=check.noted, model=check.model) }}</p>{% endif %}</div>
+{% if check.trouble %}{{ note("warn", text=t("trouble." ~ check.trouble), inset=true) }}{% endif %}
+{% endcall %}
+{% call card(t("settings.questions.title")) %}
+<div class="row form"><fieldset>{% for key in settings %}<label class="field">{{ t("settings.questions." ~ key) }}<input type="number" name="{{ key }}" min="1" value="{{ values[key] }}"></label>{% endfor %}</fieldset></div>
+{% endcall %}
+{% call card(t("settings.server.title")) %}
+<div class="row form"><fieldset>
+<label class="field">{{ t("settings.server.host") }}<select name="host">
+<option value="127.0.0.1"{% if values.host != "0.0.0.0" %} selected{% endif %}>{{ t("settings.server.local") }}</option>
+<option value="0.0.0.0"{% if values.host == "0.0.0.0" %} selected{% endif %}>{{ t("settings.server.everywhere") }}</option></select></label>
+<label class="field">{{ t("settings.server.port") }}<input type="number" name="port" min="1" max="65535" value="{{ values.port }}"></label></fieldset></div>
+<div class="help"><p>{{ t("settings.server.hint") }}</p></div>
+{% endcall %}
+{% call card(t("settings.llm.title")) %}
+<div class="row form"><fieldset>
+<label class="field check"><input type="checkbox" name="thinking" value="1"{% if values.thinking %} checked{% endif %}>{{ t("settings.llm.thinking") }}</label><span class="hint wide">{{ t("settings.llm.thinking_hint") }}</span>
+<label class="field grow">{{ t("settings.llm.base_url") }}<input type="text" name="base_url" value="{{ values.base_url }}"></label>
+<label class="field grow">{{ t("settings.llm.model") }}<input type="text" name="model" value="{{ values.model }}"></label>
+<label class="field grow">{{ t("settings.llm.key") }}<input type="password" name="key" value="" autocomplete="off"></label>
+{% if key_set %}<label class="field check"><input type="checkbox" name="key_drop" value="1">{{ t("settings.llm.key_drop") }}</label><span class="hint wide">{{ t("settings.llm.key_set") }}</span>{% endif %}
+</fieldset></div>
+<div class="help"><p>{{ t("settings.llm.hint") }}</p></div>
+{% endcall %}
+<div class="actions"><button class="btn primary" type="submit">{{ t("settings.save") }}</button></div>
+</form>
+{% endif %}
+{% endblock %}

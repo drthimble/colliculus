@@ -1,0 +1,91 @@
+import html
+import stat
+
+from colliculus.core.config import load_config
+
+FIELDS = {
+    "later_days": "14", "recurring_every_weeks": "4", "recurring_months": "12", "thinking": "1", "host": "127.0.0.1",
+    "port": "8750", "base_url": "", "model": "", "key": "",
+}  # fmt: skip
+
+
+def data(state, **changes):
+    return {**FIELDS, "include": str(state.instance.home.parent / "spine.toml"), **changes}
+
+
+async def test_what_comes_from_spine_is_checked_and_shown(web, page):
+    state, _ = web
+    text = html.unescape(await page("/settings"))
+    assert "4 chats, 4 of them with your questions" in text and "m-1" in text
+    (state.instance.home.parent / "spine.toml").write_text("", encoding="utf-8")
+    assert "Spine has no home wiki yet" in await page("/settings")
+
+
+async def test_saving_keeps_comments_and_leaves_defaults_out(web, page, post):
+    state, client = web
+    await page("/settings")
+    path = state.instance.config_path
+    path.write_text("# mine\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+    response = await post(client, "/settings", data(state, later_days="7"))
+    assert response.status_code == 303 and "Saved." in await page(response.headers["location"])
+    text = path.read_text(encoding="utf-8")
+    assert "# mine" in text and "recurring_months" not in text and "[llm]" not in text
+    assert load_config(path).later_days == 7
+
+
+async def test_a_wrong_number_changes_nothing_and_keeps_what_was_typed(web, page, post):
+    state, client = web
+    await page("/settings")
+    before = state.instance.config_path.read_text(encoding="utf-8")
+    for changes in ({"later_days": "0"}, {"later_days": "x"}, {"port": "99999"}, {"host": "1.2.3.4"}):
+        response = await post(client, "/settings", data(state, recurring_months="7", **changes))
+        assert response.status_code == 422 and "Not saved" in response.text and 'value="7"' in response.text
+    assert state.instance.config_path.read_text(encoding="utf-8") == before
+
+
+async def test_address_and_port_hold_from_the_next_start(web, page, post):
+    state, client = web
+    await page("/settings")
+    response = await post(client, "/settings", data(state, port="8751", host="0.0.0.0"))
+    assert "hold from the next start on" in await page(response.headers["location"])
+    config = load_config(state.instance.config_path)
+    assert (config.port, config.host) == (8751, "0.0.0.0")
+    response = await post(client, "/settings", data(state, port="8751", host="0.0.0.0", later_days="3"))
+    assert "hold from the next start on" not in await page(response.headers["location"])
+
+
+async def test_a_model_of_ones_own(web, page, post):
+    state, client = web
+    await page("/settings")
+    own = {"base_url": "http://own.test/v1", "model": "big", "key": "s3cret"}
+    await post(client, "/settings", data(state, **own))
+    key = state.instance.secrets_dir / "llm.key"
+    assert key.read_text(encoding="utf-8").strip() == "s3cret" and stat.S_IMODE(key.stat().st_mode) == 0o600
+    llm = state.runner.spine().llm
+    assert (llm.base_url, llm.model, llm.api_key) == ("http://own.test/v1", "big", "s3cret")
+    text = await page("/settings")
+    assert "s3cret" not in text and "A key is stored" in text
+    await post(client, "/settings", data(state, **{**own, "key": ""}))
+    assert state.runner.spine().llm.api_key == "s3cret"
+    await post(client, "/settings", data(state, **{**own, "key": "", "key_drop": "1"}))
+    assert state.runner.spine().llm.api_key is None and not key.exists()
+    await post(client, "/settings", data(state))
+    assert state.runner.spine().llm.model == "m-1"
+
+
+async def test_thinking_can_be_turned_off(web, page, post):
+    state, client = web
+    await page("/settings")
+    without = data(state)
+    del without["thinking"]
+    await post(client, "/settings", without)
+    assert load_config(state.instance.config_path).thinking is False
+    await post(client, "/settings", data(state))
+    assert "thinking =" not in state.instance.config_path.read_text(encoding="utf-8")
+
+
+async def test_a_file_in_error_says_where_and_offers_no_form(web, page):
+    state, _ = web
+    state.instance.config_path.write_text("later_days = 0\n", encoding="utf-8")
+    text = await page("/settings")
+    assert "later_days: must be a whole number from 1" in text and 'action="/settings"' not in text

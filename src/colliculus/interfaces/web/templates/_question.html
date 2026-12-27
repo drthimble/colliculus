@@ -1,0 +1,10 @@
+{# What an open and a settled question share: where it comes from. #}
+{% macro follows(question, parents) -%}
+{% if question.parent and parents[question.parent] %}<p class="from">{{ t("questions.item.follows", question=parents[question.parent]) }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro chats(question) -%}
+{% if question.evidence %}<details class="more"><summary>{{ t("questions.item.chats") }}</summary>
+<ul class="chats">{% for chat in question.evidence | reverse %}<li>{{ chat.title or chat.chat_id }} <span class="hint">{{ chat.date | day }}</span></li>{% endfor %}</ul>
+</details>{% endif %}
+{%- endmacro %}

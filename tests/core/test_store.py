@@ -58,7 +58,7 @@ def test_asking_again_adds_the_chat_once_and_keeps_the_text(store):
 
 def test_an_answered_question_is_done_and_its_followups_take_its_place(store):
     id = store.add("Which heater?", "greenhouse", [chat(1)], now=NOW)
-    assert store.answer(id, "only for lemons", NOW) is True
+    assert store.answer(id, "only for lemons", NOW) == []
     (pending,) = store.pending()
     assert (pending[0].id, pending[1].text) == (id, "only for lemons")
     ids = store.settle(pending[1].id, "Only lemons.", [("Frost-free?", "lemons"), ("Keep it?", "effort")], NOW)
@@ -71,9 +71,10 @@ def test_an_answered_question_is_done_and_its_followups_take_its_place(store):
 
 def test_followups_from_the_talk_become_questions_at_once(store):
     id = store.add("Which heater?", "greenhouse", [chat(1)], now=NOW)
-    assert store.answer(id, "only for lemons", NOW, followups=("Frost-free?", " ")) is True
+    ids = store.answer(id, "only for lemons", NOW, followups=("Frost-free?", " "))
     assert store.pending() == []
     (followup,) = store.questions()
+    assert ids == [followup.id]
     assert (followup.text, followup.about, followup.parent) == ("Frost-free?", "greenhouse", id)
     assert store.get(id).answers[0].result == "only for lemons"
 
@@ -126,7 +127,7 @@ def test_a_result_for_a_deleted_question_changes_nothing(store):
     store.delete(id)
     assert store.ask_again(id, [chat(2)]) is False
     assert store.settle(answer, "x", [("b?", "")], NOW) == []
-    assert store.answer(id, "x", NOW) is False
+    assert store.answer(id, "x", NOW) is None
     assert store.later(id, "2026-10-01") is False
     assert store.questions() == []
 

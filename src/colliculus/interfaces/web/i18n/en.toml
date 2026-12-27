@@ -1,0 +1,184 @@
+# The pages' texts in English, the reference: de.toml has the same keys, placeholders ({name}) and plural forms. A text
+# is plain text; only a key ending in _html may carry markup.
+
+[base]
+local = "local"
+quit = "Quit"
+quit_hint = "Quits Colliculus: the pages and /mcp for your agents."
+language = "Language"
+fold = "Collapse sidebar"
+unfold = "Expand sidebar"
+
+[base.nav]
+questions = "Questions"
+done = "Settled"
+taste = "What you like"
+connect = "Connect"
+settings = "Settings"
+
+[ui]
+more = "More about this"
+copy = "Copy"
+copied = "Copied"
+
+[format]
+weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+long_date = "{weekday}, {month} {day}"
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+time = "{day} {month} {year}, {hhmm}"
+day = "{day} {month} {year}"
+
+[locked]
+title = "Locked"
+heading = "Please open Colliculus"
+text = "This tab does not belong to the running app. Start it with colli app, or open the address that colli app --url prints."
+
+[bye]
+title = "Goodbye"
+heading = "Colliculus has quit"
+text = "You can close this tab. Your questions are kept."
+
+[forbidden]
+title = "Refused"
+heading = "Refused"
+text = "Open the app with colli app."
+
+[forbidden.reasons]
+host = "The request names another host name than the app's."
+origin = "The request did not come from a page of the app."
+key = "The key in the address does not match this app."
+
+# What keeps the app from working, on the page Questions: a SpineError's code, or "config".
+[trouble]
+title = "Something is missing"
+settings = "Open the settings"
+no_include = "Colliculus does not know your Spine yet. Name its spine.toml in the settings."
+unreadable = "The spine.toml cannot be read. Check the path in the settings, or the file itself."
+no_home_wiki = "Spine has no home wiki yet. Set one up in Spine under Settings, Wiki."
+home_missing = "The folder of Spine's home wiki does not exist. Let Spine run once, or check the path in spine.toml."
+no_enrich = "Spine has no language model. Set one up in Spine, or name one of your own in the settings."
+no_key = "The key of the language model cannot be read. Check it in Spine, or in the settings here."
+config = "Your colliculus.toml has an error. The settings say where."
+
+[questions]
+title = "Questions"
+sub = "The most fitting ones first. You talk about them with your agent."
+empty = "No open question right now."
+empty_hint = "Colliculus reads the summaries Spine writes. New questions come with new chats."
+unsummarized = "Spine has to summarize your chats once more first: they lack the section “User questions”, which newer versions of Spine write."
+all = "Show all"
+fewer = "Show the first ones only"
+gone = "This question was gone already."
+marked_later = "Put off. It comes back in some days."
+marked_delete = "Deleted."
+marked_never = "Deleted, and never to be asked again. The list is under “What you like”."
+hidden = "Put off"
+until = "until {day}"
+show_again = "Offer again"
+
+[questions.asked]
+one = "asked once, on {last}"
+other = "asked on {count} days, last on {last}"
+
+[questions.item]
+follows = "Follows from: {question}"
+result = "What came out last, on {day}: {result}"
+chats = "Where it comes from"
+talk = "Talk about it"
+talk_hint = "Copies a sentence for your agent."
+sentence = "Let us talk about question {id} from Colliculus."
+later = "Later"
+delete = "Delete"
+never = "Never again"
+never_hint = "Deletes it and notes it down, so that it is never asked again."
+
+[run]
+now = "Search now"
+running = "Searching …"
+running_hint = "The first search reads all your chats and may take an hour. You can close this page."
+last = "Last search: {time}"
+found = "{new} new, {again} asked again, {chats} chats read"
+failed = "Not everything went well: {errors}"
+busy = "A search is under way already."
+
+[done]
+title = "Settled"
+sub = "What you talked about, and what came out."
+empty = "Nothing settled yet."
+followups = "It led to"
+delete = "Remove"
+
+[taste]
+title = "What you like"
+sub = "Every search and your agent read this. Change it whenever you want."
+mine = "From you"
+mine_hint = "In your own words: what you like to talk about, and what not. Only you write here."
+ai = "From the AI"
+ai_hint = "The language model keeps this from how you react to questions. You may correct it."
+never = "Never again"
+never_hint = "One question per line. A line you take out may be asked again."
+save = "Save"
+saved = "Saved."
+conflict = "The text changed while you were editing. Below is yours; this is the one stored now:"
+conflict_hint = "Save again to replace it."
+
+[connect]
+title = "Connect"
+sub = "Give your agent the questions."
+token = "Token"
+token_hint = "One token for all your agents. Whoever has it can read and change your questions."
+show = "Show the token and the snippets"
+renew = "Make a new token"
+renew_hint = "Locks every agent out that has the old one."
+renewed = "New token made. The old one no longer works: put the new one into every agent."
+everywhere = "An agent in a container or on another computer uses this computer's address instead of 127.0.0.1."
+only_local = "Only agents on this computer reach it. For a container or another computer choose “all addresses” in the settings."
+claude_code = "Claude Code"
+claude_code_hint = "Once in a terminal:"
+claude_desktop = "Claude Desktop"
+claude_desktop_hint = "Into claude_desktop_config.json (Settings, Developer, Edit Config); then quit and start Claude. Needs Node.js."
+hermes = "Hermes"
+hermes_hint = "Into config.yaml, and the token into .env:"
+other = "Any other agent"
+other_hint = "Address and header:"
+notes = "What the agent can do"
+notes_text = "It takes questions, looks into your notes and asks you, says what came out, and puts questions off or away. It needs access to your wikis or your memory as well, for instance through Thalamus."
+
+[settings]
+title = "Settings"
+sub = "Kept in {path}"
+save = "Save"
+saved = "Saved."
+restart = "Address and port hold from the next start on."
+error = "Not saved: {error}"
+
+[settings.spine]
+title = "Spine"
+include = "Path of the spine.toml"
+hint = "From there come your home wiki and the language model. Colliculus only reads."
+ok = "Home wiki: {home}. {chats} chats, {noted} of them with your questions. Language model: {model}."
+
+[settings.questions]
+title = "Questions"
+later_days = "“Later” means (days)"
+recurring_every_weeks = "Search for recurring questions every (weeks)"
+recurring_months = "and look back (months)"
+
+[settings.server]
+title = "Address"
+host = "Reachable from"
+local = "this computer only"
+everywhere = "all addresses (containers, other computers)"
+port = "Port"
+hint = "Agents reach /mcp there. The pages open on this computer only, either way."
+
+[settings.llm]
+title = "Language model"
+hint = "Leave empty to use Spine's."
+base_url = "Address"
+model = "Model"
+key = "Key"
+key_set = "A key is stored. Leave empty to keep it."
+key_drop = "Remove the stored key"
+thinking = "Let the model think"
+thinking_hint = "Finds clearly more questions, but takes longer."

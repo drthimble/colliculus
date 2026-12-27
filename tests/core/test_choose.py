@@ -37,6 +37,15 @@ def test_a_followup_is_as_fresh_as_the_day_it_was_made():
     assert ids(ranked([question("old", ("2026-01-01",)), follow], {}, TODAY)) == ["follow", "old"]
 
 
+def test_a_followup_counts_as_much_as_a_question_asked_twice():
+    follow = question("follow", (TODAY,), parent="q-old1", evidence=())
+    assert ids(ranked([question("once", (TODAY,)), follow, question("thrice", ("2026-09-08", "2026-09-09", TODAY))], {}, TODAY)) == [
+        "thrice",
+        "follow",
+        "once",
+    ]
+
+
 def test_hidden_ones_are_left_out_and_just_offered_ones_come_last():
     now = "2026-09-10T09:00:00+02:00"
     asked = [

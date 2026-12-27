@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_ui.html" import page_head, note, card %}
+{% block title %}{{ t("taste.title") }}{% endblock %}
+{% block head %}{{ page_head(t("taste.title"), sub=t("taste.sub")) }}{% endblock %}
+{% block main %}
+{% if saved %}{{ note("ok", t("taste.saved")) }}{% endif %}
+{% for name in ("mine", "ai", "never") %}
+{% call card(t("taste." ~ name), id=name) %}
+<form class="plain" method="post" action="/taste/{{ name }}">
+  <input type="hidden" name="seen" value="{{ marks[name] }}">
+  <p class="hint" id="{{ name }}-hint">{{ t("taste." ~ name ~ "_hint") }}</p>
+  {% if name in typed %}{% call note("warn", t("taste.conflict"), alert=true) %}<div class="stored">{{ texts[name] }}</div><p>{{ t("taste.conflict_hint") }}</p>{% endcall %}{% endif %}
+  <textarea name="text" aria-label="{{ t('taste.' ~ name) }}" aria-describedby="{{ name }}-hint">{{ typed[name] if name in typed else texts[name] }}</textarea>
+  <div class="actions"><button class="btn primary" type="submit">{{ t("taste.save") }}</button></div>
+</form>
+{% endcall %}
+{% endfor %}
+{% endblock %}

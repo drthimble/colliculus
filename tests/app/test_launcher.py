@@ -1,0 +1,294 @@
+"""colliculus.app.launcher: `colli app` takes the instance's lock, serves the pages and /mcp on one port of 127.0.0.1,
+hands over to an app of the instance that runs already, and stops one (--quit) or names its start URL (--url)."""
+
+import asyncio
+import json
+import logging
+import os
+import signal
+import socket
+import threading
+
+import httpx2
+import pytest
+from fastmcp import Client
+
+from colliculus.app import instance as instance_module
+from colliculus.app import launcher
+from colliculus.app.instance import load_or_create_secret, open_instance
+from colliculus.app.launcher import PortTaken, bind_port, find_running, main, run_app, start_url, stop_running
+from colliculus.app.token import McpToken
+from colliculus.core.config import load_config
+from fakes import FakeModel
+from wiki import write_chat
+
+SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "http://llm.test"\nmodel = "m"\n'
+
+
+def config_file(tmp_path, port=8750, extra=""):
+    (tmp_path / "spine").mkdir(exist_ok=True)
+    (tmp_path / "spine/spine.toml").write_text(SPINE, encoding="utf-8")
+    write_chat(tmp_path / "spine/home", "s:1", asked=["Is drill X better?"])
+    path = tmp_path / "colliculus.toml"
+    path.write_text(f'include = "spine/spine.toml"\n{extra}[server]\nport = {port}\n', encoding="utf-8")
+    return path
+
+
+@pytest.fixture(autouse=True)
+def opened(monkeypatch):
+    """The URLs the launcher opens in the browser (none really opens)."""
+    urls = []
+    monkeypatch.setattr(launcher.webbrowser, "open", urls.append)
+    return urls
+
+
+async def wait_until(condition, task, rounds=500):
+    for _ in range(rounds):
+        if task.done():
+            task.result()
+            raise AssertionError("run_app ended early")
+        if condition():
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError("condition not met in time")
+
+
+async def started(tmp_path, *replies, interval=60.0):
+    """run_app on a free port as a task, once it serves: (instance, secret, port, task). The model gives `replies`."""
+    instance = open_instance(str(config_file(tmp_path)))
+    secret = load_or_create_secret(instance)
+    sock = socket.create_server(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    fake = FakeModel(*(replies or ({"questions": []}, {"again": [], "new": []})))
+    task = asyncio.create_task(
+        run_app(instance, secret=secret, sock=sock, browser=False, model=lambda llm: fake, interval=interval)
+    )
+    await wait_until(instance.app_json.exists, task)
+    return instance, secret, port, task
+
+
+async def stopped(instance, secret, task):
+    assert await asyncio.to_thread(stop_running, instance, secret) == "not running"  # run_app holds no lock
+    task.cancel()
+    await asyncio.wait({task})
+
+
+def test_port_taken_is_a_clear_error(tmp_path):
+    with socket.create_server(("127.0.0.1", 0)) as busy:
+        port = busy.getsockname()[1]
+        with pytest.raises(PortTaken) as exc:
+            bind_port(port)
+    assert str(exc.value) == f"port {port} is taken"
+
+
+def test_bind_port_listens_on_loopback(tmp_path):
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        free = probe.getsockname()[1]
+    with bind_port(free) as sock:
+        assert sock.getsockname() == ("127.0.0.1", free)
+        with socket.create_connection(("127.0.0.1", free), timeout=1):
+            pass  # listen() was called: the connection is accepted into the backlog
+
+
+def test_bind_port_listens_on_every_address(tmp_path):
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        free = probe.getsockname()[1]
+    with bind_port(free, "0.0.0.0") as sock:
+        assert sock.getsockname() == ("0.0.0.0", free)
+        with socket.create_connection(("127.0.0.1", free), timeout=1):
+            pass  # the launcher, Spine and the pages still reach it on 127.0.0.1
+
+
+def test_app_refuses_a_single_other_host(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(instance_module, "default_home", lambda: tmp_path / "home")
+    path = config_file(tmp_path)
+    path.write_text(path.read_text().replace("[server]\n", '[server]\nhost = "192.168.1.5"\n', 1))
+    assert main(str(path), None, browser=False) == 2
+    err = capsys.readouterr().err
+    assert "[server] host = '192.168.1.5'" in err and '"127.0.0.1"' in err and '"0.0.0.0"' in err
+
+
+def test_url_exit_1_when_not_running(tmp_path, capsys):
+    assert main(str(config_file(tmp_path)), None, url=True) == 1
+    assert capsys.readouterr().out == ""
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["colliculus.toml", "spine"]  # nothing created
+
+
+def test_url_and_quit_of_a_missing_config_exit_2(tmp_path, capsys):
+    assert main(str(tmp_path / "nope.toml"), None, url=True) == 2
+    assert main(str(tmp_path / "nope.toml"), None, quit=True) == 2
+    assert "config file not found" in capsys.readouterr().err
+
+
+def test_quit_not_running_creates_nothing(tmp_path, monkeypatch, capsys):
+    home = tmp_path / "home"
+    monkeypatch.setattr(instance_module, "default_home", lambda: home)
+    assert main(None, None, quit=True) == 0
+    assert "not running" in capsys.readouterr().out
+    assert not home.exists()
+
+
+async def test_find_running_rejects_wrong_proof(tmp_path):
+    instance = open_instance(str(config_file(tmp_path)))
+    secret = load_or_create_secret(instance)
+
+    async def answer(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        body = json.dumps({"app": "colliculus", "instance": instance.instance_id, "proof": "0" * 64}).encode()
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n")
+        writer.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(answer, "127.0.0.1", 0)
+    async with server:
+        port = server.sockets[0].getsockname()[1]
+        instance.app_json.write_text(json.dumps({"port": port, "pid": 1, "instance": instance.instance_id}))
+        assert await asyncio.to_thread(find_running, instance, secret) is None
+
+
+async def test_run_app_end_to_end(tmp_path):
+    new = {"question": "Better drill by now?", "about": "drilling", "chat": "c1"}
+    instance, secret, port, task = await started(tmp_path, {"questions": []}, {"again": [], "new": [new]})
+    try:
+        written = json.loads(instance.app_json.read_text())
+        assert written["port"] == port and written["instance"] == instance.instance_id
+        assert await asyncio.to_thread(find_running, instance, secret) == port
+        async with httpx2.AsyncClient(base_url=f"http://127.0.0.1:{port}") as web:
+            assert (await web.get(f"/start?key={secret}")).status_code == 303
+            for _ in range(200):  # the first run, by itself, in the background
+                page = await web.get("/questions")
+                if "Better drill by now?" in page.text:
+                    break
+                await asyncio.sleep(0.02)
+            assert page.status_code == 200 and "Better drill by now?" in page.text
+        token = McpToken(instance).value
+        async with Client(f"http://127.0.0.1:{port}/mcp", auth=token) as mcp:
+            answer = json.loads((await mcp.call_tool("next_questions", {})).content[0].text)
+            assert [q["question"] for q in answer["questions"]] == ["Better drill by now?"]
+        async with httpx2.AsyncClient() as wrong:
+            headers = {"Authorization": "Bearer wrong"}
+            assert (await wrong.post(f"http://127.0.0.1:{port}/mcp", json={}, headers=headers)).status_code == 401
+        lock = instance_module.try_lock(instance)  # as main does: the lock is the launcher's, not run_app's
+        assert await asyncio.to_thread(stop_running, instance, secret, timeout=0.3) == "timeout"
+        await asyncio.wait_for(task, 10)  # the /quit of stop_running ended it
+        lock.release()
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.wait({task})
+    assert not instance.app_json.exists()
+    assert await asyncio.to_thread(stop_running, instance, secret) == "not running"
+
+
+async def test_quitting_does_not_wait_for_the_language_model(tmp_path):
+    inside, go = threading.Event(), threading.Event()
+
+    def slow(system, user):
+        inside.set()
+        go.wait(20)
+        return {"questions": []}
+
+    instance, secret, port, task = await started(tmp_path, slow)
+    assert await asyncio.to_thread(inside.wait, 5)
+    task.cancel()
+    done, _ = await asyncio.wait({task}, timeout=5)
+    assert done
+    go.set()
+
+
+async def test_stop_running_stops_a_locked_app(tmp_path):
+    instance, secret, port, task = await started(tmp_path)
+    lock = instance_module.try_lock(instance)
+
+    async def release_when_done():
+        await asyncio.wait({task})
+        lock.release()  # main leaves `with lock:` once run_app has returned
+
+    releaser = asyncio.create_task(release_when_done())
+    assert await asyncio.to_thread(stop_running, instance, secret) == "stopped"
+    await releaser
+    assert not instance.app_json.exists()
+
+
+async def test_second_start_hands_over(tmp_path, capsys, opened):
+    instance, secret, port, task = await started(tmp_path)
+    try:
+        assert await asyncio.to_thread(main, str(instance.config_path), None, browser=False) == 0
+        assert opened == []
+        assert await asyncio.to_thread(main, str(instance.config_path), None) == 0
+        assert opened == [start_url(port, secret)]
+        assert f"colliculus is already running: http://127.0.0.1:{port}" in capsys.readouterr().out
+        assert await asyncio.to_thread(main, str(instance.config_path), None, url=True) == 0
+        assert capsys.readouterr().out.strip() == start_url(port, secret)
+    finally:
+        await stopped(instance, secret, task)
+
+
+def test_include_is_entered_on_start(tmp_path, capsys):
+    other = tmp_path / "other.toml"
+    other.write_text(SPINE, encoding="utf-8")
+    with socket.create_server(("127.0.0.1", 0)) as busy:
+        port = busy.getsockname()[1]
+        config = config_file(tmp_path, port=port)
+        assert main(str(config), str(other), browser=False) == 2
+    err = capsys.readouterr().err
+    assert err == f"colli app: port {port} is taken; change [server] port in {config}\n"
+    assert load_config(config).include == other
+    assert (tmp_path / "logs" / "colliculus.log").read_text().count("is taken") == 1
+
+
+def test_a_broken_own_file_is_a_config_error(tmp_path, capsys):
+    with socket.create_server(("127.0.0.1", 0)) as busy:  # were the file taken, the start would still fail
+        config = config_file(tmp_path, port=busy.getsockname()[1], extra="nonsense = 1\n")
+        assert main(str(config), None, browser=False) == 2
+    assert "config error: unknown key: nonsense" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="no SIGHUP on Windows")
+async def test_sighup_stops_the_app_cleanly(tmp_path):
+    instance, secret, port, task = await started(tmp_path)
+    os.kill(os.getpid(), signal.SIGHUP)  # a closed terminal, a logout
+    await asyncio.wait_for(task, 10)  # ends without an error, not cancelled
+    assert not instance.app_json.exists()
+    assert signal.getsignal(signal.SIGHUP) is signal.SIG_DFL  # put back
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGHUP"), reason="no SIGHUP on Windows")
+async def test_an_ignored_sighup_stays_ignored(tmp_path):
+    previous = signal.signal(signal.SIGHUP, signal.SIG_IGN)  # nohup colli app &
+    try:
+        instance, secret, port, task = await started(tmp_path)
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+        await stopped(instance, secret, task)
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGHUP, previous)
+
+
+def test_an_unwritable_app_json_names_the_file(tmp_path, capsys):
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        free = probe.getsockname()[1]
+    config = config_file(tmp_path, port=free)
+    (tmp_path / "app.json").mkdir()  # a folder where app.json should be written
+    assert main(str(config), None, browser=False) == 2
+    err = capsys.readouterr().err
+    assert str(tmp_path / "app.json") in err and "cannot serve" not in err
+
+
+async def test_neither_token_nor_question_is_logged(tmp_path, caplog, capfd):
+    caplog.set_level(logging.DEBUG)
+    new = {"question": "Secret question?", "about": "", "chat": "c1"}
+    instance, secret, port, task = await started(tmp_path, {"questions": []}, {"again": [], "new": [new]})
+    token = McpToken(instance).value
+    try:
+        async with Client(f"http://127.0.0.1:{port}/mcp", auth=token) as mcp:
+            await mcp.call_tool("next_questions", {})
+    finally:
+        await stopped(instance, secret, task)
+    out, err = capfd.readouterr()
+    assert "colliculus: http://127.0.0.1" in out
+    logged = [record.getMessage() for record in caplog.records if record.name.startswith("colliculus")]
+    for text in (*logged, out, err):
+        assert token not in text and secret not in text and "Secret question" not in text
+    assert not [r for r in caplog.records if token in r.getMessage()]

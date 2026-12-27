@@ -80,8 +80,9 @@ def _llm(enrich: Mapping[str, Any], folder: Path, config: Config, environ: Mappi
     both = {**enrich, **own}
     if not isinstance(both.get("base_url"), str) or not isinstance(both.get("model"), str):
         raise SpineError("no_enrich", "neither [enrich] nor [llm] names base_url and model")
-    # The key belongs to one of the two blocks as a whole: an own one must not be mixed with Spine's.
-    source, anchor = (own, config.path.parent) if own.keys() & {"api_key_file", "api_key_env"} else (enrich, folder)
+    # A key belongs to its address: with an address of its own, Spine's key is never sent there.
+    alone = own.keys() & {"base_url", "api_key_file", "api_key_env"}
+    source, anchor = (own, config.path.parent) if alone else (enrich, folder)
     extra = both.get("extra_body")
     if config.thinking and "extra_body" not in own and isinstance(extra, dict):
         extra = _thinking(extra)

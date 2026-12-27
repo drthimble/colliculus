@@ -363,7 +363,9 @@ def find_running(instance: Instance, secret: str, *, timeout: float = 1.0) -> in
     finally:
         conn.close()
     if not (
-        isinstance(answer, dict) and answer.get("app") == "colliculus" and answer.get("instance") == instance.instance_id
+        isinstance(answer, dict)
+        and answer.get("app") == "colliculus"
+        and answer.get("instance") == instance.instance_id
     ):
         return None
     proof = answer.get("proof")

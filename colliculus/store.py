@@ -219,7 +219,8 @@ class Store:
         while self._con.execute("SELECT 1 FROM question WHERE id = ?", (id := _draw(),)).fetchone():
             pass
         self._con.execute(
-            "INSERT INTO question (id, wiki, text, about, state, parent, depth, created) VALUES (?, ?, ?, ?, 'open', ?, ?, ?)",
+            "INSERT INTO question (id, wiki, text, about, state, parent, depth, created) "
+            "VALUES (?, ?, ?, ?, 'open', ?, ?, ?)",
             (id, HOME, text, about, parent, depth, now),
         )
         return id
@@ -355,7 +356,8 @@ class Store:
             for text, about in followups:
                 id = self._insert(text, about, question.id, question.depth + 1, now)
                 self._con.execute(
-                    "INSERT INTO evidence SELECT ?, chat_id, date, title, path, topics, 0 FROM evidence WHERE question = ?",
+                    "INSERT INTO evidence SELECT ?, chat_id, date, title, path, topics, 0 FROM evidence "
+                    "WHERE question = ?",
                     (id, question.id),
                 )
                 ids.append(id)

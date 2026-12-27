@@ -41,14 +41,15 @@ faulthandler_timeout = 120
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
-# Ruff with its default rules. The code is wrapped at 100 columns, as Spine's; colliculus_app/launcher.py
-# and cli.py are still wider (the default rules do not check the length).
+# Ruff with its default rules. A line has at most 120 columns, as in Spine and Thalamus (E501 below);
+# most of the code is wrapped at 100.
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py314"
 src = ["colliculus", "colliculus_app", "tests"]
 
 [tool.ruff.lint]
+extend-select = ["E501"]  # line-length: the default rules do not check it
 ignore = [
     "BLE001",  # `except Exception` stands only at boundaries (one way of a run), each commented
     "TRY004",  # a wrong shape of outside data (a file, an answer of the model) is no TypeError
@@ -58,7 +59,11 @@ ignore = [
 known-first-party = ["colliculus", "colliculus_app", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
-"icon/**" = ["C408"]  # copied from Dr.Thimble
+"icon/**" = [
+    "C408",  # copied from Dr.Thimble
+    "E501",  # the SVG of a drawing: one shape per line
+]
 "tests/**" = [
     "RUF059",  # fixtures hand out tuples: a test unpacks what it does not use
+    "E501",    # test data and expected texts stand in one line
 ]

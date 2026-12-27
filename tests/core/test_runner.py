@@ -1,0 +1,195 @@
+import logging
+import threading
+from datetime import datetime, timedelta
+
+import pytest
+
+from colliculus.core.config import load_config
+from colliculus.core.llm import LlmError
+from colliculus.core.runner import Busy, Runner
+from colliculus.core.spine import SpineError
+from colliculus.core.taste import never_again, read_taste, write_taste
+from fakes import FakeModel
+from wiki import write_chat
+
+NOW = datetime.fromisoformat("2026-09-10T10:00:00+02:00")
+NONE = {"questions": []}
+NO_NEWS = {"again": [], "new": []}
+SPINE = '[sinks.own]\nprovider = "wiki"\nrepo = "home"\n[enrich]\nbase_url = "http://llm.test"\nmodel = "m"\nlanguage = "de"\n'
+
+
+@pytest.fixture
+def home(tmp_path):
+    folder = tmp_path / "home"
+    folder.mkdir()
+    (tmp_path / "spine.toml").write_text(SPINE, encoding="utf-8")
+    (tmp_path / "colliculus.toml").write_text('include = "spine.toml"\n', encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def runner(home, store, tmp_path):
+    made = Runner(lambda: load_config(tmp_path / "colliculus.toml"), store, tmp_path)
+
+    def use(*replies):
+        fake = FakeModel(*replies)
+        made.model = lambda llm: fake
+
+    made.use = use
+    made.use()
+    return made
+
+
+def chats(home, *dates, start=1, **kw):
+    for n, date in enumerate(dates, start):
+        write_chat(home, f"s:{n}", date=date, title=f"Chat {n}", asked=["Is drill X better?"], **kw)
+
+
+def first_run(runner, home, *dates):
+    chats(home, *dates)
+    runner.use(NONE, NO_NEWS)
+    return runner.run(NOW)
+
+
+def test_the_first_run_reads_four_weeks_of_news_and_twelve_months_of_recurring(runner, home):
+    chats(home, "2025-08-01", "2025-10-01", "2026-08-01", "2026-09-01")
+    seen = []
+    runner.use(lambda s, u: seen.append(u) or NONE, lambda s, u: seen.append(u) or NO_NEWS)
+    report = runner.run(NOW)
+    recurring, news = seen
+    assert [f"Chat {n}" in recurring for n in (1, 2, 3, 4)] == [False, True, True, True]
+    assert [f"Chat {n}" in news for n in (1, 2, 3, 4)] == [False, False, False, True]
+    assert (report.chats, report.tokens_in, report.errors) == (1, 200, ())
+    assert runner.due(NOW) == set()
+
+
+def test_due_by_number_by_age_and_by_weeks(runner, home, store):
+    assert runner.due(NOW) == set()  # an empty wiki: nothing to do yet
+    first_run(runner, home, "2026-09-01")
+    chats(home, *["2026-09-10"] * 9, start=2)
+    assert runner.due(NOW) == set()
+    assert runner.due(NOW + timedelta(days=3)) == {"news"}
+    chats(home, "2026-09-10", start=11)
+    assert runner.due(NOW) == {"news"}
+    assert runner.due(NOW + timedelta(weeks=4)) == {"news", "recurring"}
+
+
+def test_nothing_is_searched_while_the_summaries_lack_the_new_section(runner, home, store):
+    for n in range(1, 5):
+        write_chat(home, f"s:{n}", date="2026-09-01", asked=None if n < 4 else ["Is drill X better?"])
+    runner.use(NO_NEWS)
+    assert "recurring" not in runner.due(NOW)
+    runner.run(NOW, everything=True)
+    assert store.get_meta("recurring_at") is None
+
+
+def test_an_answer_is_due_after_an_hour(runner, home, store):
+    first_run(runner, home, "2026-09-01")
+    id = store.add("Better drill?", "", [], now=NOW.isoformat())
+    store.answer(id, "No.", NOW.isoformat())
+    assert runner.due(NOW + timedelta(minutes=59)) == set()
+    assert runner.due(NOW + timedelta(minutes=61)) == {"answers"}
+
+
+def test_a_run_does_only_what_is_due_unless_all_is_wanted(runner, home):
+    first_run(runner, home, "2026-09-01")
+    runner.use()
+    assert runner.run(NOW).chats == 0
+    chats(home, "2026-09-10", start=2)
+    runner.use(NONE, NO_NEWS)
+    assert runner.run(NOW, everything=True).chats == 1
+
+
+def test_the_order_and_what_every_way_gets(runner, home, store, tmp_path):
+    write_taste(tmp_path / "taste", "mine", "Garden, please.")
+    never_again(tmp_path / "taste", "Which fence?")
+    id = store.add("Better drill?", "", [], now=NOW.isoformat())
+    store.answer(id, "No.", NOW.isoformat())
+    for n in range(5):
+        store.react("later", f"Q{n}", NOW.isoformat())
+    chats(home, "2026-09-01")
+    fake = FakeModel({"result": "No.", "questions": []}, NONE, NO_NEWS, {"text": "Gern: Zweck."})
+    runner.model = lambda llm: fake
+    report = runner.run(NOW, everything=True)
+    starts = [system.split()[1:3] for system, _ in fake.calls]
+    assert starts == [["user", "talked"], ["get", "a"], ["keep", "a"], ["a", "short"]]
+    for system, _ in fake.calls[:3]:
+        assert "Garden, please." in system and "- Which fence?" in system
+    assert report.answers == 1 and read_taste(tmp_path / "taste").ai == "Gern: Zweck."
+
+
+@pytest.mark.parametrize("trouble", ["missing", "empty", "unreadable"])
+def test_nothing_is_tidied_up_without_a_whole_wiki(runner, home, store, trouble):
+    first_run(runner, home, "2026-09-01", "2026-09-02")
+    question = store.add("Better drill?", "", runner.chats()[:1], now=NOW.isoformat())
+    files = sorted(home.glob("chats/*/*.md"))
+    if trouble == "missing":
+        home.rename(home.with_name("away"))
+        with pytest.raises(SpineError):
+            runner.run(NOW, everything=True)
+    else:
+        files[0].unlink()
+        files[1].unlink() if trouble == "empty" else files[1].write_text("broken", encoding="utf-8")
+        runner.use(NONE, NO_NEWS)
+        runner.run(NOW, everything=True)
+    assert store.get(question) is not None
+
+
+def test_a_deleted_chat_takes_its_question_along(runner, home, store):
+    first_run(runner, home, "2026-09-01", "2026-09-02")
+    question = store.add("Better drill?", "", runner.chats()[:1], now=NOW.isoformat())
+    min(home.glob("chats/*/*.md")).unlink()
+    runner.use()
+    runner.run(NOW)
+    assert store.get(question) is None
+
+
+def test_one_failing_way_does_not_stop_the_others(runner, home):
+    chats(home, "2026-09-01")
+    runner.use(LlmError("down"), NO_NEWS)
+    report = runner.run(NOW)
+    assert (report.errors, report.chats) == (("down",), 1)
+    assert runner.due(NOW) == {"recurring"}
+
+
+def test_after_a_failure_it_waits_before_it_tries_again(runner, home):
+    chats(home, "2026-09-01")
+    runner.use(LlmError("down"), NO_NEWS)
+    runner.run(NOW)
+    assert runner.ready(NOW + timedelta(minutes=5)) is False
+    assert runner.ready(NOW + timedelta(minutes=61)) is True
+
+
+def test_a_second_run_at_the_same_time_is_refused(runner, home):
+    chats(home, "2026-09-01")
+    inside, go = threading.Event(), threading.Event()
+
+    def slow(system, user):
+        inside.set()
+        go.wait(5)
+        return NONE
+
+    runner.use(slow, NO_NEWS)
+    thread = threading.Thread(target=runner.run, args=(NOW,))
+    thread.start()
+    assert inside.wait(5) and runner.running
+    with pytest.raises(Busy):
+        runner.run(NOW)
+    go.set()
+    thread.join(5)
+    assert not runner.running
+
+
+def test_the_report_and_the_log_hold_no_question_text(runner, home, caplog):
+    caplog.set_level(logging.DEBUG)
+    write_chat(home, "s:1", date="2026-09-01", title="Secret title", asked=["Secret question?"])
+    runner.use(NONE, {"again": [], "new": [{"question": "Secret new?", "about": "Secret", "chat": "c1"}]})
+    report = runner.run(NOW)
+    assert report.new == 1 and "Secret" not in repr(report) + caplog.text
+
+
+def test_the_last_report_is_kept(runner, home):
+    assert runner.last() is None
+    first_run(runner, home, "2026-09-01")
+    at, report = runner.last()
+    assert at == NOW.isoformat() and report.chats == 1

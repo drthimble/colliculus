@@ -40,3 +40,8 @@ def packets[T](items: Sequence[T], size: Callable[[T], int], limit: int) -> list
 def number(text: str) -> str:
     """The digits of a reference as models write it: "#12", "[12]", "c12"."""
     return "".join(re.findall(r"\d+", text)[:1])
+
+
+def plain(text: str) -> str:
+    """The words of a question alone, to tell whether two are the same text."""
+    return " ".join(re.findall(r"\w+", text.casefold()))

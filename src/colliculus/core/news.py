@@ -3,7 +3,6 @@ one. A chat never changes the text of a question; that made them unintelligible.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from itertools import groupby
 
@@ -11,7 +10,7 @@ from pydantic import BaseModel
 
 from colliculus.core.chats import Chat
 from colliculus.core.llm import LlmError, Model, Tally, load_prompt
-from colliculus.core.material import NOTHING, STOP_AFTER, Outcome, fenced, number, packets
+from colliculus.core.material import NOTHING, STOP_AFTER, Outcome, fenced, number, packets, plain
 from colliculus.core.store import Question, Store
 
 PACKET = 30_000  # characters of chats in one call
@@ -77,17 +76,13 @@ def _take(store: Store, reply: Reply, marked: dict[str, Chat], now: str, outcome
         text = " ".join(new.question.split())
         if chat is None or not text:
             continue
-        known = next((q for q in store.questions() if _plain(q.text) == _plain(text)), None)
+        known = next((q for q in store.questions() if plain(q.text) == plain(text)), None)
         if known is not None:
             store.ask_again(known.id, [chat])
             outcome.again += 1
         else:
             store.add(text, " ".join(new.about.split()), [chat], now=now)
             outcome.new += 1
-
-
-def _plain(text: str) -> str:
-    return " ".join(re.findall(r"\w+", text.casefold()))
 
 
 def _says_something(chat: Chat) -> bool:

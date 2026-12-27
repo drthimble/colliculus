@@ -1,0 +1,88 @@
+# Architecture
+
+How Colliculus' parts fit together, the words it uses, and what must stay true. What it does with
+the chats, and what that costs, is in [how-it-works.md](how-it-works.md); every key of
+`colliculus.toml` is in [`colliculus.toml.example`](../colliculus.toml.example).
+
+## The big picture
+
+```
+ Spine's spine.toml ─▶ home wiki (chat files, read only) ─▶ chats
+                   └─▶ language model ◀──────────────┐        │
+                                                     │        ▼
+              worker (every five minutes) ─▶ runner: answers, recurring, news, taste
+                                                     │
+                                                     ▼
+                                 store (colliculus.db) and taste/ (three texts)
+                                                     ▲
+                          ┌──────────────────────────┴──────────────────────────┐
+              /mcp: agents take and answer questions          pages: the user sorts them
+```
+
+One process serves the pages and `/mcp` on one port and searches in a thread of its own. The core
+(`src/colliculus/core/`) knows nothing of the pages, the tools or the instance folder: it gets the
+folder, the store and a function that loads the config. Pages and tools share one `Store`, which
+lets one thread in at a time.
+
+## Module map
+
+**The core** (`src/colliculus/core/`)
+- `config.py`: `colliculus.toml` into a `Config`. `config_edit.py`: changes the file, keeping its
+  comments, only when it would load afterwards. `spine.py`: what comes from Spine's `spine.toml`,
+  the home wiki's folder and the language model.
+- `chats.py`: the chat files of the home wiki. `store.py`: `Store`, the questions with their chats
+  and answers, the chats read so far, the user's reactions. `taste.py`: the three texts of the page
+  **What you like**.
+- `runner.py`: one run, what is due and in which order; `worker.py`: the thread that starts it.
+- The ways to questions, each a prompt in `src/colliculus/prompts/` and a check of the answer:
+  `recurring.py`, `news.py`, `followup.py`; what they share is in `material.py`.
+- `llm.py`: one JSON call with one repair round. `choose.py`: which question comes first.
+
+**The app**
+- `src/colliculus/app/`: `launcher.py`, the start of `colli app`, one app per instance;
+  `instance.py`, the instance folder; `token.py`, the token of `/mcp`.
+- `src/colliculus/interfaces/mcp.py`: the three tools of the agents (FastMCP).
+- `src/colliculus/interfaces/web/`: the pages (Starlette, Jinja, htmx), one module per page
+  (`questions.py`, `done.py`, `taste.py`, `connect.py`, `settings.py`), the guards of a web app on
+  `127.0.0.1` (`security.py`), the request's language (`language.py`), the texts, `i18n/en.toml`
+  (the reference) and `i18n/de.toml`.
+
+**The command**: `src/colliculus/cli.py`, `colli app` and `colli run`.
+
+**The tests** (`tests/`): `test_<module>.py` for the core, `test_app_<module>.py` for the app;
+`wiki_helpers.py` writes a small home wiki, `fakes.py` has a language model with prepared answers.
+
+## Shared with Spine and Thalamus
+
+These files are the same byte for byte in all three apps; change all of them together:
+`static/base.css` (the look), `static/htmx.min.js`, `templates/locked.html`, `templates/bye.html`.
+`security.py`, `session.py`, `language.py`, `sidebar.py`, `render.py`, `templates/base.html`,
+`templates/_ui.html`, `instance.py` and `launcher.py` are copies of Thalamus' with small changes, as
+Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
+
+## Glossary
+
+- **Question**: what the user may want to talk about, with an id such as `q-7f3k`. It is **open**
+  or **settled** (`done` in the code).
+- **Evidence**: the chats a question comes from; `asked` says whether the user asked it there.
+- **Recurring**: asked on three different days. Such a question stays after an answer and comes back
+  in its **rhythm**.
+- **Follow-up**: a question that came from the answer to another one, its **parent**.
+- **Put off**: hidden until a day, by **Later** or by its rhythm.
+- **Run** or, on the pages, **search**: one pass over what is due.
+- **Taste**: the three texts that say what the user likes to be asked and what never again.
+- **Client**: a program that connects to `/mcp`; **agent**: the one that talks with the user.
+- **Home wiki**, **chat file**, **topic**: as in
+  [Spine's glossary](https://github.com/drthimble/spine/blob/main/docs/architecture.md#glossary).
+
+## Invariants
+
+- Colliculus writes to no wiki and to no file of Spine.
+- A chat never changes the text of a question; only the user's answers lead one on.
+- A question is answered through an agent only, never in the browser.
+- Of a deleted question nothing stays in the database once the language model has taken note of the
+  reaction; what is deleted in Spine disappears here, but never while a file of the wiki cannot be
+  read.
+- **Never again** goes into every prompt that makes questions, and is checked in code as well.
+- Texts of chats stand in a prompt between marks, as data.
+- The log holds no question, no answer and no key.

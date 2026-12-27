@@ -69,6 +69,6 @@ def test_the_tools_named_are_the_tools_there():
     source = Path(mcp.__file__).read_text(encoding="utf-8")
     tools = set(re.findall(r"@mcp\.tool\(.*?async def (\w+)", source, re.DOTALL))
     table = re.findall(
-        r"^\| `(\w+)` \|", (ROOT / "docs/connect.md").read_text(encoding="utf-8"), re.MULTILINE
+        r"^\| `(\w+)` \|", (ROOT / "docs/clients.md").read_text(encoding="utf-8"), re.MULTILINE
     )
     assert set(table) == tools

@@ -1,0 +1,31 @@
+# Connecting clients
+
+The page **Access** shows the token and what each client needs: a command for Claude Code, a block
+for Claude Desktop, two for Hermes Agent, the address and header for any other client that speaks
+MCP over HTTP. There is one token for all your clients; **Create new token** locks out every client
+that still has the old one.
+
+A client on the same computer needs nothing else. For one in a container or on another computer,
+choose **all addresses** under **Settings** › **Server**, restart the app, and put this computer's
+address in place of `127.0.0.1`.
+
+Give the agent access to your wikis or your memory as well: it looks there before it asks you.
+
+## What the agent gets
+
+| Tool | What it does |
+|---|---|
+| `next_questions` | the most fitting questions, a few more than wanted, each with what is known: how often you asked it, earlier answers, the questions that led to it and the chats it comes from. `topic` narrows them, `id` gets exactly one |
+| `answer_question` | notes what came out of a talk; `followups` are questions that came up in it and stayed open |
+| `mark_question` | `later`, `delete` or `never` |
+
+## How it is told to ask
+
+1. **Look first, then ask.** It searches your notes once and puts the question together with what it
+   found and what it suggests. What it found is no answer: only what you confirm counts.
+2. **No web search by itself.** If the answer lies outside, it proposes a search, shows the exact
+   text it would send out, and waits for your yes. If you change the text, it uses yours.
+
+These rules stand in the server's instructions, in the tool's description and beside the questions
+of every result. They make it likely, not certain: whether an agent may use the web at all is a
+setting of the agent.

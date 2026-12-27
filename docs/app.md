@@ -1,0 +1,52 @@
+# The app
+
+`colli app` is a small web app on your own machine. It serves the pages on `127.0.0.1`, opens them
+in your browser, and offers your agents `/mcp` on the same port. It speaks English or German, and is
+light or dark as your system is set.
+
+- **Questions**: the open ones, the most fitting first. **Talk about it** copies a sentence for your
+  agent; **Later**, **Delete** and **Never again** sort them; **Search now** looks for new ones.
+- **Settled**: what you talked about, what came out, and which questions followed.
+- **What you like**: your own words, what the language model noted of your reactions, and the
+  questions never to ask again.
+- **Access**: the token and what each client needs to connect ([clients.md](clients.md)).
+- **Settings**: where Spine's `spine.toml` lies, how often to search, a language model of its own,
+  and who reaches `/mcp`.
+
+## Starting and stopping
+
+```bash
+colli app                                    # the instance in your user folder
+colli app --config ~/colli/colliculus.toml   # the instance of that file's folder
+colli app --include ~/spine/spine.toml       # enter this spine.toml, then start
+colli app --no-browser                       # serve, but do not open the browser
+colli app --url                              # print the start URL of the running app
+colli app --quit                             # stop it
+```
+
+There is one app per instance: a second start opens the one that runs. The start URL holds the
+app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.
+The port is fixed (`8750`, under **Settings**), since the clients know it: a taken port stops the
+start.
+
+## The instance folder
+
+Without `--config` everything lies in one folder of your user: on macOS
+`~/Library/Application Support/colliculus`, on Linux `~/.local/share/colliculus`, on Windows
+`%LOCALAPPDATA%\colliculus`.
+
+| | |
+|---|---|
+| `colliculus.toml` | the settings |
+| `colliculus.db` | the questions, where they come from, your answers |
+| `taste/` | the three texts of the page **What you like** |
+| `secrets/` | the app's key, the token of `/mcp`, the key of a language model of its own |
+| `logs/` | the app's log, without questions or answers |
+| `app.lock`, `app.json` | one app per instance, and where it runs |
+
+A deleted question leaves nothing in the database once the language model has taken note of your
+reaction (after five of them). A chat you delete in Spine disappears here as well at the next
+search, with every question that came from it alone and was never answered. As long as a file of the
+wiki cannot be read, nothing disappears; the page says so.
+
+What protects the app: [SECURITY.md](../SECURITY.md).

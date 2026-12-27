@@ -46,11 +46,13 @@ Colliculus changes no wiki. It keeps what came out until Spine fetches it with `
 which prints it with the topic, subject and sources of the contradiction. So the result reaches the
 very page it belongs to, wherever Spine files the talk itself. **Delete** and **Never again** reach
 Spine as well, without a text: it takes the contradiction off the page and leaves open what holds.
-**Later** tells it nothing. That takes a Spine that fetches corrections. A page a person wrote stays
-theirs to change.
+**Later** tells it nothing. That happens on the next run of a Spine that fetches corrections; in a
+shared wiki only the maintainer's Spine takes a contradiction off without a text. A page a person
+wrote stays theirs to change.
 
-Colliculus forgets all this once the contradiction has left its page. The question does not come
-back meanwhile, also when the page is worded anew.
+Colliculus forgets all this once the contradiction has been missing from its page for a day, since
+Spine may be writing the page anew. The question does not come back meanwhile, also when the page is
+worded anew or cites your answer against a page a person wrote.
 
 ## Choosing
 

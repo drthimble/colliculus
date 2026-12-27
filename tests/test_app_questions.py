@@ -115,7 +115,7 @@ async def test_what_spine_lacks_is_said_with_a_way_to_mend_it(web, page):
     text = await page("/questions", "de")
     assert "Spine hat noch kein Home-Wiki." in text and 'href="/settings"' in text
     state.instance.config_path.write_text("later_days = 0", encoding="utf-8")
-    assert "enthält einen Fehler" in await page("/questions", "de")
+    assert "colliculus.toml lässt sich nicht verwenden" in await page("/questions", "de")
 
 
 async def test_chats_without_the_section_are_said(web, page):
@@ -134,7 +134,7 @@ async def test_search_now(web, page, post):
     assert (await post(client, "/run")).headers["location"] == "/questions"
     assert state.worker.busy
     text = await page("/questions")
-    assert "Searching" in text and 'hx-get="/run"' in text and 'action="/run"' not in text
+    assert "The first search reads all your chats" in text and 'hx-get="/run"' in text and 'action="/run"' not in text
     assert (await post(client, "/run")).headers["location"] == "/questions?said=busy"
 
 

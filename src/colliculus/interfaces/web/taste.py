@@ -37,7 +37,7 @@ def _page(request: Request, *, status: int = 200, typed: tuple[str, str] | None 
         texts=texts,
         marks={name: _mark(text) for name, text in texts.items()},
         typed=dict([typed] if typed else []),
-        saved=request.query_params.get("said") == "saved",
+        saved=request.query_params.get("saved"),
     )
 
 
@@ -57,7 +57,7 @@ async def save(request: Request) -> Response:
                 return _page(request, status=409, typed=(name, text))
             lines = [f"- {line.strip()}" for line in text.splitlines() if line.strip()]
             write_taste(state.runner.taste, name, "\n".join(lines) if name == "never" else text)
-    return RedirectResponse("/taste?said=saved", status_code=303)
+    return RedirectResponse(f"/taste?saved={name}#{name}", status_code=303)
 
 
 routes = [Route("/taste", page), Route("/taste/{name}", save, methods=["POST"])]

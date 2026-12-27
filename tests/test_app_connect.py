@@ -2,6 +2,8 @@ import html
 import json
 import re
 
+from colliculus.interfaces.web.connect import snippets
+
 
 async def test_the_token_shows_only_on_a_click(web, page, post):
     state, client = web
@@ -13,6 +15,16 @@ async def test_the_token_shows_only_on_a_click(web, page, post):
     assert "claude mcp add-json colliculus" in text and "MCP_COLLICULUS_API_KEY=" in text
     block = json.loads(re.search(r'<pre id="claude-desktop">(.*?)</pre>', text, re.DOTALL)[1])
     assert block["mcpServers"]["colliculus"]["args"][2] == "http://127.0.0.1:8750/mcp"
+
+
+def test_the_notes_fit_the_system():
+    def notes(platform):
+        found = snippets("http://127.0.0.1:8750/mcp", "t", platform)
+        return found["claude_code"][0].label, found["claude_desktop"][0].notes[0]
+
+    assert notes("darwin") == ("connect.snippet.command", "connect.notes.desktop_path_macos")
+    assert notes("win32") == ("connect.snippet.powershell", "connect.notes.desktop_path_windows")
+    assert notes("linux") == ("connect.snippet.command", "connect.notes.desktop_path_other")
 
 
 async def test_a_new_token_locks_the_old_one_out_at_once(web, page, post):
@@ -33,7 +45,7 @@ async def test_a_new_token_locks_the_old_one_out_at_once(web, page, post):
 
 async def test_what_the_address_reaches_is_said(web, page):
     state, _ = web
-    assert "Nur Agenten auf diesem Rechner" in await page("/connect", "de")
+    assert "Nur Clients auf diesem Rechner" in await page("/connect", "de")
     state.address = "0.0.0.0"
     assert "die Adresse dieses Rechners" in await page("/connect", "de")
 

@@ -80,6 +80,9 @@ async def _page(
         path=state.instance.config_path,
         values=typed or _values(config),
         check=await asyncio.to_thread(_check, state),
+        own={key: config.llm.get(key, "") for key in ("model", "base_url")}
+        if config.llm.get("model") or config.llm.get("base_url")
+        else None,
         key_set="api_key_file" in config.llm or "api_key_env" in config.llm,
         settings=tuple(SETTINGS),
         failed=error,

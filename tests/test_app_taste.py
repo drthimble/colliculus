@@ -5,7 +5,7 @@ from colliculus.core.taste import never_again, read_taste, write_taste
 
 def seen(text, name):
     return re.search(
-        rf'action="/taste/{name}">\s*<input type="hidden" name="seen" value="([0-9a-f]+)">', text
+        rf'action="/taste/{name}#{name}"><fieldset>\s*<input type="hidden" name="seen" value="([0-9a-f]+)">', text
     )[1]
 
 

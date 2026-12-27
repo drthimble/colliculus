@@ -1,10 +1,14 @@
 {# What an open and a settled question share: where it comes from. #}
+{% from "_ui.html" import more %}
+
+{# The question whose answer it came from. #}
 {% macro follows(question, parents) -%}
-{% if question.parent and parents[question.parent] %}<p class="from">{{ t("questions.item.follows", question=parents[question.parent]) }}</p>{% endif %}
+{% if question.parent and parents[question.parent] %}{{ t("questions.item.follows", question=parents[question.parent]) }}{% endif %}
 {%- endmacro %}
 
+{# Its chats, the newest first, folded (details.more in a help block, base.css). #}
 {% macro chats(question) -%}
-{% if question.evidence %}<details class="more"><summary>{{ t("questions.item.chats") }}</summary>
-<ul class="chats">{% for chat in question.evidence | reverse %}<li>{{ chat.title or chat.chat_id }} <span class="hint">{{ chat.date | day }}</span></li>{% endfor %}</ul>
-</details>{% endif %}
+{% if question.evidence %}{% call more(t("questions.item.chats")) %}
+<ul>{% for chat in question.evidence | reverse %}<li>{{ chat.title or chat.chat_id }} · {{ chat.date | day }}</li>{% endfor %}</ul>
+{% endcall %}{% endif %}
 {%- endmacro %}

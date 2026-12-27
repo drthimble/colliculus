@@ -1,2 +1,21 @@
-{# The panel of a search under way; it asks again every few seconds and is replaced as a whole. #}
-<div class="note" role="status" hx-get="/run" hx-trigger="every 3s" hx-swap="outerHTML"><div class="t">{{ t("run.running") }}</div><p>{{ t("run.running_hint") }}</p></div>
+{# The panel of a search, in the form of Spine's run panel (base.css: the run panel). #}
+{% from "_ui.html" import note %}
+
+{# While one is under way: htmx asks again every few seconds (GET /run) and replaces it as a whole;
+   once the search is over the page loads anew. #}
+{% macro running() -%}
+<section class="card run" id="run" data-card="run" role="status" hx-get="/run" hx-trigger="every 3s" hx-swap="outerHTML">
+  <div class="card-h"><h3>{{ t("run.now") }}</h3><div class="run-state" data-state>{{ t("run.state.running") }}</div></div>
+  <div class="help"><p>{{ t("run.running_hint") }}</p></div>
+</section>
+{%- endmacro %}
+
+{# The last one: how it ended, when, and what it brought. #}
+{% macro last_run(at, report) -%}
+<section class="card" data-card="last-run">
+  <div class="card-h"><h3>{{ t("run.last") }}</h3><div class="run-state" data-state>{{ t("run.state.errors") if report.errors else t("run.state.ok") }} · {{ at | local_time }}</div></div>
+  <div class="help"><p>{{ t("run.found", new=report.new, again=report.again, chats=report.chats) }}</p></div>
+  {% if report.errors %}{{ note("warn", text=report.errors | unique | join("; "), inset=true) }}{% endif %}
+</section>
+{%- endmacro %}
+{% if poll %}{{ running() }}{% endif %}

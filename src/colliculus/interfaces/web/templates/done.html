@@ -1,18 +1,26 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note %}
+{% from "_ui.html" import page_head %}
 {% from "_question.html" import follows, chats %}
 {% block title %}{{ t("done.title") }}{% endblock %}
-{% block head %}{{ page_head(t("done.title"), sub=t("done.sub")) }}{% endblock %}
+{# The page Settled (web.done): each question with what came out, the questions that followed and
+   where it comes from. #}
+{% block head %}{{ page_head(t("done.title")) }}{% endblock %}
 {% block main %}
+<div class="stack">
+<div class="help plain" data-help><p>{{ t("done.help") }}</p></div>
 {% for q in questions %}
 <article class="card question" data-question="{{ q.id }}">
   <h3>{{ q.text }}</h3>
-  {{ follows(q, parents) }}
   {% for answer in q.answers %}<p>{{ answer.text }} <span class="hint">{{ answer.date | day }}</span></p>{% endfor %}
-  {% if followups[q.id] %}<p class="hint">{{ t("done.followups") }}</p><ul class="chats">{% for next in followups[q.id] %}<li>{{ next.text }}</li>{% endfor %}</ul>{% endif %}
-  {{ chats(q) }}
-  <div class="actions"><form method="post" action="/done/{{ q.id }}/delete"><button class="btn plain small" type="submit">{{ t("done.delete") }}</button></form></div>
+  <div class="help plain">
+    {% if follows(q, parents) %}<p>{{ follows(q, parents) }}</p>{% endif %}
+    {% if followups[q.id] %}<p>{{ t("done.followups") }}</p><ul>{% for next in followups[q.id] %}<li>{{ next.text }}</li>{% endfor %}</ul>{% endif %}
+    {{ chats(q) }}
+  </div>
+  <div class="actions"><form method="post" action="/done/{{ q.id }}/delete"><button class="btn plain" type="submit">{{ t("done.delete") }}</button></form></div>
 </article>
-{% else %}{{ note("info", t("done.empty")) }}
+{% else %}
+<section class="card"><div class="row"><div class="d">{{ t("done.empty") }}</div></div></section>
 {% endfor %}
+</div>
 {% endblock %}

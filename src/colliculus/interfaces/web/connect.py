@@ -1,4 +1,4 @@
-"""The page Connect: the token of /mcp and the snippets that connect an agent with it. The page
+"""The page Access: the token of /mcp and the snippets that connect a client with it. The page
 shows them only on a click, since whoever has the token can read the questions. The snippets are
 those of Thalamus' page Access."""
 
@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import shlex
 import sys
+from dataclasses import dataclass
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -18,12 +19,29 @@ from colliculus.interfaces.web.state import web_state
 NAME = "colliculus"
 
 
-def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, list[str]]:
-    """What to put where, by agent."""
+@dataclass(frozen=True)
+class Snippet:
+    label: str  # catalog key
+    text: str
+    notes: tuple[str, ...] = ()  # catalog keys
+
+
+def _desktop_path_note(platform: str) -> str:
+    if platform == "darwin":
+        return "connect.notes.desktop_path_macos"
+    if platform == "win32":
+        return "connect.notes.desktop_path_windows"
+    return "connect.notes.desktop_path_other"
+
+
+def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, list[Snippet]]:
+    """What to put where, by client, with the labels and notes of Thalamus' snippets."""
     bearer = f"Bearer {token}"
     if platform == "win32":
+        label, terminal = "connect.snippet.powershell", "connect.notes.powershell"
         code = f'claude mcp add --transport http {NAME} {url} --header "Authorization: {bearer}"'
     else:
+        label, terminal = "connect.snippet.command", "connect.notes.terminal"
         config = {"type": "http", "url": url, "headers": {"Authorization": bearer}}
         code = (
             f"claude mcp add-json {NAME} {shlex.quote(json.dumps(config, separators=(',', ':')))}"
@@ -47,10 +65,37 @@ def snippets(url: str, token: str, platform: str = sys.platform) -> dict[str, li
         "      Authorization: Bearer ${MCP_COLLICULUS_API_KEY}\n    enabled: true"
     )
     return {
-        "claude_code": [code],
-        "claude_desktop": [json.dumps({"mcpServers": {NAME: desktop}}, indent=2)],
-        "hermes": [hermes, f"MCP_COLLICULUS_API_KEY={token}"],
-        "other": [f"URL: {url}\nAuthorization: {bearer}"],
+        "claude_code": [Snippet(label, code, (terminal,))],
+        "claude_desktop": [
+            Snippet(
+                "connect.snippet.desktop",
+                json.dumps({"mcpServers": {NAME: desktop}}, indent=2),
+                (
+                    _desktop_path_note(platform),
+                    "connect.notes.desktop_quit",
+                    "connect.notes.desktop_node",
+                ),
+            )
+        ],
+        "hermes": [
+            Snippet(
+                "connect.snippet.hermes_config",
+                hermes,
+                ("connect.notes.hermes_config", "connect.notes.hermes_reload"),
+            ),
+            Snippet(
+                "connect.snippet.hermes_env",
+                f"MCP_COLLICULUS_API_KEY={token}",
+                ("connect.notes.hermes_env",),
+            ),
+        ],
+        "other": [
+            Snippet(
+                "connect.snippet.other",
+                f"URL: {url}\nAuthorization: {bearer}",
+                ("connect.notes.other",),
+            )
+        ],
     }
 
 

@@ -1,24 +1,31 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note, card, copy_button %}
+{% from "_ui.html" import page_head, note, card, fold, copy_button %}
 {% block title %}{{ t("connect.title") }}{% endblock %}
-{% block head %}{{ page_head(t("connect.title"), sub=t("connect.sub")) }}{% endblock %}
-{% macro snippet(id, text) %}<pre id="{{ id }}">{{ text }}</pre>{{ copy_button(id) }}{% endmacro %}
+{# The page Access (web.connect), after Thalamus' page of that name: the token, shown only on a click
+   (`token`), then a folded card per client with the snippets that connect it, each with "Copy"
+   (app.js) and its notes. #}
+{% block head %}{{ page_head(t("connect.title")) }}{% endblock %}
 {% block main %}
-{% if renewed %}{{ note("ok", t("connect.renewed")) }}{% endif %}
-{% call card(t("connect.token")) %}
-<div class="snippet"><p>{{ t("connect.token_hint") }}</p>
-{% if token %}{{ snippet("token", token) }}{% endif %}
-<div class="actions">
-{% if not token %}<form method="post" action="/connect/show"><button class="btn primary" type="submit">{{ t("connect.show") }}</button></form>{% endif %}
-<form method="post" action="/connect/renew"><button class="btn plain" type="submit" title="{{ t('connect.renew_hint') }}">{{ t("connect.renew") }}</button></form>
-<span class="hint">{{ t("connect.renew_hint") }}</span></div></div>
+{% if renewed %}{{ note("ok", t("connect.renewed.title"), t("connect.renewed.text")) }}{% endif %}
+<div class="stack">
+<div class="help plain" data-help><p>{{ t("connect.help") }}</p><p>{{ t("connect.everywhere") if everywhere else t("connect.only_local") }}</p></div>
+{% call card(t("connect.token"), card="token", copy="token" if token else none) %}
+{% if token %}<div class="help"><pre id="token">{{ token }}</pre></div>{% endif %}
+<div class="row"><div class="actions">
+  {% if not token %}<form method="post" action="/connect/show"><button class="btn primary" type="submit">{{ t("connect.show") }}</button></form>{% endif %}
+  <form method="post" action="/connect/renew"><button class="btn plain" type="submit">{{ t("connect.renew") }}</button></form>
+  <span class="hint">{{ t("connect.renew_hint") }}</span>
+</div></div>
 {% endcall %}
-{{ note("info", text=t("connect.everywhere") if everywhere else t("connect.only_local")) }}
 {% for kind, texts in snippets.items() %}
-{% call card(t("connect." ~ kind)) %}
-<div class="snippet"><p>{{ t("connect." ~ kind ~ "_hint") }}</p>
-{% for text in texts %}{{ snippet(kind | replace("_", "-") ~ ("" if loop.first else "-" ~ loop.index), text) }}{% if not loop.last %}<p></p>{% endif %}{% endfor %}</div>
+{% call fold(t("connect.card." ~ kind), card=kind) %}
+{% for snippet in texts %}
+{% set at = kind | replace("_", "-") ~ ("" if loop.first else "-" ~ loop.index) %}
+<div class="card-h"><h3>{{ t(snippet.label) }}</h3>{{ copy_button(at) }}</div>
+<div class="help"><pre id="{{ at }}">{{ snippet.text }}</pre>{% for key in snippet.notes %}<p>{{ t(key) }}</p>{% endfor %}</div>
+{% endfor %}
 {% endcall %}
 {% endfor %}
-{% call card(t("connect.notes")) %}<div class="help"><p>{{ t("connect.notes_text") }}</p></div>{% endcall %}
+{% call card(t("connect.can"), card="can") %}<div class="help"><p>{{ t("connect.can_text") }}</p></div>{% endcall %}
+</div>
 {% endblock %}

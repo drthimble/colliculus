@@ -56,13 +56,13 @@ async def test_address_and_port_hold_from_the_next_start(web, page, post):
     state, client = web
     await page("/settings")
     response = await post(client, "/settings", data(state, port="8751", host="0.0.0.0"))
-    assert "hold from the next start on" in await page(response.headers["location"])
+    assert "take effect at the next start" in await page(response.headers["location"])
     config = load_config(state.instance.config_path)
     assert (config.port, config.host) == (8751, "0.0.0.0")
     response = await post(
         client, "/settings", data(state, port="8751", host="0.0.0.0", later_days="3")
     )
-    assert "hold from the next start on" not in await page(response.headers["location"])
+    assert "take effect at the next start" not in await page(response.headers["location"])
 
 
 async def test_a_model_of_ones_own(web, page, post):
@@ -78,7 +78,7 @@ async def test_a_model_of_ones_own(web, page, post):
     llm = state.runner.spine().llm
     assert (llm.base_url, llm.model, llm.api_key) == ("http://own.test/v1", "big", "s3cret")
     text = await page("/settings")
-    assert "s3cret" not in text and "A key is stored" in text
+    assert "s3cret" not in text and "Key set" in text
     await post(client, "/settings", data(state, **{**own, "key": ""}))
     assert state.runner.spine().llm.api_key == "s3cret"
     await post(client, "/settings", data(state, **{**own, "key": "", "key_drop": "1"}))
@@ -126,6 +126,6 @@ async def test_removing_the_key_also_removes_a_variable(web, page, post):
         + '\n[llm]\nbase_url = "http://o.test"\napi_key_env = "X"\n',
         encoding="utf-8",
     )
-    assert "A key is stored" in await page("/settings")
+    assert "Key set" in await page("/settings")
     await post(client, "/settings", data(state, base_url="http://o.test", key_drop="1"))
     assert "api_key_env" not in path.read_text(encoding="utf-8")

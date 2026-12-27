@@ -3,8 +3,9 @@
 
 [base]
 local = "lokal"
+version_hint = "Release {release} von Colliculus."
 quit = "Beenden"
-quit_hint = "Beendet Colliculus: die Seiten und /mcp für deine Agenten."
+quit_hint = "Beendet Colliculus: die Seiten und /mcp für alle Clients."
 language = "Sprache"
 fold = "Seitenleiste einklappen"
 unfold = "Seitenleiste ausklappen"
@@ -13,7 +14,7 @@ unfold = "Seitenleiste ausklappen"
 questions = "Fragen"
 done = "Erledigt"
 taste = "Was du magst"
-connect = "Verbinden"
+connect = "Zugang"
 settings = "Einstellungen"
 
 [ui]
@@ -30,34 +31,34 @@ day = "{day}. {month} {year}"
 
 [locked]
 title = "Gesperrt"
-heading = "Bitte öffne Colliculus"
-text = "Dieser Tab gehört nicht zur laufenden App. Starte sie mit colli app, oder öffne die Adresse, die colli app --url ausgibt."
+heading = "Bitte mit colli app öffnen"
+text = "Starte colli app noch einmal: Es öffnet diese Seite mit ihrem Schlüssel. Colliculus lässt nur Aufrufe mit diesem Schlüssel zu, damit fremde Webseiten im selben Browser es weder lesen noch bedienen können."
 
 [bye]
-title = "Bis bald"
-heading = "Colliculus ist beendet"
-text = "Du kannst diesen Tab schließen. Deine Fragen bleiben gespeichert."
+title = "Beendet"
+heading = "Colliculus ist beendet."
+text = "Du kannst den Tab schließen. Deine Fragen bleiben gespeichert; über Colliculus verbundene Clients sind getrennt, bis es wieder läuft."
 
 [forbidden]
 title = "Abgelehnt"
-heading = "Abgelehnt"
-text = "Öffne die App mit colli app."
+heading = "Diese Anfrage nimmt Colliculus nicht an"
+text = "Colliculus lässt sich nur über seine eigenen Seiten bedienen. Öffne es mit colli app."
 
 [forbidden.reasons]
-host = "Die Anfrage nennt einen anderen Rechnernamen als den der App."
-origin = "Die Anfrage kam nicht von einer Seite der App."
-key = "Der Schlüssel in der Adresse passt nicht zu dieser App."
+host = "Sie ging nicht an die Adresse von Colliculus, sondern an einen anderen Namen."
+origin = "Sie kam nicht von einer Seite der App. Eine fremde Webseite darf Colliculus nicht bedienen; es wurde nichts geändert."
+key = "Der Schlüssel im Aufruf passt nicht zu diesem Start von Colliculus."
 
 [trouble]
 title = "Es fehlt noch etwas"
 settings = "Einstellungen öffnen"
 no_include = "Colliculus kennt dein Spine noch nicht. Nenne die spine.toml in den Einstellungen."
 unreadable = "Die spine.toml lässt sich nicht lesen. Prüfe den Pfad in den Einstellungen oder die Datei selbst."
-no_home_wiki = "Spine hat noch kein Home-Wiki. Richte es in Spine unter Einstellungen, Wiki ein."
+no_home_wiki = "Spine hat noch kein Home-Wiki. Richte es in Spine unter Einstellungen › Ziele ein."
 home_missing = "Den Ordner von Spines Home-Wiki gibt es nicht. Lass Spine einmal laufen, oder prüfe den Pfad in der spine.toml."
-no_enrich = "Spine hat kein Sprachmodell. Richte dort eines ein, oder nenne ein eigenes in den Einstellungen."
+no_enrich = "Spine hat kein Sprachmodell. Richte es dort unter Einstellungen › Verarbeitung ein, oder hier in den Einstellungen ein eigenes."
 no_key = "Der Schlüssel des Sprachmodells lässt sich nicht lesen. Prüfe ihn in Spine oder hier in den Einstellungen."
-config = "Deine colliculus.toml enthält einen Fehler. Die Einstellungen sagen, wo."
+config = "Die colliculus.toml lässt sich nicht verwenden. Den Grund nennen die Einstellungen."
 
 # Das Wiki ist da, aber etwas darin nicht.
 [unreadable]
@@ -69,7 +70,7 @@ other = "{count} Dateien des Home-Wikis lassen sich nicht lesen und bleiben auß
 
 [questions]
 title = "Fragen"
-sub = "Die passendsten zuerst. Besprochen werden sie mit deinem Agenten."
+help = "Die passendsten zuerst. Besprochen werden sie mit deinem Agenten."
 empty = "Gerade keine offene Frage."
 empty_hint = "Colliculus liest die Zusammenfassungen, die Spine schreibt. Neue Fragen kommen mit neuen Chats."
 unsummarized = "Spine muss deine Chats erst einmal neu zusammenfassen: Ihnen fehlt der Abschnitt „Fragen des Nutzers“, den neuere Versionen von Spine schreiben."
@@ -101,63 +102,95 @@ never_hint = "Löscht sie und merkt sie vor, damit sie nie wieder gefragt wird."
 
 [run]
 now = "Jetzt suchen"
-running = "Suche läuft …"
 running_hint = "Die erste Suche liest alle deine Chats und kann eine Stunde dauern. Du kannst die Seite schließen."
-last = "Letzte Suche: {time}"
+last = "Letzte Suche"
 found = "{new} neu, {again} wieder gefragt, {chats} Chats gelesen"
-failed = "Nicht alles hat geklappt: {errors}"
 busy = "Es läuft schon eine Suche."
+
+# Der Zustand einer Suche, in den Worten von Spines Läufen.
+[run.state]
+running = "läuft"
+ok = "fertig, ohne Fehler"
+errors = "fertig, mit Fehlern"
 
 [done]
 title = "Erledigt"
-sub = "Worüber du gesprochen hast, und was dabei herauskam."
+help = "Worüber du gesprochen hast, und was dabei herauskam."
 empty = "Noch nichts erledigt."
-followups = "Daraus entstand"
-delete = "Entfernen"
+followups = "Daraus entstand:"
+delete = "Löschen"
 
 [taste]
 title = "Was du magst"
-sub = "Jede Suche und dein Agent lesen das mit. Ändere es, wann du willst."
+help = "Jede Suche und dein Agent lesen das mit. Ändere es, wann du willst."
 mine = "Von dir"
-mine_hint = "In deinen Worten: worüber du gern sprichst und worüber nicht. Hier schreibst nur du."
+mine_label = "In deinen Worten"
+mine_help = "Worüber du gern sprichst und worüber nicht. Hier schreibst nur du."
 ai = "Von der KI"
-ai_hint = "Das Sprachmodell pflegt diesen Text danach, wie du auf Fragen reagierst. Du darfst ihn verbessern."
+ai_label = "In den Worten des Sprachmodells"
+ai_help = "Das Sprachmodell pflegt diesen Text danach, wie du auf Fragen reagierst. Du darfst ihn verbessern."
 never = "Nicht noch mal"
-never_hint = "Eine Frage je Zeile. Nimmst du eine Zeile heraus, darf sie wieder gefragt werden."
+never_label = "Eine Frage je Zeile"
+never_help = "Nimmst du eine Zeile heraus, darf sie wieder gefragt werden."
 save = "Speichern"
 saved = "Gespeichert."
-conflict = "Der Text hat sich geändert, während du ihn bearbeitet hast. Unten steht deiner; gespeichert ist jetzt dieser:"
+conflict = "Nicht gespeichert: Der Text hat sich geändert, während du ihn bearbeitet hast. Gespeichert ist jetzt der hier gezeigte; deiner steht im Feld."
 conflict_hint = "Speichere noch einmal, um ihn zu ersetzen."
 
 [connect]
-title = "Verbinden"
-sub = "Gib deinem Agenten die Fragen."
+title = "Zugang"
+help = "Ein Token für alle deine Clients. Wer es hat, kann deine Fragen lesen und ändern."
+only_local = "Nur Clients auf diesem Rechner erreichen Colliculus. Für einen Container oder einen anderen Rechner wähle unter Einstellungen › Server „allen Adressen“."
+everywhere = "Colliculus lauscht auf allen Adressen: Auf einem anderen Rechner oder in einem Container steht statt 127.0.0.1 die Adresse dieses Rechners (z. B. seine IP im LAN)."
 token = "Token"
-token_hint = "Ein Token für alle deine Agenten. Wer es hat, kann deine Fragen lesen und ändern."
-show = "Token und Schnipsel anzeigen"
+show = "Token und Snippets anzeigen"
 renew = "Neues Token erzeugen"
-renew_hint = "Sperrt jeden Agenten aus, der noch das alte hat."
-renewed = "Neues Token erzeugt. Das alte gilt nicht mehr: Trage das neue bei jedem Agenten ein."
-everywhere = "Ein Agent in einem Container oder auf einem anderen Rechner nimmt die Adresse dieses Rechners statt 127.0.0.1."
-only_local = "Nur Agenten auf diesem Rechner erreichen es. Für einen Container oder anderen Rechner wähle in den Einstellungen „alle Adressen“."
+renew_hint = "Sperrt jeden Client aus, der noch das alte hat."
+can = "Was der Agent damit kann"
+can_text = "Er holt Fragen, sieht in deinen Notizen nach und fragt dich, meldet das Ergebnis und stellt Fragen zurück oder löscht sie. Dafür braucht er auch Zugriff auf deine Wikis oder dein Gedächtnis, zum Beispiel über Thalamus."
+
+[connect.renewed]
+title = "Neues Token erzeugt"
+text = "Das alte gilt nicht mehr: Trage das neue bei jedem Client ein."
+
+# Eine Karte pro Client, wie auf Thalamus' Seite Zugänge; dies sind ihre Titel.
+[connect.card]
 claude_code = "Claude Code"
-claude_code_hint = "Einmal im Terminal:"
 claude_desktop = "Claude Desktop"
-claude_desktop_hint = "In die claude_desktop_config.json (Einstellungen, Entwickler, Config bearbeiten); danach Claude beenden und neu starten. Braucht Node.js."
-hermes = "Hermes"
-hermes_hint = "In die config.yaml, und das Token in die .env:"
-other = "Jeder andere Agent"
-other_hint = "Adresse und Header:"
-notes = "Was der Agent damit kann"
-notes_text = "Er holt Fragen, sieht in deinen Notizen nach und fragt dich, meldet das Ergebnis und stellt Fragen zurück oder löscht sie. Dafür braucht er auch Zugriff auf deine Wikis oder dein Gedächtnis, zum Beispiel über Thalamus."
+hermes = "Hermes Agent"
+other = "Andere Clients"
+
+[connect.snippet]
+command = "Befehl"
+powershell = "Befehl (PowerShell)"
+desktop = "Block für claude_desktop_config.json"
+hermes_config = "Block für ~/.hermes/config.yaml"
+hermes_env = "Zeile für ~/.hermes/.env"
+other = "Adresse und Header"
+
+# Die Hinweise unter einem Snippet, wie in Thalamus' Katalog.
+[connect.notes]
+terminal = "Im Terminal ausführen."
+powershell = "In der PowerShell ausführen."
+desktop_path_macos = "Den Block in ~/Library/Application Support/Claude/claude_desktop_config.json einfügen (in deren mcpServers, falls es das schon gibt)."
+desktop_path_windows = 'Den Block in %APPDATA%\Claude\claude_desktop_config.json einfügen (in deren mcpServers, falls es das schon gibt).'
+desktop_path_other = "Den Block in ~/.config/Claude/claude_desktop_config.json einfügen (in deren mcpServers, falls es das schon gibt)."
+desktop_quit = "Claude Desktop erst beenden, dann die Datei bearbeiten: Claude Desktop schreibt sie beim Beenden neu."
+desktop_node = "Braucht Node.js: npx holt mcp-remote, das Claude Desktop mit Colliculus verbindet."
+hermes_config = "In ~/.hermes/config.yaml einfügen (unter mcp_servers, falls es das schon gibt)."
+hermes_reload = "In einer laufenden Hermes-Sitzung lädt /reload-mcp die Server neu."
+hermes_env = "In ~/.hermes/.env einfügen: Hermes setzt das Token von dort in den Header ein."
+other = "Der Client spricht MCP über HTTP (Streamable HTTP) und sendet den Header mit jeder Anfrage."
 
 [settings]
 title = "Einstellungen"
-sub = "Gespeichert in {path}"
+crumb = "Einrichtung"
+help = "Diese Seite schreibt:"
 save = "Speichern"
 saved = "Gespeichert."
 restart = "Adresse und Port gelten ab dem nächsten Start."
 error = "Nicht gespeichert: {error}"
+unusable = "Die colliculus.toml lässt sich nicht verwenden"
 
 [settings.spine]
 title = "Spine"
@@ -172,20 +205,22 @@ recurring_every_weeks = "Nach Wiederkehrendem suchen alle (Wochen)"
 recurring_months = "und zurückschauen (Monate)"
 
 [settings.server]
-title = "Adresse"
+title = "Server"
 host = "Erreichbar von"
 local = "nur diesem Rechner"
 everywhere = "allen Adressen (Container, andere Rechner)"
 port = "Port"
-hint = "Dort erreichen Agenten /mcp. Die Seiten öffnen sich in jedem Fall nur auf diesem Rechner."
+hint = "Wer /mcp erreicht. Die Seiten der App antworten immer nur auf diesem Rechner."
 
 [settings.llm]
 title = "Sprachmodell"
-hint = "Leer lassen, um Spines Modell zu nutzen."
-base_url = "Adresse"
+none = "Nicht eingerichtet: Colliculus nutzt das Sprachmodell von Spine."
+base_url = "Adresse (base_url)"
 model = "Modell"
 key = "Schlüssel"
-key_set = "Ein Schlüssel ist gespeichert. Leer lassen, um ihn zu behalten."
-key_drop = "Gespeicherten Schlüssel entfernen"
-thinking = "Das Modell denken lassen"
-thinking_hint = "Findet deutlich mehr Fragen, dauert aber länger."
+set = "gesetzt"
+unset = "nicht gesetzt"
+key_drop = "Schlüssel entfernen"
+thinking = "Denkmodus"
+hint = "Ein eigenes Sprachmodell statt dem von Spine. Bleibt das Feld Schlüssel leer, bleibt der gesetzte Wert."
+thinking_hint = "Der Denkmodus gilt auch für das Modell von Spine: Mit ihm findet es deutlich mehr Fragen, braucht aber länger."

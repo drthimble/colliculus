@@ -57,7 +57,7 @@ async def test_quit_shuts_down_after_the_page(web, login, post):
     state.shutdown.assert_not_called()
     page = (await client.get("/done")).text
     # more than this page
-    assert 'title="Quits Colliculus: the pages and /mcp for your agents."' in page
+    assert 'title="Stops Colliculus: the pages and /mcp for every client."' in page
     r = await post(client, "/quit")
     assert r.status_code == 200 and "Colliculus has quit" in r.text
     state.shutdown.assert_called_once_with()
@@ -77,7 +77,7 @@ async def test_language_from_cookie_and_header(web, login, post):
         cookie.startswith(f"{language_cookie(state.instance)}=de;") and "SameSite=Strict" in cookie
     )
     r = await client.get("/done", headers={"Accept-Language": "en"})  # the cookie wins
-    assert '<html lang="de">' in r.text and "Verbinden" in r.text
+    assert '<html lang="de">' in r.text and "Zugang" in r.text
     assert (await post(client, "/language", {"lang": "fr"})).status_code == 400
 
 
@@ -139,7 +139,7 @@ async def test_brand_and_nav(web, login):
 
 async def test_the_sidebar_names_the_release(web, page, monkeypatch):
     monkeypatch.setattr(colliculus, "__version__", "0.1.0")
-    assert "<small>0.1.0</small>" in await page("/done")
+    assert '<small title="Release 0.1.0 of Colliculus.">0.1.0</small>' in await page("/done")
     monkeypatch.setattr(colliculus, "__version__", "")  # not installed: no number to explain
     assert (await page("/done")).split("</div>")[2].count("<small") <= 1
 
@@ -149,7 +149,7 @@ async def test_each_page_has_its_head(web, page):
         ("/questions", "Questions"),
         ("/done", "Settled"),
         ("/taste", "What you like"),
-        ("/connect", "Connect"),
+        ("/connect", "Access"),
         ("/settings", "Settings"),
     ):
         text = await page(path)

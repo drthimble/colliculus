@@ -1,31 +1,37 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note, unreadable %}
+{% from "_ui.html" import page_head, note, fold, unreadable %}
 {% from "_question.html" import follows, chats %}
+{% from "_run.html" import running, last_run %}
 {% block title %}{{ t("questions.title") }}{% endblock %}
+{# The page Questions (web.questions), top to bottom: what a button just did, what Spine lacks, the
+   search under way, the open questions (the first ones, or all with ?all=1), those put off, folded,
+   and the last search. #}
 {% block head %}
-{% call page_head(t("questions.title"), sub=t("questions.sub")) %}
+{% call page_head(t("questions.title")) %}
 {% if not busy and not view.trouble %}<form method="post" action="/run"><button class="btn plain" type="submit">{{ t("run.now") }}</button></form>{% endif %}
 {% endcall %}
 {% endblock %}
 {% block main %}
-{% if said in ("later", "delete", "never") %}{{ note("ok", t("questions.marked_" ~ said)) }}
-{% elif said == "gone" %}{{ note("info", t("questions.gone")) }}
-{% elif said == "busy" %}{{ note("info", t("run.busy")) }}{% endif %}
+{% if said in ("later", "delete", "never") %}{{ note("ok", text=t("questions.marked_" ~ said)) }}
+{% elif said == "gone" %}{{ note("info", text=t("questions.gone")) }}
+{% elif said == "busy" %}{{ note("info", text=t("run.busy")) }}{% endif %}
 {% if view.trouble %}{% call note("warn", t("trouble.title"), t("trouble." ~ view.trouble)) %}<p><a href="/settings">{{ t("trouble.settings") }}</a></p>{% endcall %}
 {% elif view.unsummarized %}{{ note("info", t("trouble.title"), t("questions.unsummarized")) }}{% endif %}
 {% if view.empty %}{{ note("info", t("trouble.title"), t("unreadable.empty")) }}{% endif %}
 {{ unreadable(view.unreadable) }}
-{% if busy %}{% include "_run.html" %}{% endif %}
-
+{% if busy %}{{ running() }}{% endif %}
+<div class="stack">
+<div class="help plain" data-help><p>{{ t("questions.help") }}</p></div>
 {% for q in view.shown %}
+{% set from = [follows(q, view.parents)] %}
+{%- if q.asked_days %}{% set _ = from.append(t("questions.asked", count=q.asked_days | length, last=q.asked_days[-1] | day)) %}{% endif %}
 <article class="card question" id="{{ q.id }}" data-question="{{ q.id }}">
   <h3>{{ q.text }}</h3>
-  {{ follows(q, view.parents) }}
-  <p class="hint">
-    {%- if q.asked_days %}{{ t("questions.asked", count=q.asked_days | length, last=q.asked_days[-1] | day) }}{% endif %}
-    {%- if q.topic %}<span class="chip">{{ q.topic }}</span>{% endif %}<span class="chip">{{ q.id }}</span></p>
-  {% if q.answers %}<p>{{ t("questions.item.result", day=q.answers[-1].date | day, result=q.answers[-1].result or q.answers[-1].text) }}</p>{% endif %}
-  {{ chats(q) }}
+  <div class="help plain">
+    <p>{{ from | select | join(" · ") }}{% if q.topic %}<span class="chip" data-chip>{{ q.topic }}</span>{% endif %}<span class="chip" data-chip>{{ q.id }}</span></p>
+    {% if q.answers %}<p>{{ t("questions.item.result", day=q.answers[-1].date | day, result=q.answers[-1].result or q.answers[-1].text) }}</p>{% endif %}
+    {{ chats(q) }}
+  </div>
   <div class="actions">
     <span class="sr" id="talk-{{ q.id }}">{{ t("questions.item.sentence", id=q.id) }}</span>
     <button class="btn primary" type="button" title="{{ t('questions.item.talk_hint') }}" data-copy="talk-{{ q.id }}" data-copy-label="{{ t('questions.item.talk') }}" data-copied-label="{{ t('ui.copied') }}">{{ t("questions.item.talk") }}</button>
@@ -37,18 +43,17 @@
   </div>
 </article>
 {% else %}
-{% if not view.trouble and not view.unsummarized and not view.empty and not busy %}{{ note("info", t("questions.empty"), t("questions.empty_hint")) }}{% endif %}
+{% if not view.trouble and not view.unsummarized and not view.empty and not busy %}<section class="card"><div class="row"><div class="grow"><div class="t">{{ t("questions.empty") }}</div><div class="d list">{{ t("questions.empty_hint") }}</div></div></div></section>{% endif %}
 {% endfor %}
-{% if view.more %}<p class="back">{% if everything %}<a href="/questions">{{ t("questions.fewer") }}</a>{% else %}<a href="/questions?all=1">{{ t("questions.all") }}</a>{% endif %}</p>{% endif %}
-
+{% if view.more %}<div class="actions">{% if everything %}<a class="btn plain" href="/questions">{{ t("questions.fewer") }}</a>{% else %}<a class="btn plain" href="/questions?all=1">{{ t("questions.all") }}</a>{% endif %}</div>{% endif %}
 {% if view.hidden %}
-<section class="card"><details class="fold"><summary class="card-h"><h3>{{ t("questions.hidden") }}</h3></summary>
-{% for q in view.hidden %}<div class="row"><div class="grow"><div class="t">{{ q.text }}</div><div class="d">{{ t("questions.until", day=q.hidden_until | day) }}</div></div>
-<form method="post" action="/questions/{{ q.id }}/show"><button class="btn plain small" type="submit">{{ t("questions.show_again") }}</button></form></div>
-{% endfor %}</details></section>
+{% call fold(t("questions.hidden"), card="hidden") %}
+{% for q in view.hidden %}
+<div class="row"><div class="grow"><div class="t">{{ q.text }}</div><div class="d">{{ t("questions.until", day=q.hidden_until | day) }}</div></div>
+<div class="acts"><form method="post" action="/questions/{{ q.id }}/show"><button class="btn plain" type="submit">{{ t("questions.show_again") }}</button></form></div></div>
+{% endfor %}
+{% endcall %}
 {% endif %}
-{% if last and not busy %}{% set at, report = last %}
-<p class="hint">{{ t("run.last", time=at | local_time) }} · {{ t("run.found", new=report.new, again=report.again, chats=report.chats) }}</p>
-{% if report.errors %}{{ note("warn", text=t("run.failed", errors=report.errors | unique | join("; "))) }}{% endif %}
-{% endif %}
+{% if last and not busy %}{{ last_run(*last) }}{% endif %}
+</div>
 {% endblock %}

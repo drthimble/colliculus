@@ -1,18 +1,27 @@
 {% extends "base.html" %}
 {% from "_ui.html" import page_head, note, card %}
 {% block title %}{{ t("taste.title") }}{% endblock %}
-{% block head %}{{ page_head(t("taste.title"), sub=t("taste.sub")) }}{% endblock %}
+{# The page "What you like" (web.taste): a card per text with a form of its own, as Spine's card Tags.
+   A text that changed meanwhile is refused at its card (`typed`): the stored one stands above the
+   field, which keeps what was typed. #}
+{% block head %}{{ page_head(t("taste.title")) }}{% endblock %}
 {% block main %}
-{% if saved %}{{ note("ok", t("taste.saved")) }}{% endif %}
+<div class="stack">
+<div class="help plain" data-help><p>{{ t("taste.help") }}</p></div>
 {% for name in ("mine", "ai", "never") %}
-{% call card(t("taste." ~ name), id=name) %}
-<form class="plain" method="post" action="/taste/{{ name }}">
+{% call card(t("taste." ~ name), card=name, id=name) %}
+{% if saved == name %}{{ note("ok", text=t("taste.saved"), inset=true) }}{% endif %}
+{% if name in typed %}{% call note("warn", text=t("taste.conflict"), inset=true, alert=true) %}<p>{{ t("taste.conflict_hint") }}</p>{% endcall %}
+<div class="help"><pre>{{ texts[name] }}</pre></div>{% endif %}
+<form class="row form" method="post" action="/taste/{{ name }}#{{ name }}"><fieldset>
   <input type="hidden" name="seen" value="{{ marks[name] }}">
-  <p class="hint" id="{{ name }}-hint">{{ t("taste." ~ name ~ "_hint") }}</p>
-  {% if name in typed %}{% call note("warn", t("taste.conflict"), alert=true) %}<div class="stored">{{ texts[name] }}</div><p>{{ t("taste.conflict_hint") }}</p>{% endcall %}{% endif %}
-  <textarea name="text" aria-label="{{ t('taste.' ~ name) }}" aria-describedby="{{ name }}-hint">{{ typed[name] if name in typed else texts[name] }}</textarea>
-  <div class="actions"><button class="btn primary" type="submit">{{ t("taste.save") }}</button></div>
-</form>
+  <label class="field wide">{{ t("taste." ~ name ~ "_label") }}
+    <textarea name="text" rows="6" aria-describedby="{{ name }}-help">{{ typed[name] if name in typed else texts[name] }}</textarea>
+  </label>
+  <button class="btn primary" type="submit">{{ t("taste.save") }}</button>
+</fieldset></form>
+<div class="help" data-help><p id="{{ name }}-help">{{ t("taste." ~ name ~ "_help") }}</p></div>
 {% endcall %}
 {% endfor %}
+</div>
 {% endblock %}

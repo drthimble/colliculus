@@ -10,7 +10,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-{# The tab: the page's title, then the app; a page without one (the start page Overview) shows the app alone. #}
+{# The tab: the page's title, then the app; a page without one shows the app alone. #}
 {% set page_title %}{% block title %}{% endblock %}{% endset %}{% set page_title = page_title | trim %}
 <title>{% if page_title %}{{ page_title }} · {% endif %}Colliculus</title>
 {# The tab's icon, day or night as the system's mode is (icon/build_app_icons.py makes both files). #}
@@ -31,7 +31,7 @@
   <aside class="side">
     <div class="brand">
       <picture><source srcset="/static/colliculus-logo.svg" media="(prefers-color-scheme: dark)"><img class="logo" src="/static/colliculus-day.svg" alt=""></picture>
-      <div class="label"><b>Colliculus</b><small>{{ t("base.local") }}</small>{% if release %}<small>{{ release }}</small>{% endif %}</div>
+      <div class="label"><b>Colliculus</b><small>{{ t("base.local") }}</small>{% if release %}<small title="{{ t('base.version_hint', release=release) }}">{{ release }}</small>{% endif %}</div>
       {% set fold_label = t("base.unfold") if folded else t("base.fold") %}
       <form class="side-fold" method="post" action="/sidebar">
         <input type="hidden" name="next" value="{{ here }}">
@@ -39,11 +39,11 @@
       </form>
     </div>
     <nav class="nav">
-      <a{% if nav == "questions" %} class="on" aria-current="page"{% endif %} href="/questions"{% if folded %} title="{{ t('base.nav.questions') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 6.1a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.8"/><path d="M8 12.6v.1"/><circle cx="8" cy="8" r="6.3"/></svg><span class="label">{{ t("base.nav.questions") }}</span></a>
-      <a{% if nav == "done" %} class="on" aria-current="page"{% endif %} href="/done"{% if folded %} title="{{ t('base.nav.done') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3"/><path d="M5.3 8.3l1.9 1.9 3.6-4"/></svg><span class="label">{{ t("base.nav.done") }}</span></a>
+      <a{% if nav == "questions" %} class="on" aria-current="page"{% endif %} href="/questions"{% if folded %} title="{{ t('base.nav.questions') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.6 6.1a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.8"/><path d="M8 12.6v.1"/><circle cx="8" cy="8" r="6"/></svg><span class="label">{{ t("base.nav.questions") }}</span></a>
+      <a{% if nav == "done" %} class="on" aria-current="page"{% endif %} href="/done"{% if folded %} title="{{ t('base.nav.done') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.3 8.2l1.9 1.9 3.6-3.8"/></svg><span class="label">{{ t("base.nav.done") }}</span></a>
       <a{% if nav == "taste" %} class="on" aria-current="page"{% endif %} href="/taste"{% if folded %} title="{{ t('base.nav.taste') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.7-2.8 7-7 2.1 2.1-7 7z"/><path d="M9.3 4.6l2.1 2.1"/></svg><span class="label">{{ t("base.nav.taste") }}</span></a>
-      <a{% if nav == "connect" %} class="on" aria-current="page"{% endif %} href="/connect"{% if folded %} title="{{ t('base.nav.connect') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.7 9.3l2.6-2.6"/><path d="M7.2 4.9l1.2-1.2a2.7 2.7 0 0 1 3.9 3.9l-1.2 1.2"/><path d="M8.8 11.1l-1.2 1.2a2.7 2.7 0 0 1-3.9-3.9l1.2-1.2"/></svg><span class="label">{{ t("base.nav.connect") }}</span></a>
-      <a{% if nav == "settings" %} class="on" aria-current="page"{% endif %} href="/settings"{% if folded %} title="{{ t('base.nav.settings') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg><span class="label">{{ t("base.nav.settings") }}</span></a>
+      <a{% if nav == "connect" %} class="on" aria-current="page"{% endif %} href="/connect"{% if folded %} title="{{ t('base.nav.connect') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5.5" cy="10.5" r="3"/><path d="M7.6 8.4l5.9-5.9M11 5l1.8 1.8M9.3 6.7l1.5 1.5"/></svg><span class="label">{{ t("base.nav.connect") }}</span></a>
+      <a{% if nav == "settings" %} class="on" aria-current="page"{% endif %} href="/settings"{% if folded %} title="{{ t('base.nav.settings') }}"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h2M7.5 4.5h6M2.5 8h6.5M12 8h1.5M2.5 11.5h1M6.5 11.5h7"/><circle cx="6" cy="4.5" r="1.5"/><circle cx="10.5" cy="8" r="1.5"/><circle cx="5" cy="11.5" r="1.5"/></svg><span class="label">{{ t("base.nav.settings") }}</span></a>
     </nav>
     {# The switcher names each language in its own name; it returns to `here` (this page, or the
        start for a page a form's POST showed: render._here). #}

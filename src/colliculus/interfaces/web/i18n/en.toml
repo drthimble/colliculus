@@ -3,8 +3,9 @@
 
 [base]
 local = "local"
+version_hint = "Release {release} of Colliculus."
 quit = "Quit"
-quit_hint = "Quits Colliculus: the pages and /mcp for your agents."
+quit_hint = "Stops Colliculus: the pages and /mcp for every client."
 language = "Language"
 fold = "Collapse sidebar"
 unfold = "Expand sidebar"
@@ -13,11 +14,11 @@ unfold = "Expand sidebar"
 questions = "Questions"
 done = "Settled"
 taste = "What you like"
-connect = "Connect"
+connect = "Access"
 settings = "Settings"
 
 [ui]
-more = "More about this"
+more = "More"
 copy = "Copy"
 copied = "Copied"
 
@@ -30,23 +31,23 @@ day = "{day} {month} {year}"
 
 [locked]
 title = "Locked"
-heading = "Please open Colliculus"
-text = "This tab does not belong to the running app. Start it with colli app, or open the address that colli app --url prints."
+heading = "Please open Colliculus with colli app"
+text = "Run colli app again: it opens this page with its key. Colliculus only accepts requests that carry that key, so other websites in the same browser can neither read nor use it."
 
 [bye]
-title = "Goodbye"
-heading = "Colliculus has quit"
-text = "You can close this tab. Your questions are kept."
+title = "Quit"
+heading = "Colliculus has quit."
+text = "You can close this tab. Your questions are kept; clients connected through Colliculus are cut off until it runs again."
 
 [forbidden]
 title = "Refused"
-heading = "Refused"
-text = "Open the app with colli app."
+heading = "Colliculus does not accept this request"
+text = "Colliculus can only be used through its own pages. Open it with colli app."
 
 [forbidden.reasons]
-host = "The request names another host name than the app's."
-origin = "The request did not come from a page of the app."
-key = "The key in the address does not match this app."
+host = "It was sent to another host name, not to the address of Colliculus."
+origin = "It did not come from a page of the app. Another website may not use Colliculus; nothing was changed."
+key = "The key in the address does not match this start of Colliculus."
 
 # What keeps the app from working, on the page Questions: a SpineError's code, or "config".
 [trouble]
@@ -54,11 +55,11 @@ title = "Something is missing"
 settings = "Open the settings"
 no_include = "Colliculus does not know your Spine yet. Name its spine.toml in the settings."
 unreadable = "The spine.toml cannot be read. Check the path in the settings, or the file itself."
-no_home_wiki = "Spine has no home wiki yet. Set one up in Spine under Settings, Wiki."
+no_home_wiki = "Spine has no home wiki yet. Set one up in Spine under Settings › Sinks."
 home_missing = "The folder of Spine's home wiki does not exist. Let Spine run once, or check the path in spine.toml."
-no_enrich = "Spine has no language model. Set one up in Spine, or name one of your own in the settings."
+no_enrich = "Spine has no language model. Set one up there under Settings › Processing, or one of its own in the settings here."
 no_key = "The key of the language model cannot be read. Check it in Spine, or in the settings here."
-config = "Your colliculus.toml has an error. The settings say where."
+config = "colliculus.toml cannot be used. The settings say why."
 
 # The wiki is there, but something in it is not.
 [unreadable]
@@ -70,7 +71,7 @@ other = "{count} files of the home wiki cannot be read and are left out. Mend th
 
 [questions]
 title = "Questions"
-sub = "The most fitting ones first. You talk about them with your agent."
+help = "The most fitting ones first. You talk about them with your agent."
 empty = "No open question right now."
 empty_hint = "Colliculus reads the summaries Spine writes. New questions come with new chats."
 unsummarized = "Spine has to summarize your chats once more first: they lack the section “User questions”, which newer versions of Spine write."
@@ -102,63 +103,95 @@ never_hint = "Deletes it and notes it down, so that it is never asked again."
 
 [run]
 now = "Search now"
-running = "Searching …"
 running_hint = "The first search reads all your chats and may take an hour. You can close this page."
-last = "Last search: {time}"
+last = "Last search"
 found = "{new} new, {again} asked again, {chats} chats read"
-failed = "Not everything went well: {errors}"
-busy = "A search is under way already."
+busy = "A search is already in progress."
+
+# A search's state, in the words of Spine's runs.
+[run.state]
+running = "running"
+ok = "finished, no errors"
+errors = "finished, with errors"
 
 [done]
 title = "Settled"
-sub = "What you talked about, and what came out."
+help = "What you talked about, and what came out."
 empty = "Nothing settled yet."
-followups = "It led to"
-delete = "Remove"
+followups = "It led to:"
+delete = "Delete"
 
 [taste]
 title = "What you like"
-sub = "Every search and your agent read this. Change it whenever you want."
+help = "Every search and your agent read this. Change it whenever you want."
 mine = "From you"
-mine_hint = "In your own words: what you like to talk about, and what not. Only you write here."
+mine_label = "In your own words"
+mine_help = "What you like to talk about, and what not. Only you write here."
 ai = "From the AI"
-ai_hint = "The language model keeps this from how you react to questions. You may correct it."
+ai_label = "In the language model's words"
+ai_help = "The language model keeps this from how you react to questions. You may correct it."
 never = "Never again"
-never_hint = "One question per line. A line you take out may be asked again."
+never_label = "One question per line"
+never_help = "A line you take out may be asked again."
 save = "Save"
 saved = "Saved."
-conflict = "The text changed while you were editing. Below is yours; this is the one stored now:"
+conflict = "Not saved: the text changed while you were editing. The one shown here is stored now; yours is in the field."
 conflict_hint = "Save again to replace it."
 
 [connect]
-title = "Connect"
-sub = "Give your agent the questions."
+title = "Access"
+help = "One token for all your clients. Whoever has it can read and change your questions."
+only_local = "Only clients on this computer reach Colliculus. For a container or another computer, choose “all addresses” under Settings › Server."
+everywhere = "Colliculus listens on every address: on another computer or in a container, put this computer's address (e.g. its IP in the LAN) in place of 127.0.0.1."
 token = "Token"
-token_hint = "One token for all your agents. Whoever has it can read and change your questions."
-show = "Show the token and the snippets"
-renew = "Make a new token"
-renew_hint = "Locks every agent out that has the old one."
-renewed = "New token made. The old one no longer works: put the new one into every agent."
-everywhere = "An agent in a container or on another computer uses this computer's address instead of 127.0.0.1."
-only_local = "Only agents on this computer reach it. For a container or another computer choose “all addresses” in the settings."
+show = "Show token and snippets"
+renew = "Create new token"
+renew_hint = "Locks out every client that still has the old one."
+can = "What the agent can do"
+can_text = "It takes questions, looks into your notes and asks you, says what came out, and puts questions off or deletes them. It needs access to your wikis or your memory as well, for instance through Thalamus."
+
+[connect.renewed]
+title = "New token created"
+text = "The old one no longer works: put the new one into every client."
+
+# A card per client, as on Thalamus' page Access; these are their titles.
+[connect.card]
 claude_code = "Claude Code"
-claude_code_hint = "Once in a terminal:"
 claude_desktop = "Claude Desktop"
-claude_desktop_hint = "Into claude_desktop_config.json (Settings, Developer, Edit Config); then quit and start Claude. Needs Node.js."
-hermes = "Hermes"
-hermes_hint = "Into config.yaml, and the token into .env:"
-other = "Any other agent"
-other_hint = "Address and header:"
-notes = "What the agent can do"
-notes_text = "It takes questions, looks into your notes and asks you, says what came out, and puts questions off or away. It needs access to your wikis or your memory as well, for instance through Thalamus."
+hermes = "Hermes Agent"
+other = "Other clients"
+
+[connect.snippet]
+command = "Command"
+powershell = "Command (PowerShell)"
+desktop = "Block for claude_desktop_config.json"
+hermes_config = "Block for ~/.hermes/config.yaml"
+hermes_env = "Line for ~/.hermes/.env"
+other = "Address and header"
+
+# The notes below a snippet, as in Thalamus' catalog.
+[connect.notes]
+terminal = "Run it in a terminal."
+powershell = "Run it in PowerShell."
+desktop_path_macos = "Add the block to ~/Library/Application Support/Claude/claude_desktop_config.json (into its mcpServers if it has one already)."
+desktop_path_windows = 'Add the block to %APPDATA%\Claude\claude_desktop_config.json (into its mcpServers if it has one already).'
+desktop_path_other = "Add the block to ~/.config/Claude/claude_desktop_config.json (into its mcpServers if it has one already)."
+desktop_quit = "Quit Claude Desktop first, then edit the file: Claude Desktop writes it anew when it quits."
+desktop_node = "Needs Node.js: npx fetches mcp-remote, which connects Claude Desktop to Colliculus."
+hermes_config = "Add it to ~/.hermes/config.yaml (into its mcp_servers if it has one already)."
+hermes_reload = "In a running Hermes session /reload-mcp loads the servers anew."
+hermes_env = "Add it to ~/.hermes/.env: Hermes puts the token from there into the header."
+other = "The client speaks MCP over HTTP (streamable HTTP) and sends the header with every request."
 
 [settings]
 title = "Settings"
-sub = "Kept in {path}"
+crumb = "Setup"
+help = "This page writes:"
 save = "Save"
 saved = "Saved."
-restart = "Address and port hold from the next start on."
+restart = "Address and port take effect at the next start."
 error = "Not saved: {error}"
+unusable = "colliculus.toml cannot be used"
 
 [settings.spine]
 title = "Spine"
@@ -173,20 +206,22 @@ recurring_every_weeks = "Search for recurring questions every (weeks)"
 recurring_months = "and look back (months)"
 
 [settings.server]
-title = "Address"
+title = "Server"
 host = "Reachable from"
 local = "this computer only"
 everywhere = "all addresses (containers, other computers)"
 port = "Port"
-hint = "Agents reach /mcp there. The pages open on this computer only, either way."
+hint = "Who reaches /mcp. The app's pages answer on this computer only, either way."
 
 [settings.llm]
 title = "Language model"
-hint = "Leave empty to use Spine's."
-base_url = "Address"
+none = "Not set up: Colliculus uses Spine's language model."
+base_url = "Address (base_url)"
 model = "Model"
 key = "Key"
-key_set = "A key is stored. Leave empty to keep it."
-key_drop = "Remove the stored key"
-thinking = "Let the model think"
-thinking_hint = "Finds clearly more questions, but takes longer."
+set = "set"
+unset = "not set"
+key_drop = "Remove the key"
+thinking = "Thinking"
+hint = "A language model of its own instead of Spine's. If the field Key stays empty, the value that is set stays."
+thinking_hint = "Thinking also holds for Spine's model: with it, it finds clearly more questions, but takes longer."

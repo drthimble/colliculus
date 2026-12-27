@@ -1,10 +1,10 @@
-"""Builds Colliculus' tab icons from the day icon, src/colliculus/interfaces/web/static/colliculus-day.svg
-(icon/colliculus_day.py makes it), and the painted night logo, src/colliculus/interfaces/web/static/colliculus-logo.svg:
+"""Builds Colliculus' tab icons from the day icon, colliculus_app/web/static/colliculus-day.svg
+(icon/colliculus_day.py makes it), and the painted night logo, colliculus_app/web/static/colliculus-logo.svg:
 
-- src/colliculus/interfaces/web/static/colliculus-favicon.svg, one SVG holding both: its own @media (prefers-color-scheme)
+- colliculus_app/web/static/colliculus-favicon.svg, one SVG holding both: its own @media (prefers-color-scheme)
   shows the day icon light and the night logo dark. base.html links it as the SVG favicon; a
   `media` on <link rel="icon"> would not do, Chrome ignores it.
-- src/colliculus/interfaces/web/static/colliculus.ico, from the day icon, for browsers without SVG favicons: an .ico does not
+- colliculus_app/web/static/colliculus.ico, from the day icon, for browsers without SVG favicons: an .ico does not
   change with the mode, so it is the light one, like Dr.Thimble's app icon. As Spine's
   icon/build_app_icons.py.
 
@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STATIC = ROOT / "src" / "colliculus" / "interfaces" / "web" / "static"
+STATIC = ROOT / "colliculus_app" / "web" / "static"
 DAY = STATIC / "colliculus-day.svg"
 NIGHT = STATIC / "colliculus-logo.svg"
 FAVICON = STATIC / "colliculus-favicon.svg"

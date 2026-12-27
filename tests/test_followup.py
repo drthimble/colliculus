@@ -1,9 +1,9 @@
 import pytest
 
-from colliculus.core.chats import Chat
-from colliculus.core.followup import follow_up
-from colliculus.core.llm import LLMTally, Unreachable
-from colliculus.core.taste import Taste
+from colliculus.chats import Chat
+from colliculus.followup import follow_up
+from colliculus.llm import LLMTally, Unreachable
+from colliculus.taste import Taste
 from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"

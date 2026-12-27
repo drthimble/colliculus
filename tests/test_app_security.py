@@ -3,8 +3,8 @@
 import httpx2
 from starlette.routing import Route
 
-from colliculus.interfaces.web import build_app
-from colliculus.interfaces.web.security import NO_FRAMING, allowed_hosts, cookie_name, matches
+from colliculus_app.web import build_app
+from colliculus_app.web.security import NO_FRAMING, allowed_hosts, cookie_name, matches
 
 OWN = "http://127.0.0.1:8750"  # the app's origin (conftest.OWN)
 

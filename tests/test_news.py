@@ -1,8 +1,8 @@
-from colliculus.core import news
-from colliculus.core.chats import Chat
-from colliculus.core.llm import InvalidAnswer, LLMTally, Unreachable
-from colliculus.core.news import read_news
-from colliculus.core.taste import Taste
+from colliculus import news
+from colliculus.chats import Chat
+from colliculus.llm import InvalidAnswer, LLMTally, Unreachable
+from colliculus.news import read_news
+from colliculus.taste import Taste
 from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"

@@ -27,7 +27,7 @@ MID = "#9aa1a9"     # the one grey: every stroke, the iris
 SW = 2.4            # the one stroke weight, in 64-unit grid units
 ACCENT = {"mint": "#12a883", "violet": "#7b2ff0"}
 G = f'fill="none" stroke="{MID}" stroke-linecap="round" stroke-linejoin="round"'
-REPO_COPY = Path(__file__).resolve().parent.parent / "src/colliculus/interfaces/web/static/colliculus-day.svg"
+REPO_COPY = Path(__file__).resolve().parent.parent / "colliculus_app/web/static/colliculus-day.svg"
 
 
 def f(x: float) -> str:

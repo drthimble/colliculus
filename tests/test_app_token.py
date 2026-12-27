@@ -1,7 +1,7 @@
 import stat
 
-from colliculus.app.instance import open_instance
-from colliculus.app.token import McpToken
+from colliculus_app.instance import open_instance
+from colliculus_app.token import McpToken
 
 
 def test_a_token_is_made_once_kept_and_readable_by_the_user_alone(tmp_path):

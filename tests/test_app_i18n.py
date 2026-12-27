@@ -10,8 +10,7 @@ from pathlib import Path
 import pytest
 from markupsafe import Markup
 
-from colliculus.interfaces.web import render as render_module
-from colliculus.interfaces.web.i18n import (
+from colliculus_app.i18n import (
     DEFAULT_LANGUAGE,
     LANGUAGE_NAMES,
     LANGUAGES,
@@ -20,6 +19,7 @@ from colliculus.interfaces.web.i18n import (
     catalog,
     pick_language,
 )
+from colliculus_app.web import render as render_module
 
 WEB_DIR = Path(render_module.__file__).parent
 # A t("…") with a literal key, in Python or a template; t(f"…") and t("…" ~ x) (dynamic keys) are
@@ -78,7 +78,7 @@ def test_used_keys_exist():
 
 
 def test_everything_that_may_be_missing_in_spine_has_a_text():
-    source = (WEB_DIR.parent.parent / "core" / "spine.py").read_text(encoding="utf-8")
+    source = (WEB_DIR.parent.parent / "colliculus" / "spine.py").read_text(encoding="utf-8")
     codes = set(re.findall(r'SpineError\("(\w+)"', source))
     assert len(codes) == 6 and all(
         f"trouble.{code}" in catalog("en").texts for code in (*codes, "config")
@@ -100,8 +100,8 @@ def test_catalog_texts_and_plurals():
 
 
 def test_catalogs_are_package_data():
-    assert resources.files("colliculus.interfaces.web.i18n").joinpath("de.toml").is_file()
-    assert resources.files("colliculus.interfaces.web").joinpath("static", "htmx.min.js").is_file()
+    assert resources.files("colliculus_app.i18n").joinpath("de.toml").is_file()
+    assert resources.files("colliculus_app.web").joinpath("static", "htmx.min.js").is_file()
 
 
 @pytest.mark.parametrize(

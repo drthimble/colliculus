@@ -2,8 +2,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from colliculus.core.llm import LLMCallError, LLMTally
-from colliculus.core.taste import care, never_again, read_taste, write_taste
+from colliculus.llm import LLMCallError, LLMTally
+from colliculus.taste import care, never_again, read_taste, write_taste
 from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"

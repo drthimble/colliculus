@@ -1,4 +1,4 @@
-"""colliculus.app.instance: where an instance lives, what opening one creates, the app's secret and
+"""colliculus_app.instance: where an instance lives, what opening one creates, the app's secret and
 the lock per instance."""
 
 import os
@@ -7,7 +7,8 @@ import stat
 
 import pytest
 
-from colliculus.app.instance import (
+from colliculus.config import load_config
+from colliculus_app.instance import (
     CONFIG_NAME,
     HEALTH_NONCE,
     Instance,
@@ -20,7 +21,6 @@ from colliculus.app.instance import (
     open_instance,
     try_lock,
 )
-from colliculus.core.config import load_config
 
 
 def test_default_home_per_platform(tmp_path):

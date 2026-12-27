@@ -1,6 +1,6 @@
 import re
 
-from colliculus.core.taste import never_again, read_taste, write_taste
+from colliculus.taste import never_again, read_taste, write_taste
 
 
 def seen(text, name):

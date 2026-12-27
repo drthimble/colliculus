@@ -3,12 +3,12 @@ import json
 import pytest
 from fastmcp import Client
 
-from colliculus.core.chats import read_wiki
-from colliculus.core.config import load_config
-from colliculus.core.runner import Runner
-from colliculus.core.store import Store
-from colliculus.core.taste import read_taste, write_taste
-from colliculus.interfaces.mcp import INSTRUCTIONS, build_server
+from colliculus.chats import read_wiki
+from colliculus.config import load_config
+from colliculus.runner import Runner
+from colliculus.store import Store
+from colliculus.taste import read_taste, write_taste
+from colliculus_app.mcp import INSTRUCTIONS, build_server
 from tests.wiki_helpers import write_chat
 
 NOW = "2026-09-10T10:00:00+02:00"

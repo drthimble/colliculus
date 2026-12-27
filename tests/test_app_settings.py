@@ -1,7 +1,7 @@
 import html
 import stat
 
-from colliculus.core.config import load_config
+from colliculus.config import load_config
 
 FIELDS = {
     "later_days": "14", "recurring_every_weeks": "4", "recurring_months": "12", "thinking": "1", "host": "127.0.0.1",

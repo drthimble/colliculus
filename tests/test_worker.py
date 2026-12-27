@@ -1,9 +1,9 @@
 import threading
 from datetime import datetime
 
-from colliculus.core.runner import Busy
-from colliculus.core.spine import SpineError
-from colliculus.core.worker import Worker
+from colliculus.runner import Busy
+from colliculus.spine import SpineError
+from colliculus.worker import Worker
 
 
 class FakeRunner:

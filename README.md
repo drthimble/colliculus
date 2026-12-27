@@ -1,4 +1,4 @@
-# <img src="src/colliculus/interfaces/web/static/colliculus-day.svg" alt="" width="72" align="absmiddle"> Colliculus
+# <img src="colliculus_app/web/static/colliculus-day.svg" alt="" width="72" align="absmiddle"> Colliculus
 
 Colliculus finds the questions worth asking in your own AI chats, keeps them, and lets them grow
 with your answers.

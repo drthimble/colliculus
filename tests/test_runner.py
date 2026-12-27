@@ -4,11 +4,11 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from colliculus.core.config import load_config
-from colliculus.core.llm import Unreachable
-from colliculus.core.runner import Busy, Runner
-from colliculus.core.spine import SpineError
-from colliculus.core.taste import never_again, read_taste, write_taste
+from colliculus.config import load_config
+from colliculus.llm import Unreachable
+from colliculus.runner import Busy, Runner
+from colliculus.spine import SpineError
+from colliculus.taste import never_again, read_taste, write_taste
 from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat
 

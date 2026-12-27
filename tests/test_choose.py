@@ -1,8 +1,8 @@
 from dataclasses import replace
 
-from colliculus.core.chats import Chat
-from colliculus.core.choose import activity, candidates, ranked
-from colliculus.core.store import Answer, Evidence, Question
+from colliculus.chats import Chat
+from colliculus.choose import activity, candidates, ranked
+from colliculus.store import Answer, Evidence, Question
 
 TODAY = "2026-09-10"
 

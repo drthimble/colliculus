@@ -2,9 +2,9 @@ import sqlite3
 
 import pytest
 
-from colliculus.core import store as module
-from colliculus.core.chats import Chat
-from colliculus.core.store import Store, clean_id
+from colliculus import store as module
+from colliculus.chats import Chat
+from colliculus.store import Store, clean_id
 
 NOW = "2026-09-10T10:00:00+02:00"
 

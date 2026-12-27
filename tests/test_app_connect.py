@@ -2,7 +2,7 @@ import html
 import json
 import re
 
-from colliculus.interfaces.web.connect import snippets
+from colliculus_app.web.connect import snippets
 
 
 async def test_the_token_shows_only_on_a_click(web, page, post):

@@ -20,13 +20,13 @@ the chats, and what that costs, is in [how-it-works.md](how-it-works.md); every 
 ```
 
 One process serves the pages and `/mcp` on one port and searches in a thread of its own. The core
-(`src/colliculus/core/`) knows nothing of the pages, the tools or the instance folder: it gets the
-folder, the store and a function that loads the config. Pages and tools share one `Store`, which
-lets one thread in at a time.
+(`colliculus/`) knows nothing of the app (`colliculus_app/`), its pages, its tools or the instance
+folder: it gets the folder, the store and a function that loads the config. Pages and tools share
+one `Store`, which lets one thread in at a time.
 
 ## Module map
 
-**The core** (`src/colliculus/core/`)
+**The core** (`colliculus/`)
 - `config.py`: `colliculus.toml` into a `Config`. `config_edit.py`: changes the file, keeping its
   comments, only when it would load afterwards. `spine.py`: what comes from Spine's `spine.toml`,
   the home wiki's folder and the language model.
@@ -34,20 +34,20 @@ lets one thread in at a time.
   and answers, the chats read so far, the user's reactions. `taste.py`: the three texts of the page
   **What you like**.
 - `runner.py`: one run, what is due and in which order; `worker.py`: the thread that starts it.
-- The ways to questions, each a prompt in `src/colliculus/prompts/` and a check of the answer:
-  `recurring.py`, `news.py`, `followup.py`; what they share is in `material.py`.
+- The ways to questions, each a prompt in `prompts/` and a check of the answer: `recurring.py`,
+  `news.py`, `followup.py`; what they share is in `material.py`.
 - `llm.py`: one JSON call with one repair round. `choose.py`: which question comes first.
 
-**The app**
-- `src/colliculus/app/`: `launcher.py`, the start of `colli app`, one app per instance;
-  `instance.py`, the instance folder; `token.py`, the token of `/mcp`.
-- `src/colliculus/interfaces/mcp.py`: the three tools of the agents (FastMCP).
-- `src/colliculus/interfaces/web/`: the pages (Starlette, Jinja, htmx), one module per page
-  (`questions.py`, `done.py`, `taste.py`, `connect.py`, `settings.py`), the guards of a web app on
-  `127.0.0.1` (`security.py`), the request's language (`language.py`), the texts, `i18n/en.toml`
-  (the reference) and `i18n/de.toml`.
-
-**The command**: `src/colliculus/cli.py`, `colli app` and `colli run`.
+**The app** (`colliculus_app/`; see [app.md](app.md))
+- `cli.py`: the command `colli`, with `app` and `run`. It is in the app, not in the core as
+  Spine's, since both commands work on an instance.
+- `launcher.py`: the start of `colli app`, one app per instance; `instance.py`: the instance folder;
+  `token.py`: the token of `/mcp`.
+- `mcp.py`: the three tools of the agents (FastMCP).
+- `web/`: the pages (Starlette, Jinja, htmx), one module per page (`questions.py`, `done.py`,
+  `taste.py`, `connect.py`, `settings.py`), the guards of a web app on `127.0.0.1` (`security.py`),
+  the request's language (`language.py`).
+- `i18n/`: the texts, `en.toml` (the reference) and `de.toml`.
 
 **The tests** (`tests/`): `test_<module>.py` for the core, `test_app_<module>.py` for the app;
 `wiki_helpers.py` writes a small home wiki, `fakes.py` has a language model with prepared answers.

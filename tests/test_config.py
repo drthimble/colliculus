@@ -1,6 +1,6 @@
 import pytest
 
-from colliculus.core.config import ConfigError, load_config
+from colliculus.config import ConfigError, load_config
 
 
 def write(tmp_path, text):

@@ -1,8 +1,8 @@
 import pytest
 
-from colliculus.app.instance import open_instance, try_lock
-from colliculus.cli import main
-from colliculus.core import runner
+from colliculus import runner
+from colliculus_app.cli import main
+from colliculus_app.instance import open_instance, try_lock
 from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat
 

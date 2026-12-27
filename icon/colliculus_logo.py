@@ -7,7 +7,7 @@ hills (corpora quadrigemina). Sister icon of
 Spine, Thalamus and Dr.Thimble: same 64-unit grid, bevelled edge, grain, vignette
 and mint or 405 nm violet glow.
 
-    python3 icon/colliculus_logo.py src/colliculus/interfaces/web/static/colliculus-logo.svg
+    python3 icon/colliculus_logo.py colliculus_app/web/static/colliculus-logo.svg
     python3 icon/colliculus_logo.py colliculus-logo-violet.svg violet
 
 The optional second argument picks the glow: mint (default) or violet (405 nm). Only

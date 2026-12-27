@@ -5,10 +5,11 @@ import re
 from pathlib import Path
 
 import colliculus
-from colliculus.app.instance import health_proof
-from colliculus.interfaces.web.language import language_cookie, local_target
-from colliculus.interfaces.web.security import cookie_name
-from colliculus.interfaces.web.sidebar import sidebar_cookie
+import colliculus_app
+from colliculus_app.instance import health_proof
+from colliculus_app.web.language import language_cookie, local_target
+from colliculus_app.web.security import cookie_name
+from colliculus_app.web.sidebar import sidebar_cookie
 
 NONCE = "0123456789abcdef0123456789abcdef"
 
@@ -157,7 +158,7 @@ async def test_each_page_has_its_head(web, page):
 
 
 def test_every_colour_is_a_token():
-    web = Path(colliculus.__file__).parent / "interfaces" / "web"
+    web = Path(colliculus_app.__file__).parent / "web"
     files = [web / "static" / "base.css", web / "static" / "app.css", web / "static" / "app.js",
              *sorted((web / "templates").glob("*.html"))]
     # Dark mode overrides base.css's tokens; a colour named anywhere else would stay light. So a

@@ -1,7 +1,7 @@
 import pytest
 
-from colliculus.core.config import ConfigError, load_config
-from colliculus.core.config_edit import edit_config
+from colliculus.config import ConfigError, load_config
+from colliculus.config_edit import edit_config
 
 TEXT = (
     '# mine\ninclude = "a.toml"  # Spine\nlater_days = 3\n\n[server]\nport = 9000 # taken care of\n'

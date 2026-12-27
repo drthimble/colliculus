@@ -1,6 +1,6 @@
 """A language model for tests: it answers with prepared replies and keeps what it was asked."""
 
-from colliculus.core.llm import LLMCallError
+from colliculus.llm import LLMCallError
 
 
 class FakeModel:

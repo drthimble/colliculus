@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-colli = "colliculus.cli:main"
+colli = "colliculus_app.cli:main"
 
 [dependency-groups]
 dev = [
@@ -30,7 +30,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/colliculus"]
+packages = ["colliculus", "colliculus_app"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]  # the shared helpers are imported as tests.fakes, tests.wiki_helpers
@@ -41,12 +41,12 @@ faulthandler_timeout = 120
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 
-# Ruff with its default rules. The code is wrapped at 100 columns, as Spine's; app/launcher.py and
-# cli.py are still wider (the default rules do not check the length).
+# Ruff with its default rules. The code is wrapped at 100 columns, as Spine's; colliculus_app/launcher.py
+# and cli.py are still wider (the default rules do not check the length).
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-src = ["src", "tests"]
+src = ["colliculus", "colliculus_app", "tests"]
 
 [tool.ruff.lint]
 ignore = [
@@ -55,7 +55,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["colliculus", "tests"]
+known-first-party = ["colliculus", "colliculus_app", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "icon/**" = ["C408"]  # copied from Dr.Thimble

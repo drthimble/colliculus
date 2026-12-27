@@ -8,15 +8,15 @@ from unittest.mock import Mock
 import httpx2
 import pytest
 
-from colliculus.app.instance import open_instance
-from colliculus.app.token import McpToken
-from colliculus.core.config import load_config
-from colliculus.core.runner import Runner
-from colliculus.core.store import Store
-from colliculus.core.worker import Worker
-from colliculus.interfaces.mcp import build_server
-from colliculus.interfaces.web import build_app, render
-from colliculus.interfaces.web.state import WebState
+from colliculus.config import load_config
+from colliculus.runner import Runner
+from colliculus.store import Store
+from colliculus.worker import Worker
+from colliculus_app.instance import open_instance
+from colliculus_app.mcp import build_server
+from colliculus_app.token import McpToken
+from colliculus_app.web import build_app, render
+from colliculus_app.web.state import WebState
 from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat
 

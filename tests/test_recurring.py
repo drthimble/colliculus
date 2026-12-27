@@ -1,8 +1,8 @@
-from colliculus.core import recurring
-from colliculus.core.chats import Chat
-from colliculus.core.llm import InvalidAnswer, LLMTally, Unreachable
-from colliculus.core.recurring import find_recurring
-from colliculus.core.taste import Taste
+from colliculus import recurring
+from colliculus.chats import Chat
+from colliculus.llm import InvalidAnswer, LLMTally, Unreachable
+from colliculus.recurring import find_recurring
+from colliculus.taste import Taste
 from tests.fakes import FakeModel
 
 NOW = "2026-09-10T10:00:00+02:00"

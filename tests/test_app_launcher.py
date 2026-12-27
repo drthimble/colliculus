@@ -1,4 +1,4 @@
-"""colliculus.app.launcher: `colli app` takes the instance's lock, serves the pages and /mcp on one
+"""colliculus_app.launcher: `colli app` takes the instance's lock, serves the pages and /mcp on one
 port of 127.0.0.1, hands over to an app of the instance that runs already, and stops one (--quit) or
 names its start URL (--url)."""
 
@@ -14,10 +14,11 @@ import httpx2
 import pytest
 from fastmcp import Client
 
-from colliculus.app import instance as instance_module
-from colliculus.app import launcher
-from colliculus.app.instance import load_or_create_secret, open_instance
-from colliculus.app.launcher import (
+from colliculus.config import load_config
+from colliculus_app import instance as instance_module
+from colliculus_app import launcher
+from colliculus_app.instance import load_or_create_secret, open_instance
+from colliculus_app.launcher import (
     PortTaken,
     bind_port,
     find_running,
@@ -26,8 +27,7 @@ from colliculus.app.launcher import (
     start_url,
     stop_running,
 )
-from colliculus.app.token import McpToken
-from colliculus.core.config import load_config
+from colliculus_app.token import McpToken
 from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat
 

@@ -1,7 +1,7 @@
 import pytest
 
-from colliculus.core.config import load_config
-from colliculus.core.spine import SpineError, read_spine
+from colliculus.config import load_config
+from colliculus.spine import SpineError, read_spine
 
 ENRICH = '\n[enrich]\nbase_url = "http://llm.test/v1"\nmodel = "m"\nlanguage = "de"\ntemperature = 0.2\nextra_body = { a = 1 }\n'
 HOME = '\n[sinks.own]\nprovider = "wiki"\nrepo = "wikis/home"\nhome = true\n'

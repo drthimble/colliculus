@@ -1,6 +1,6 @@
 import pytest
 
-from colliculus.core.chats import read_wiki
+from colliculus.chats import read_wiki
 from tests.wiki_helpers import DE, EN, write_chat
 
 

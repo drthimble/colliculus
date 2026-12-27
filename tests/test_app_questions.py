@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from colliculus.core.taste import read_taste
+from colliculus.taste import read_taste
 
 NOW = "2026-05-10T10:00:00+02:00"
 

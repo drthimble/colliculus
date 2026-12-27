@@ -1,0 +1,436 @@
+"""The questions of one user, in one SQLite file: each with the chats it comes from and the answers
+to it, the chats read so far, and what the user did lately. Of a deleted question nothing stays. The
+web pages, the MCP tools and the run share one Store from several threads; a lock lets one in at a
+time."""
+
+from __future__ import annotations
+
+import json
+import secrets
+import sqlite3
+import threading
+from collections import Counter
+from collections.abc import Collection, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, timedelta
+from itertools import pairwise
+from pathlib import Path
+from statistics import median
+
+from colliculus.chats import Chat, short_topic
+
+ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/l/i
+RECURRING_DAYS = 3  # asked on this many days, a question is one the user keeps coming back to
+SHORTEST_RHYTHM = 28  # days until an answered recurring question comes back, at the earliest
+HOME = "home"  # the only wiki so far; the column is there for the others
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS question (
+  id TEXT PRIMARY KEY, wiki TEXT NOT NULL, text TEXT NOT NULL, about TEXT NOT NULL, state TEXT NOT NULL,
+  parent TEXT REFERENCES question(id) ON DELETE SET NULL, depth INTEGER NOT NULL, created TEXT NOT NULL,
+  hidden_until TEXT, offered_at TEXT);
+CREATE TABLE IF NOT EXISTS evidence (
+  question TEXT NOT NULL REFERENCES question(id) ON DELETE CASCADE, chat_id TEXT NOT NULL, date TEXT NOT NULL,
+  title TEXT NOT NULL, path TEXT NOT NULL, topics TEXT NOT NULL,
+  asked INTEGER NOT NULL,  -- 0: background a follow-up question took over
+  PRIMARY KEY (question, chat_id));
+CREATE TABLE IF NOT EXISTS answer (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL REFERENCES question(id) ON DELETE CASCADE,
+  date TEXT NOT NULL, text TEXT NOT NULL, result TEXT NOT NULL, handled INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS chat (
+  chat_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, since TEXT NOT NULL, read INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS reaction (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"""
+
+
+@dataclass(frozen=True)
+class Evidence:
+    chat_id: str
+    date: str
+    title: str
+    path: str
+    topics: tuple[str, ...]
+    asked: bool  # the user asked it there; False: background a follow-up question took over
+
+
+@dataclass(frozen=True)
+class Answer:
+    id: int
+    date: str
+    text: str
+    result: str  # what came out of it, "" until handled
+    handled: bool  # follow-up questions were thought about
+
+
+@dataclass(frozen=True)
+class Question:
+    id: str
+    text: str
+    about: str
+    state: str  # "open" or "done"
+    parent: str | None  # the question whose answer it came from
+    depth: int  # 1 for the first of a chain
+    created: str
+    hidden_until: str | None  # a day; until then it is not offered
+    offered_at: str | None
+    evidence: tuple[Evidence, ...]
+    answers: tuple[Answer, ...]
+
+    @property
+    def asked_days(self) -> tuple[str, ...]:
+        return tuple(sorted({e.date for e in self.evidence if e.asked}))
+
+    @property
+    def recurring(self) -> bool:
+        return len(self.asked_days) >= RECURRING_DAYS
+
+    @property
+    def topic(self) -> str:
+        """The topic most of its chats share, "" without one."""
+        topics = Counter(short for e in self.evidence if (short := short_topic(e.topics)))
+        return topics.most_common(1)[0][0] if topics else ""
+
+
+def clean_id(text: str) -> str:
+    """The id as it is stored, from the ways agents and people write it: "Q-7F3K", "7f3k"."""
+    text = text.strip().lower()
+    return text if text.startswith("q-") else f"q-{text}"
+
+
+def _draw() -> str:
+    return "q-" + "".join(secrets.choice(ALPHABET) for _ in range(4))
+
+
+def rhythm(days: Sequence[str]) -> int:
+    """The days between two times a question was asked, usually."""
+    gaps = [(date.fromisoformat(b) - date.fromisoformat(a)).days for a, b in pairwise(days)]
+    return max(SHORTEST_RHYTHM, int(median(gaps))) if gaps else SHORTEST_RHYTHM
+
+
+class Store:
+    def __init__(self, path: Path) -> None:
+        self._lock = threading.RLock()
+        self._depth = 0
+        self._con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._con.row_factory = sqlite3.Row
+        self._con.execute("PRAGMA journal_mode = WAL")
+        self._con.execute("PRAGMA foreign_keys = ON")
+        # a deleted question leaves no text in the file either
+        self._con.execute("PRAGMA secure_delete = ON")
+        self._con.executescript(_SCHEMA)
+
+    def close(self) -> None:
+        with self._lock:
+            self._con.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """All or nothing; within another transaction it is part of that one."""
+        with self._lock:
+            if self._depth == 0:
+                self._con.execute("BEGIN IMMEDIATE")
+            self._depth += 1
+            try:
+                yield
+            except BaseException:
+                self._depth -= 1
+                if self._depth == 0:
+                    self._con.execute("ROLLBACK")
+                raise
+            self._depth -= 1
+            if self._depth == 0:
+                self._con.execute("COMMIT")
+
+    # --- questions ---
+
+    def questions(self, state: str = "open") -> list[Question]:
+        with self.transaction():
+            rows = self._con.execute(
+                "SELECT * FROM question WHERE state = ? ORDER BY created, rowid", (state,)
+            ).fetchall()
+            return [self._question(row) for row in rows]
+
+    def get(self, id: str) -> Question | None:
+        with self.transaction():
+            row = self._con.execute(
+                "SELECT * FROM question WHERE id = ?", (clean_id(id),)
+            ).fetchone()
+            return None if row is None else self._question(row)
+
+    def _question(self, row: sqlite3.Row) -> Question:
+        evidence = self._con.execute(
+            "SELECT * FROM evidence WHERE question = ? ORDER BY date, chat_id", (row["id"],)
+        )
+        answers = self._con.execute(
+            "SELECT * FROM answer WHERE question = ? ORDER BY id", (row["id"],)
+        )
+        return Question(
+            id=row["id"],
+            text=row["text"],
+            about=row["about"],
+            state=row["state"],
+            parent=row["parent"],
+            depth=row["depth"],
+            created=row["created"],
+            hidden_until=row["hidden_until"],
+            offered_at=row["offered_at"],
+            evidence=tuple(
+                Evidence(
+                    e["chat_id"],
+                    e["date"],
+                    e["title"],
+                    e["path"],
+                    tuple(json.loads(e["topics"])),
+                    bool(e["asked"]),
+                )
+                for e in evidence
+            ),
+            answers=tuple(
+                Answer(a["id"], a["date"], a["text"], a["result"], bool(a["handled"]))
+                for a in answers
+            ),
+        )
+
+    def add(self, text: str, about: str, chats: Sequence[Chat], *, now: str) -> str:
+        with self.transaction():
+            id = self._insert(text, about, None, 1, now)
+            self._evidence(id, chats)
+            return id
+
+    def _insert(self, text: str, about: str, parent: str | None, depth: int, now: str) -> str:
+        while self._con.execute("SELECT 1 FROM question WHERE id = ?", (id := _draw(),)).fetchone():
+            pass
+        self._con.execute(
+            "INSERT INTO question (id, wiki, text, about, state, parent, depth, created) VALUES (?, ?, ?, ?, 'open', ?, ?, ?)",
+            (id, HOME, text, about, parent, depth, now),
+        )
+        return id
+
+    def _evidence(self, id: str, chats: Sequence[Chat], *, asked: bool = True) -> None:
+        self._con.executemany(
+            "INSERT INTO evidence VALUES (?, ?, ?, ?, ?, ?, "
+            + (
+                "1) ON CONFLICT DO UPDATE SET asked = 1, date = excluded.date"
+                if asked
+                else "0) ON CONFLICT DO NOTHING"
+            ),
+            [
+                (id, c.chat_id, c.date, c.title, c.path, json.dumps(c.topics, ensure_ascii=False))
+                for c in chats
+            ],
+        )
+
+    def _is_open(self, id: str) -> bool:
+        return (
+            self._con.execute(
+                "SELECT 1 FROM question WHERE id = ? AND state = 'open'", (id,)
+            ).fetchone()
+            is not None
+        )
+
+    def ask_again(self, id: str, chats: Sequence[Chat]) -> bool:
+        """The user asked it in these chats too. False: it is gone or done meanwhile."""
+        with self.transaction():
+            if not self._is_open(id := clean_id(id)):
+                return False
+            self._evidence(id, chats)
+            return True
+
+    def mention(self, id: str, chats: Sequence[Chat]) -> None:
+        """These chats are about the question, but the user did not ask it there."""
+        with self.transaction():
+            if self.get(id) is not None:
+                self._evidence(clean_id(id), chats, asked=False)
+
+    def later(self, id: str, until: str) -> bool:
+        with self.transaction():
+            done = self._con.execute(
+                "UPDATE question SET hidden_until = ? WHERE id = ? AND state = 'open'",
+                (until, clean_id(id)),
+            )
+            return done.rowcount == 1
+
+    def offered(self, ids: Sequence[str], now: str) -> None:
+        with self.transaction():
+            self._con.executemany(
+                "UPDATE question SET offered_at = ? WHERE id = ?",
+                [(now, clean_id(id)) for id in ids],
+            )
+
+    def delete(self, id: str) -> str | None:
+        """Delete a question with all that belongs to it; its text, None when there is no such
+        question."""
+        with self.transaction():
+            row = self._con.execute(
+                "SELECT text FROM question WHERE id = ?", (clean_id(id),)
+            ).fetchone()
+            self._con.execute("DELETE FROM question WHERE id = ?", (clean_id(id),))
+        with self._lock:
+            if self._depth == 0:  # what is deleted also leaves the write-ahead log
+                self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return None if row is None else row["text"]
+
+    # --- answers ---
+
+    def answer(
+        self, id: str, text: str, now: str, followups: Sequence[str] = ()
+    ) -> list[str] | None:
+        """Note what came out of a talk. With `followups` (questions that came up in it) the answer
+        is settled at once and their ids are returned, else it waits for the run (pending). None:
+        the question is gone or done."""
+        with self.transaction():
+            question = self.get(id)
+            if question is None or question.state != "open":
+                return None
+            answer = self._con.execute(
+                "INSERT INTO answer (question, date, text, result, handled) VALUES (?, ?, ?, '', 0)",
+                (question.id, now, text),
+            ).lastrowid
+            wanted = [
+                (clean, question.about) for text_ in followups if (clean := " ".join(text_.split()))
+            ]
+            return self.settle(answer, text, wanted, now) if wanted else []
+
+    def pending(self) -> list[tuple[Question, Answer]]:
+        """The answers whose follow-up questions nobody thought about yet, oldest first."""
+        with self.transaction():
+            rows = self._con.execute(
+                "SELECT id, question FROM answer WHERE handled = 0 ORDER BY id"
+            ).fetchall()
+            found = []
+            for row in rows:
+                question = self.get(row["question"])
+                found.append(
+                    (
+                        question,
+                        next(answer for answer in question.answers if answer.id == row["id"]),
+                    )
+                )
+            return found
+
+    def settle(
+        self, answer_id: int, result: str, followups: Sequence[tuple[str, str]], now: str
+    ) -> list[str]:
+        """Close an answer: each of `followups` (text, about) becomes a question of its own. The
+        answered one is done; a recurring one stays with its text and is hidden until its rhythm
+        brings it back. The ids of the new questions; none when the question is gone meanwhile or
+        the answer is settled already."""
+        with self.transaction():
+            row = self._con.execute(
+                "SELECT question FROM answer WHERE id = ? AND handled = 0", (answer_id,)
+            ).fetchone()
+            if row is None:
+                return []
+            question = self.get(row["question"])
+            self._con.execute(
+                "UPDATE answer SET result = ?, handled = 1 WHERE id = ?", (result, answer_id)
+            )
+            if question.recurring:
+                until = date.fromisoformat(now[:10]) + timedelta(days=rhythm(question.asked_days))
+                self._con.execute(
+                    "UPDATE question SET hidden_until = ? WHERE id = ?",
+                    (until.isoformat(), question.id),
+                )
+            else:
+                self._con.execute("UPDATE question SET state = 'done' WHERE id = ?", (question.id,))
+            ids = []
+            for text, about in followups:
+                id = self._insert(text, about, question.id, question.depth + 1, now)
+                self._con.execute(
+                    "INSERT INTO evidence SELECT ?, chat_id, date, title, path, topics, 0 FROM evidence WHERE question = ?",
+                    (id, question.id),
+                )
+                ids.append(id)
+            return ids
+
+    # --- the chats read so far ---
+
+    def notice(self, chats: Sequence[Chat], now: str) -> None:
+        """New chats, and those that changed since, wait to be read."""
+        with self.transaction():
+            self._con.executemany(
+                "INSERT INTO chat VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET"
+                " fingerprint = excluded.fingerprint, since = excluded.since, read = 0"
+                " WHERE fingerprint <> excluded.fingerprint",
+                [(chat.chat_id, chat.fingerprint, now) for chat in chats],
+            )
+
+    def waiting(self) -> dict[str, str]:
+        """The chats that wait, each with the moment it was first seen so."""
+        with self.transaction():
+            rows = self._con.execute(
+                "SELECT chat_id, since FROM chat WHERE read = 0 ORDER BY chat_id"
+            )
+            return {row["chat_id"]: row["since"] for row in rows}
+
+    def noticed_since(self, moment: str) -> set[str]:
+        """The chats that are new or changed since `moment` (excluded)."""
+        with self.transaction():
+            return {
+                row["chat_id"]
+                for row in self._con.execute("SELECT chat_id FROM chat WHERE since > ?", (moment,))
+            }
+
+    def mark_read(self, chats: Sequence[Chat]) -> None:
+        with self.transaction():
+            self._con.executemany(
+                "INSERT INTO chat VALUES (?, ?, '', 1) ON CONFLICT DO UPDATE SET"
+                " fingerprint = excluded.fingerprint, read = 1",
+                [(chat.chat_id, chat.fingerprint) for chat in chats],
+            )
+
+    def forget_missing(self, chat_ids: Collection[str]) -> int:
+        """Forget every chat that is not in `chat_ids`: what is deleted in Spine does not live on
+        here. A question left without a chat goes too, unless the user answered it or it came from
+        an answer. The number of those."""
+        with self.transaction():
+            self._con.execute("CREATE TEMP TABLE IF NOT EXISTS present (chat_id TEXT PRIMARY KEY)")
+            self._con.execute("DELETE FROM present")
+            self._con.executemany(
+                "INSERT OR IGNORE INTO present VALUES (?)", [(id,) for id in chat_ids]
+            )
+            self._con.execute("DELETE FROM chat WHERE chat_id NOT IN (SELECT chat_id FROM present)")
+            self._con.execute(
+                "DELETE FROM evidence WHERE chat_id NOT IN (SELECT chat_id FROM present)"
+            )
+            gone = self._con.execute(
+                "DELETE FROM question WHERE parent IS NULL AND id NOT IN (SELECT question FROM evidence)"
+                " AND id NOT IN (SELECT question FROM answer)"
+            )
+            return gone.rowcount
+
+    # --- what the user did lately, and notes of the run ---
+
+    def react(self, kind: str, text: str, now: str) -> None:
+        """Remember a reaction ("answer", "later", "delete", "never") until the text on the user's
+        taste took it in."""
+        with self.transaction():
+            self._con.execute(
+                "INSERT INTO reaction (kind, text, at) VALUES (?, ?, ?)", (kind, text, now)
+            )
+
+    def reactions(self) -> list[tuple[int, str, str]]:
+        with self.transaction():
+            return [
+                tuple(row)
+                for row in self._con.execute("SELECT id, kind, text FROM reaction ORDER BY id")
+            ]
+
+    def drop_reactions(self, up_to: int) -> None:
+        with self.transaction():
+            self._con.execute("DELETE FROM reaction WHERE id <= ?", (up_to,))
+
+    def get_meta(self, key: str) -> str | None:
+        with self.transaction():
+            row = self._con.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+            return None if row is None else row["value"]
+
+    def set_meta(self, key: str, value: str) -> None:
+        with self.transaction():
+            self._con.execute(
+                "INSERT INTO meta VALUES (?, ?) ON CONFLICT DO UPDATE SET value = excluded.value",
+                (key, value),
+            )

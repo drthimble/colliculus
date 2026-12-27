@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from colliculus.cli import main
-from colliculus.core.config import SETTINGS, load_config
-from colliculus.core.spine import SAMPLING
-from colliculus.interfaces import mcp
+from colliculus.config import SETTINGS, load_config
+from colliculus.spine import SAMPLING
+from colliculus_app import mcp
+from colliculus_app.cli import main
 
 ROOT = Path(__file__).parent.parent
 DOCS = [ROOT / "README.md", ROOT / "SECURITY.md", *sorted((ROOT / "docs").glob("*.md"))]

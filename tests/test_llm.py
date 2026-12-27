@@ -4,7 +4,7 @@ import httpx2
 import pytest
 from pydantic import BaseModel
 
-from colliculus.core.llm import (
+from colliculus.llm import (
     InvalidAnswer,
     LLMCallError,
     LLMTally,
@@ -12,7 +12,7 @@ from colliculus.core.llm import (
     Unreachable,
     load_prompt,
 )
-from colliculus.core.spine import LLMConfig
+from colliculus.spine import LLMConfig
 
 LLM = LLMConfig("http://llm.test/v1", "m", "s3cret", 5.0, 1000, {"temperature": 0.2}, {"top_k": 5})
 
@@ -135,7 +135,7 @@ def test_an_error_holds_neither_address_key_nor_text(reply):
 
 
 def test_a_prompt_is_filled_in(tmp_path, monkeypatch):
-    monkeypatch.setattr("colliculus.core.llm.PROMPTS", tmp_path)
+    monkeypatch.setattr("colliculus.llm.PROMPTS", tmp_path)
     (tmp_path / "x.md").write_text("Write in $language. $$5\n", encoding="utf-8")
     assert load_prompt("x", language="German $never") == "Write in German $never. $5\n"
     with pytest.raises(KeyError):

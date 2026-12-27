@@ -173,3 +173,11 @@ def test_reading_creates_nothing_whether_the_app_runs_or_not(store, id, reported
     assert "colliculus.db-wal" not in before
     assert len(reported()) == 1 and files() == before
     assert read_corrections(tmp_path / "none.db", ("full",)) == [] and files() == before
+
+
+def test_what_takes_the_place_of_a_report_has_a_later_date(store, id, reported):
+    store.answer(id, "Off.", "2026-09-10T10:00:00.700000+02:00")
+    store.answer(id, "On.", "2026-09-10T10:00:00.900000+02:00")
+    assert (reported()[0]["date"], reported()[0]["text"]) == ("2026-09-10T10:00:01.700000+02:00", "On.")
+    store.delete(id, "2026-09-10T08:00:00+01:00")  # the clock went back
+    assert (reported()[0]["date"], reported()[0]["text"]) == ("2026-09-10T10:00:02.700000+02:00", None)

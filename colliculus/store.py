@@ -361,7 +361,16 @@ class Store:
 
     def _correct(self, id: str, date: str, text: str | None) -> None:
         """Note for Spine what became of the question, in place of what was noted before; nothing
-        for one that came from no contradiction, or whose entry has left its page."""
+        for one that came from no contradiction, or whose entry has left its page. Spine tells two
+        notes by their dates, to the second, so the later one has a later date whatever the clock
+        says."""
+        before = self._con.execute(
+            "SELECT date FROM correction WHERE question = ?", (id,)
+        ).fetchone()
+        if before is not None:
+            last = datetime.fromisoformat(before["date"])
+            if datetime.fromisoformat(date).replace(microsecond=0) <= last.replace(microsecond=0):
+                date = (last + timedelta(seconds=1)).isoformat()
         self._con.execute(
             "INSERT OR REPLACE INTO correction"
             " (conflict, question, wiki, topic, subject, sources, date, text)"

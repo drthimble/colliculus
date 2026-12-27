@@ -48,7 +48,7 @@ async def test_nav_shows_spine_only_while_the_config_names_one(web, page):
     # Spine's logo (copies of its day icon and night logo) instead of a line icon; alt="",
     # the label names it
     link = re.search(r'<a href="/spine" target="_blank" rel="noreferrer">(.*?)</a>', text).group(1)
-    assert link == f'{LOGO}<span class="label">Spine</span>'
+    assert link == f'{LOGO}<span class="label">Spine ↗</span>'
     for name in ("spine-day.svg", "spine-logo.svg"):
         assert (await client.get(f"/static/{name}")).status_code == 200
     forget_spine(state)
@@ -61,7 +61,7 @@ async def test_nav_names_spine_in_its_title_when_folded(web, page, post):
     _, client = web
     await page("/done")
     await post(client, "/sidebar", {"folded": "1", "next": "/done"})
-    assert f'<a href="/spine" target="_blank" rel="noreferrer" title="Spine">{LOGO}' in await page(
+    assert f'<a href="/spine" target="_blank" rel="noreferrer" title="Spine ↗">{LOGO}' in await page(
         "/done"
     )
 

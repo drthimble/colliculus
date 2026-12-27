@@ -12,8 +12,9 @@ address in place of `127.0.0.1`.
 **Hermes Agent** takes its command in the app and in the terminal, and asks for the token:
 
 - Hermes Desktop, or Hermes in the browser (`hermes webapp`): under Capabilities → Connectors choose
-  "Add your own" (or under Connections "Add MCP server"), paste the command into the top field, set
-  Auth to "Bearer token", enter the token and save.
+  "Add MCP server" ("Add your own" in some views) and paste the command into the top field. The type
+  must be "Streamable HTTP": only then is there a field for the token. Set Auth to "Bearer token",
+  enter the token and save.
 - Terminal: run the command on the computer Hermes runs on and enter the token when Hermes asks.
 
 Hermes itself calls the address, not your browser: if it runs on a server or in a container,

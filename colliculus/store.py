@@ -193,16 +193,17 @@ class Store:
             self._depth += 1
             try:
                 yield
+                if self._depth == 1:
+                    self._con.execute("COMMIT")
             except BaseException:
-                self._depth -= 1
-                if self._depth == 0:
+                # after some errors SQLite has rolled back by itself
+                if self._depth == 1 and self._con.in_transaction:
                     self._con.execute("ROLLBACK")
                 raise
-            self._depth -= 1
-            if self._depth == 0:
-                self._con.execute("COMMIT")
-                if self._deleted:
-                    self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            finally:
+                self._depth -= 1
+            if self._depth == 0 and self._deleted:
+                self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
     # --- questions ---
 

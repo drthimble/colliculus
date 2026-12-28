@@ -308,3 +308,27 @@ def test_background_is_no_day_on_which_it_was_asked(store):
     id = store.add("a?", "", [chat(1)], now=NOW)
     store.mention(id, [chat(2, "2026-08-01"), chat(1)])
     assert store.get(id).asked_days == ("2026-06-01",) and len(store.get(id).evidence) == 2
+
+
+def test_a_commit_that_fails_does_not_block_the_store(store, monkeypatch):
+    class Full:
+        """The connection, whose next COMMIT finds the disk full."""
+
+        def __init__(self, con):
+            self.con, self.failed = con, False
+
+        def execute(self, sql, *args):
+            if sql == "COMMIT" and not self.failed:
+                self.failed = True
+                raise sqlite3.OperationalError("disk full")
+            return self.con.execute(sql, *args)
+
+        def __getattr__(self, name):
+            return getattr(self.con, name)
+
+    monkeypatch.setattr(store, "_con", Full(store._con))
+    with pytest.raises(sqlite3.OperationalError, match="disk full"):
+        store.set_meta("a", "1")
+    assert store.get_meta("a") is None
+    store.set_meta("a", "2")
+    assert store.get_meta("a") == "2"

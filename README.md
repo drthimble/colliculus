@@ -88,7 +88,7 @@ you have a question for me?"*
 
 - [docs/app.md](docs/app.md): the app: its pages, starting and stopping, what is kept where.
 - [docs/clients.md](docs/clients.md): connecting Claude Code, Claude Desktop, Hermes Agent and
-  others, and the three tools.
+  others, and the tools.
 - [docs/how-it-works.md](docs/how-it-works.md): how questions come about, grow and are chosen, and
   what a search costs.
 - [docs/architecture.md](docs/architecture.md): how it fits together, the module map, the glossary,

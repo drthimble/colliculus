@@ -222,7 +222,7 @@ show = "Show token and snippets"
 renew = "Create new token"
 renew_hint = "Locks out every client that still has the old one."
 can = "What the agent can do"
-can_text = "It takes questions, looks into your notes and asks you, says what came out, and puts questions off or deletes them. It needs access to your wikis or your memory as well, for instance through Thalamus."
+can_text = "It takes questions, looks into your notes and asks you, says what came out, and puts questions off, deletes them, has them come back or adds new ones for you. It needs access to your wikis or your memory as well, for instance through Thalamus."
 
 [connect.renewed]
 title = "New token created"

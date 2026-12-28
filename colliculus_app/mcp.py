@@ -1,4 +1,4 @@
-"""The MCP side: three tools with which an agent takes a question, talks about it with the user and
+"""The MCP side: the tools with which an agent takes a question, talks about it with the user and
 says what came out. Questions are answered here only, never in the browser: a talk often needs a
 look into the user's notes or a web search, and it comes back through Spine as a chat of its own."""
 

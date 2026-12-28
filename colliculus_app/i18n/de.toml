@@ -221,7 +221,7 @@ show = "Token und Snippets anzeigen"
 renew = "Neues Token erzeugen"
 renew_hint = "Sperrt jeden Client aus, der noch das alte hat."
 can = "Was der Agent damit kann"
-can_text = "Er holt Fragen, sieht in deinen Notizen nach und fragt dich, meldet das Ergebnis und stellt Fragen zurück oder löscht sie. Dafür braucht er auch Zugriff auf deine Wikis oder dein Gedächtnis, zum Beispiel über Thalamus."
+can_text = "Er holt Fragen, sieht in deinen Notizen nach und fragt dich, meldet das Ergebnis, stellt Fragen zurück, löscht sie, lässt sie wiederkommen oder trägt neue für dich ein. Dafür braucht er auch Zugriff auf deine Wikis oder dein Gedächtnis, zum Beispiel über Thalamus."
 
 [connect.renewed]
 title = "Neues Token erzeugt"

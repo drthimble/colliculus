@@ -29,7 +29,7 @@ from colliculus.spine import SpineError
 from colliculus_app.web.render import render
 from colliculus_app.web.state import AppState, app_state
 
-HOSTS = ("127.0.0.1", "0.0.0.0")  # as app/launcher.py takes them
+HOSTS = ("127.0.0.1", "0.0.0.0")  # as launcher.py takes them
 KEY_FILE = "llm.key"  # in the instance's secrets/
 
 

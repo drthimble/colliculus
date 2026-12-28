@@ -121,8 +121,9 @@ def _take(
     if known is not None:
         if known.state == "done":
             return  # it is settled; only a new chat asks it anew (news)
-        if {chat.chat_id for chat in chats} - {e.chat_id for e in known.evidence}:
-            store.ask_again(known.id, chats)
+        noted = {e.chat_id for e in known.evidence}
+        if more := [c for c in chats if c.chat_id not in noted and not known.talked_about(c.date)]:
+            store.ask_again(known.id, more)
             outcome.again += 1
     elif len({chat.date for chat in chats}) >= RECURRING_DAYS and (
         # else a deleted question came back from old chats

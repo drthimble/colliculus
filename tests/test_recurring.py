@@ -181,3 +181,19 @@ def test_a_settled_question_does_not_come_back_from_the_search(store):
         assert "Better drill by now?" in model.calls[0][1]
         store.set_meta("recurring_at", NOW)
     assert store.questions() == [] and store.get(id).state == "done"
+
+
+def test_the_talk_about_a_question_does_not_count_as_asked_again(store):
+    scan(store, FakeModel(found(1, 2, 3)))
+    id = store.questions()[0].id
+    store.repeat(id, 30)
+    store.answer(id, "The old one is fine.", "2026-09-10T23:30:00+02:00")
+    store.settle(store.pending()[0][1].id, "The old one is fine.", [], NOW)
+    talk, noted, new = chat(5, "2026-09-11"), chat(6, "2026-09-05"), chat(7, "2026-10-05")
+    store.mention(id, [noted])
+    # nothing but the talk and what is noted already: not asked again
+    outcome = scan(store, FakeModel(found(1, 2, 3, 4, 5, id=id)), [*CHATS[:3], noted, talk], now=LATER)
+    assert (outcome.again, len(store.get(id).asked_days)) == (0, 3)
+    chats = [*CHATS[:3], noted, talk, new]
+    outcome = scan(store, FakeModel(found(1, 2, 3, 4, 5, 6, id=id)), chats, now=LATER)
+    assert (outcome.again, store.get(id).asked_days) == (1, (*DAYS[:3], "2026-10-05"))

@@ -113,6 +113,11 @@ class Question:
     def recurring(self) -> bool:
         return len(self.asked_days) >= RECURRING_DAYS
 
+    def talked_about(self, day: str) -> bool:
+        """Whether a chat of that day about it is the talk in which an agent asked it, which comes
+        back through Spine as a chat as well: it was answered about then."""
+        return any(days_between(answer.date, day) <= 1 for answer in self.answers)
+
     @property
     def topic(self) -> str:
         """The topic most of its chats share, "" without one."""
@@ -145,6 +150,10 @@ def subject_key(text: str) -> str:
     do."""
     text = " ".join(unicodedata.normalize("NFC", text).split()).casefold()
     return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def days_between(a: str, b: str) -> int:
+    return abs((date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])).days)
 
 
 def _draw() -> str:

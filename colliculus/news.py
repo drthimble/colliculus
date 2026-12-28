@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
-from datetime import date
 from itertools import groupby
 
 from pydantic import BaseModel
@@ -13,7 +12,7 @@ from pydantic import BaseModel
 from colliculus.chats import Chat
 from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.material import Outcome, fenced, in_parts, number, packets, plain
-from colliculus.store import HOME, Question, Store
+from colliculus.store import HOME, Question, Store, days_between
 from colliculus.taste import Taste
 
 PACKET = 30_000  # characters of chats in one call
@@ -121,20 +120,13 @@ def _take(
 
 
 def _again(store: Store, question: Question, chat: Chat, outcome: Outcome) -> None:
-    """The chat asks the question again. Not so the talk in which an agent asked it: that comes back
-    through Spine as a chat as well, and is only noted beside a question that is settled or was
-    answered about that day."""
-    if question.state == "open" and not any(
-        _days(answer.date, chat.date) <= 1 for answer in question.answers
-    ):
+    """The chat asks the question again. Not so the talk in which an agent asked it, and any chat
+    about a settled one: these are only noted beside it."""
+    if question.state == "open" and not question.talked_about(chat.date):
         store.ask_again(question.id, [chat])
         outcome.again += 1
     else:
         store.mention(question.id, [chat])
-
-
-def _days(a: str, b: str) -> int:
-    return abs((date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])).days)
 
 
 def _known(store: Store, now: str) -> list[Question]:
@@ -144,7 +136,7 @@ def _known(store: Store, now: str) -> list[Question]:
         *(
             q
             for q in store.questions("done", wiki=HOME)
-            if q.answers and _days(q.answers[-1].date, now) <= SETTLED
+            if q.answers and days_between(q.answers[-1].date, now) <= SETTLED
         ),
     ]
 

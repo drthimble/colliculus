@@ -140,6 +140,7 @@ class Judged:
     topic: str = ""  # this and `text` are known for one with a question
     text: str = ""  # its subject as the page words it
     decided: str = ""  # the day the user answered the question or put it away, in UTC as Spine's days
+    answered: bool = False  # they answered it and did not put it away since
 
 
 def clean_id(text: str) -> str:
@@ -602,7 +603,7 @@ class Store:
         with self.transaction():
             rows = self._con.execute(
                 "SELECT c.id, c.marks, c.data, COALESCE(c.question, r.question) AS question,"
-                " r.topic, r.subject, r.date, look.subject AS key FROM conflict c"
+                " r.topic, r.subject, r.date, r.text, look.subject AS key FROM conflict c"
                 " LEFT JOIN correction r ON r.conflict = c.id LEFT JOIN look ON look.conflict = c.id"
                 " WHERE c.wiki = ? ORDER BY c.id",
                 (wiki,),
@@ -621,6 +622,7 @@ class Store:
             topic=row["topic"] or data.get("topic", ""),
             text=subject,
             decided=str(day),
+            answered=row["text"] is not None,
         )
 
     def judge(

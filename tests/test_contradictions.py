@@ -441,3 +441,21 @@ def test_later_chats_that_agree_with_the_answer_do_not_ask_again_one_against_it_
         assert look(f"2026-09-{n}", agree=agree) == 0
     write_chat(wiki, "s:15", date="2026-09-15")
     assert look("2026-09-15", against=["2026/s-15"], agree=agree) == 1
+
+
+def test_beside_the_answer_a_newer_source_opens_what_was_deleted_afterwards(store, wiki):
+    def look(day, *refs):
+        write_conflicts(wiki, "diy/shed", ("Heating the shed", ("Heated.", "@home/shed.md"), ("Not.", "2026/s-2", *refs)))
+        return len(sync(store, "full", wiki, f"{day}T10:00:00+02:00"))
+
+    look("2026-09-10")
+    search(store, wiki, found(1))
+    (question,) = store.questions(wiki="full")
+    store.answer(question.id, "Not heated.", NOW)
+    ref = f"corrections/2026-09-10-colliculus-{question.id[2:]}"
+    assert look("2026-09-11", ref) == 0
+    # Spine keeps the entry then: a deletion says nothing a newer source could agree with
+    store.delete(question.id, "2026-09-12T10:00:00+02:00")
+    assert look("2026-09-12", ref) == 0
+    write_chat(wiki, "s:14", date="2026-09-14")
+    assert look("2026-09-14", ref, "2026/s-14") == 1

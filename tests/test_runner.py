@@ -82,6 +82,21 @@ def test_due_by_number_by_age_and_by_weeks(runner, home, store):
     assert runner.due(NOW + timedelta(weeks=4)) == {"news", "recurring"}
 
 
+@pytest.mark.parametrize("lost", ["file", "section"])
+def test_a_waiting_chat_that_cannot_be_read_makes_nothing_due(runner, home, store, lost):
+    first_run(runner, home, "2026-09-01")
+    chats(home, "2026-09-10", start=2)
+    runner.due(NOW)
+    if lost == "file":
+        next(home.glob("chats/2026/s-2.md")).write_text("broken", encoding="utf-8")
+    else:
+        write_chat(home, "s:2", date="2026-09-10", asked=None)
+    assert runner.due(NOW + timedelta(days=4)) == set()
+    # mended, it still waits
+    chats(home, "2026-09-10", start=2)
+    assert runner.due(NOW + timedelta(days=4)) == {"news"}
+
+
 def test_nothing_is_searched_while_the_summaries_lack_the_new_section(runner, home, store):
     for n in range(1, 5):
         write_chat(

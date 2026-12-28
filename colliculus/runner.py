@@ -145,7 +145,12 @@ class Runner:
         ):
             due.add("recurring")
         waiting = self.store.waiting()
-        since = list(waiting.values())
+        # only those that can be read now: a run would do nothing for the others
+        since = [
+            waiting[chat.chat_id]
+            for chat in wiki.chats
+            if chat.chat_id in waiting and chat.asked is not None
+        ]
         first = self.store.get_meta(LAST) is None
         if since and (
             first

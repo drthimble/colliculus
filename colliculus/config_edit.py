@@ -1,5 +1,7 @@
 """Changing colliculus.toml: the user's comments and order stay, and a change the app could not load
 is not written."""
+# Counterparts: Spine's spine_app/config_edit.py and Thalamus' src/thalamus/core/config_edit.py, each with code of its
+# own for the same job. What all three need of TOML stands in toml_file.py, the same file in all three.
 
 from __future__ import annotations
 

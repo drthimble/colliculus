@@ -1,8 +1,8 @@
 """The pages of `colli app`: Starlette routes and Jinja templates behind the guard of a web app on
 127.0.0.1, in the look and structure of Spine's and Thalamus' apps. Each page has a module with its
-`routes`; security, overview, spine, session, language, sidebar and render are copies of
-Thalamus'
-(src/thalamus/interfaces/web/)."""
+`routes`. security, session, language and sidebar are the same files as Thalamus'
+(src/thalamus/interfaces/web/), names holds what is Colliculus' own in them; overview, spine and render
+are copies with changes."""
 
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
 """What Colliculus needs of Spine's spine.toml: the home wiki's folder and the language model of
 [enrich]. Spine owns that file and may add keys and blocks at any time, so everything else is passed
 over without a word."""
+# Counterparts of _key: Spine's read_secret in spine/secret.py, Thalamus' resolve_secret in src/thalamus/core/config.py.
 
 from __future__ import annotations
 

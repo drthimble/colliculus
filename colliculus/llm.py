@@ -2,6 +2,8 @@
 Spine makes it (spine/enrich/llm.py). The endpoint may enforce the schema without showing it to the
 model; an endpoint that only does that gets fields filled with nonsense, so the form also stands in
 the system text."""
+# Its counterpart there is code of its own for the same call: how an answer is read (a <think> block, a fence, a content
+# that is no text) and corrected once. What is wrong in one is mostly wrong in both.
 
 from __future__ import annotations
 

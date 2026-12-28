@@ -52,9 +52,10 @@ one `Store`, which lets one thread in at a time.
 - `mcp.py`: the tools of the agents (FastMCP).
 - `web/`: the pages (Starlette, Jinja, htmx), one module per page (`overview.py`,
   `questions.py`, `done.py`, `taste.py`, `connect.py`, `settings.py`), the link to Spine and its
-  start (`spine.py`), the guards of a web app on `127.0.0.1` (`security.py`), the start URL and
-  quitting (`session.py`), the request's language (`language.py`), the folded sidebar
-  (`sidebar.py`); `names.py`: what is Colliculus' own in these four.
+  start (`spine.py`), the link to Thalamus (`companion.py`), the guards of a web app on `127.0.0.1`
+  (`security.py`), the start URL and quitting (`session.py`), the request's language
+  (`language.py`), the folded sidebar (`sidebar.py`); `names.py`: what is Colliculus' own in the
+  last five. `state.py`: what the routes share.
 - `i18n/`: the texts, `en.toml` (the reference) and `de.toml`.
 
 **The tests** (`tests/`): `test_<module>.py` for the core, `test_app_<module>.py` for the app;
@@ -66,11 +67,10 @@ These files are the same byte for byte; a change goes to every app that has them
 no zip while they differ:
 
 - in all three: `instance.py`, `running.py`, `toml_file.py`; below `web/` `static/base.css` (the look),
-  `static/htmx.min.js`, `static/spine-day.svg`, `static/spine-logo.svg`, `templates/locked.html` and
-  `templates/bye.html`;
-- in Thalamus: `web/security.py`, `web/session.py`, `web/language.py`, `web/sidebar.py`,
-  `i18n/__init__.py` and `web/templates/forbidden.html`;
-- in Spine: `static/colliculus-day.svg` and `static/colliculus-logo.svg`.
+  `static/htmx.min.js`, the icons of the three apps (`static/<app>-day.svg`, `static/<app>-logo.svg`),
+  `templates/locked.html` and `templates/bye.html`;
+- in Thalamus: `i18n/__init__.py`; below `web/` `security.py`, `session.py`, `language.py`, `sidebar.py`,
+  `companion.py` and `templates/` `forbidden.html`, `companion.html` and `_companion.html`.
 
 `launcher.py`, `web/overview.py`, `web/spine.py`, `web/render.py`, `web/templates/base.html` and
 `web/templates/_ui.html` are copies of Thalamus' with changes, as Thalamus runs on the same packages.

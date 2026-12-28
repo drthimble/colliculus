@@ -22,6 +22,7 @@ LLM = {
     "max_output_tokens",
     "timeout",
     *SAMPLING,
+    "extra_body",
 }
 
 
@@ -33,13 +34,14 @@ def test_the_example_holds_the_defaults(tmp_path):
         assert getattr(example, key) == getattr(default, key), key
 
 
-def test_the_commented_out_keys_of_the_example_are_known(tmp_path):
+def test_the_example_names_every_key(tmp_path):
     text = EXAMPLE.read_text(encoding="utf-8")
     live = re.sub(r"^# (?=(\[llm\]|[a-z_]+ = ))", "", text, flags=re.MULTILINE)
     path = tmp_path / "colliculus.toml"
     path.write_text(live, encoding="utf-8")
     assert load_config(path).include is not None
-    assert set(tomllib.loads(live)["llm"]) <= LLM
+    assert set(tomllib.loads(live)["llm"]) == LLM - {"api_key_env"}  # that one is named beside api_key_file
+    assert "api_key_env" in text
 
 
 def test_every_command_exists(capsys):

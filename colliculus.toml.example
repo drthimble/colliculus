@@ -39,4 +39,12 @@ port = 8750
 # api_key_file = "secrets/llm.key"      # or api_key_env = "NAME"
 # max_output_tokens = 32768             # the least with thinking, unless set here; raise it when answers are cut off
 # timeout = 900
+# Sampling: a key that neither file sets is not sent, and the server's default holds.
 # temperature = 0.6
+# top_p = 0.95
+# top_k = 20
+# min_p = 0
+# presence_penalty = 0
+# repetition_penalty = 1
+# Fields added to every request; they win over those Colliculus sets.
+# extra_body = { chat_template_kwargs = { enable_thinking = true } }

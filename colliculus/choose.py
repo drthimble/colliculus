@@ -54,24 +54,29 @@ def ranked(questions: Sequence[Question], active: Mapping[str, int], today: str)
 
 
 def _mixed(questions: Sequence[Question], weight: Callable[[Question], float]) -> list[Question]:
-    rest = sorted(((weight(q), q) for q in questions), key=lambda pair: (-pair[0], pair[1].id))
+    # the topic is counted out of the chats, so only once for each
+    rest = sorted(
+        ((weight(q), q.topic, q) for q in questions), key=lambda entry: (-entry[0], entry[2].id)
+    )
     order: list[Question] = []
+    topics = [""]  # of those in the order
     while rest:
-        recent = [_area(q) for q in order[-TURNS:]]
-        last = order[-1].topic if order else ""
+        areas, last = [_area(topic) for topic in topics[1:][-TURNS:]], topics[-1]
 
         def now(
-            pair: tuple[float, Question], recent: list[str] = recent, last: str = last
+            entry: tuple[float, str, Question], areas: list[str] = areas, last: str = last
         ) -> tuple[bool, float]:
-            return not last or pair[1].topic != last, pair[0] - WAIT * recent.count(_area(pair[1]))
+            return not last or entry[1] != last, entry[0] - WAIT * areas.count(_area(entry[1]))
 
         best = max(range(len(rest)), key=lambda i: now(rest[i]))
-        order.append(rest.pop(best)[1])
+        _, topic, question = rest.pop(best)
+        order.append(question)
+        topics.append(topic)
     return order
 
 
-def _area(question: Question) -> str:
-    return question.topic.partition("/")[0]
+def _area(topic: str) -> str:
+    return topic.partition("/")[0]
 
 
 def candidates(

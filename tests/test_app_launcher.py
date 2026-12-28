@@ -16,18 +16,10 @@ from fastmcp import Client
 
 from colliculus.config import load_config
 from colliculus_app import instance as instance_module
-from colliculus_app import launcher
+from colliculus_app import launcher, running
 from colliculus_app.instance import InstanceLock, load_or_create_secret, open_instance, try_lock
-from colliculus_app.launcher import (
-    PortTaken,
-    bind_port,
-    find_running,
-    main,
-    run_app,
-    start_url,
-    stop_running,
-    wait_for_turn,
-)
+from colliculus_app.launcher import PortTaken, bind_port, main, run_app
+from colliculus_app.running import find_running, start_url, stop_running, wait_for_turn
 from colliculus_app.token import McpToken
 from tests.fakes import FakeModel
 from tests.wiki_helpers import write_chat
@@ -160,7 +152,7 @@ def test_wait_for_turn_asks_no_app_before_the_holder_made_the_secret(tmp_path, m
         calls.append(secret)
         return 4711
 
-    monkeypatch.setattr(launcher, "find_running", answers_once_asked)
+    monkeypatch.setattr(running, "find_running", answers_once_asked)
     with try_lock(instance):
         assert wait_for_turn(instance, timeout=0.1, interval=0.01) == (None, None, None)
         assert calls == [] and not instance.secret_path.exists()
@@ -179,7 +171,7 @@ def test_wait_for_turn_takes_the_lock_once_the_holder_ends(tmp_path, monkeypatch
         if len(calls) == 2:
             held.release()  # the other start quits: it answers no more and lets go
 
-    monkeypatch.setattr(launcher, "find_running", ends_on_the_second_call)
+    monkeypatch.setattr(running, "find_running", ends_on_the_second_call)
     lock, port, read = wait_for_turn(instance, timeout=5, interval=0.01)
     try:
         assert isinstance(lock, InstanceLock) and port is None and read == secret

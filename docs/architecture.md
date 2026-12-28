@@ -47,7 +47,8 @@ one `Store`, which lets one thread in at a time.
 - `cli.py`: the command `colli`, with `app`, `run` and `corrections`. It is in the app, not in the
   core as Spine's, since all of them work on an instance.
 - `launcher.py`: the start of `colli app`, one app per instance; `instance.py`: the instance folder;
-  `token.py`: the token of `/mcp`.
+  `running.py`: finding and quitting an app that already runs; `names.py`: what is Colliculus' own in
+  those two; `token.py`: the token of `/mcp`.
 - `mcp.py`: the tools of the agents (FastMCP).
 - `web/`: the pages (Starlette, Jinja, htmx), one module per page (`overview.py`,
   `questions.py`, `done.py`, `taste.py`, `connect.py`, `settings.py`), the link to Spine and its

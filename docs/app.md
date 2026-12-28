@@ -46,7 +46,9 @@ Colliculus reads **one Spine**: the path `--include` enters takes the place of t
 the pages only show it. A start from another Spine therefore turns Colliculus to that one, and the next
 search forgets the questions that came from chats of the first alone and were never answered, but keeps
 your own and those that repeat. What it judged in a wiki of the first is forgotten at once when the other
-one has a wiki of the same name in another folder.
+one has a wiki of the same name in another folder. The same happens when you move the folder of a wiki:
+its open contradictions are asked anew, and an answer Spine has not fetched yet is not handed over. So let
+Spine run once before you move it.
 
 There is one app per instance: a second start opens the one that runs. The start URL holds the
 app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.

@@ -4,6 +4,7 @@ never its value."""
 
 from __future__ import annotations
 
+import os
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -90,8 +91,9 @@ def read_toml(path: Path) -> dict[str, Any]:
 
 
 def anchored(value: str, folder: Path) -> Path:
-    """`value` as an absolute path; a relative one starts at `folder`."""
-    return folder / Path(value).expanduser()
+    """`value` as an absolute path; a relative one starts at `folder`, also one with a ~user nobody
+    knows, which is then missing there."""
+    return folder / os.path.expanduser(value)  # Path.expanduser raises for that one
 
 
 def _table(data: Mapping[str, Any], key: str) -> Mapping[str, Any]:

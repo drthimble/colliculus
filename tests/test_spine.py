@@ -165,3 +165,29 @@ def test_a_key_that_fits_in_no_header_is_named_but_not_shown(tmp_path, key):
     with pytest.raises(SpineError) as caught:
         read_spine(config_of(tmp_path, text), {"LLM_KEY": key})
     assert caught.value.code == "no_key" and key not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        (HOME.replace("wikis/home", "~nosuchuser/home") + ENRICH, "home_missing"),
+        (HOME + ENRICH + 'api_key_file = "~nosuchuser/key"\n', "no_key"),
+    ],
+)
+def test_a_path_of_an_unknown_user_is_a_missing_one(tmp_path, text, code):
+    with pytest.raises(SpineError) as caught:
+        read_spine(config_of(tmp_path, text), {})
+    assert caught.value.code == code
+
+
+def test_an_include_of_an_unknown_user_cannot_be_read(tmp_path):
+    path = tmp_path / "colliculus.toml"
+    path.write_text('include = "~nosuchuser/spine.toml"\n', encoding="utf-8")
+    with pytest.raises(SpineError) as caught:
+        read_spine(load_config(path), {})
+    assert caught.value.code == "unreadable"
+
+
+def test_another_wiki_at_an_unknown_user_is_passed_over(tmp_path):
+    text = HOME + '[sinks.lost]\nprovider = "wiki"\nrepo = "~nosuchuser/x"\n' + ENRICH
+    assert "lost" not in read_spine(config_of(tmp_path, text), {}).wikis

@@ -177,3 +177,10 @@ def test_a_refusal_after_an_answer_costs_no_further_call():
     with pytest.raises(InvalidAnswer):
         asked.ask_json("s", "u", Reply, LLMTally())
     assert len(sent) == 2
+
+
+@pytest.mark.parametrize("content", [[{"type": "text", "text": GOOD}], {"text": GOOD}])
+def test_an_answer_that_is_no_text_lies_with_the_endpoint(content):
+    asked, _ = model(content)
+    with pytest.raises(Unreachable, match="no chat completion"):
+        asked.ask_json("s", "u", Reply, LLMTally())

@@ -126,6 +126,8 @@ class Model:
         try:
             choice = data["choices"][0]
             content = choice["message"].get("content") or ""
+            if not isinstance(content, str):  # such as a list of parts
+                raise TypeError
         except (KeyError, IndexError, TypeError, AttributeError):
             raise Unreachable("the endpoint's answer is no chat completion") from None
         self._works = True

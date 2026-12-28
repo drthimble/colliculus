@@ -149,6 +149,16 @@ def test_a_number_set_after_the_answer_brings_the_question_back(store, settled):
     )
 
 
+def test_a_number_taken_back_while_the_answer_waits_does_not_settle_the_question(store):
+    id = recurring(store, "2026-06-01")
+    store.repeat(id, 30)
+    store.answer(id, "fine", NOW)
+    store.repeat(id, 0)
+    assert store.get(id).state == "open" and len(store.pending()) == 1  # the run still settles it
+    store.settle(store.pending()[0][1].id, "Fine.", [], NOW)
+    assert store.get(id).state == "done"
+
+
 def test_the_same_number_again_and_a_question_without_an_answer_keep_what_was_put_off(store):
     id = recurring(store, "2026-06-01")
     store.later(id, "2026-09-24")

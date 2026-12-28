@@ -66,6 +66,13 @@ def test_a_failed_call_leaves_the_answer_waiting(store, answered):
     assert len(store.pending()) == 1 and store.get(answered).state == "open"
 
 
+def test_an_endpoint_that_is_down_is_not_called_for_the_other_answers(store, answered):
+    second = store.add("Which fence?", "", [chat(2)], now=NOW)
+    store.answer(second, "The green one.", NOW)
+    model = FakeModel(Unreachable("down"), Unreachable("down"))
+    assert run(store, model).errors == ["down"] and len(model.calls) == 1
+
+
 def test_an_answer_deleted_during_the_call_brings_nothing(store, answered):
     def delete(system, user):
         store.delete(answered, NOW)

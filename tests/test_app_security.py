@@ -48,6 +48,9 @@ async def test_post_from_foreign_origin_refused(web, login):
     data = {"lang": "de", "next": "/questions"}
     r = await client.post("/language", data=data, headers={"Origin": "http://evil.example"})
     assert r.status_code == 403 and "did not come from a page of the app" in r.text
+    # an opaque origin, such as a sandboxed frame or a local file
+    r = await client.post("/language", data=data, headers={"Origin": "null", "Referer": OWN + "/questions"})
+    assert r.status_code == 403
     # neither Origin nor Referer
     assert (await client.post("/language", data=data)).status_code == 403
     r = await client.post(

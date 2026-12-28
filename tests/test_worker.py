@@ -145,6 +145,22 @@ def test_the_minutes_go_by_the_clock_also_while_the_computer_slept(monkeypatch):
     worker.stop()
 
 
+def test_a_clock_that_went_back_does_not_stop_the_looks(monkeypatch):
+    clock = [1_000_000.0]
+    monkeypatch.setattr(module, "CHECK", 0.01)
+    monkeypatch.setattr(module, "time", SimpleNamespace(time=lambda: clock[0]))
+    runner = with_minutes(FakeRunner(due={"news"}), 1440)
+    worker = Worker(runner)
+    worker.start()
+    assert runner.done.wait(5)
+    threading.Event().wait(0.05)  # the look is over
+    runner.done.clear()
+    runner.waits = {"news"}
+    clock[0] -= 500_000
+    assert runner.done.wait(5)
+    worker.stop()
+
+
 def test_the_whole_search_is_asked_for_by_itself():
     runner = with_minutes(FakeRunner(), 0)
     worker = Worker(runner)

@@ -2,6 +2,7 @@ import json
 
 import pytest
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 from colliculus.chats import read_wiki
 from colliculus.config import load_config
@@ -318,3 +319,13 @@ async def test_a_contradiction_is_asked_once(mcp):
     id = ask_about_shed(mcp.store, "garden", mcp.folder / "garden", NOW)
     answer = await mcp.ask("repeat_question", id=id, days=30)
     assert not answer["ok"] and "asked once" in answer["note"]
+
+
+async def test_an_unforeseen_error_does_not_tell_the_agent_its_text(mcp, monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("Secret question?")
+
+    monkeypatch.setattr(mcp.store, "add_own", fail)
+    with pytest.raises(ToolError) as refused:
+        await mcp.ask("add_question", question="Which fence?")
+    assert "Secret" not in str(refused.value)

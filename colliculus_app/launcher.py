@@ -19,6 +19,7 @@ import os
 import secrets
 import signal
 import socket
+import sqlite3
 import threading
 import webbrowser
 from collections.abc import Callable
@@ -165,6 +166,8 @@ def _serve_locked(instance: Instance, secret: str, *, browser: bool) -> int:
         if exc.filename is not None:
             return fail(f"colli app: {exc.filename}: {exc.strerror or exc}", logged=True)
         return fail(f"colli app: cannot serve on {host}:{port}: {exc}", logged=True)
+    except sqlite3.Error as exc:  # its text names no file; such as a folder without write permission
+        return fail(f"colli app: {instance.db_path}: {exc}", logged=True)
     except StartError as exc:
         return fail(f"colli app: cannot serve on {host}:{port}: {exc}", logged=True)
     finally:

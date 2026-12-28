@@ -178,11 +178,15 @@ class Store:
             os.close(os.open(path, os.O_CREAT | os.O_EXCL, 0o600))
         self._con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._con.row_factory = sqlite3.Row
-        self._con.execute("PRAGMA journal_mode = WAL")
-        self._con.execute("PRAGMA foreign_keys = ON")
-        # a deleted question leaves no text in the file either
-        self._con.execute("PRAGMA secure_delete = ON")
-        self._con.executescript(_SCHEMA)
+        try:
+            self._con.execute("PRAGMA journal_mode = WAL")
+            self._con.execute("PRAGMA foreign_keys = ON")
+            # a deleted question leaves no text in the file either
+            self._con.execute("PRAGMA secure_delete = ON")
+            self._con.executescript(_SCHEMA)
+        except sqlite3.Error:
+            self._con.close()
+            raise
 
     def close(self) -> None:
         with self._lock:

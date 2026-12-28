@@ -157,3 +157,11 @@ def test_a_value_spine_would_refuse_is_no_crash(tmp_path):
     with pytest.raises(SpineError) as caught:
         read_spine(config_of(tmp_path, HOME + ENRICH + 'timeout = "15m"\n'), {})
     assert caught.value.code == "no_enrich"
+
+
+@pytest.mark.parametrize("key", ["sch\u00fcssel", "key\u200b", "one\ntwo"])
+def test_a_key_that_fits_in_no_header_is_named_but_not_shown(tmp_path, key):
+    text = HOME + ENRICH + 'api_key_env = "LLM_KEY"\n'
+    with pytest.raises(SpineError) as caught:
+        read_spine(config_of(tmp_path, text), {"LLM_KEY": key})
+    assert caught.value.code == "no_key" and key not in str(caught.value)

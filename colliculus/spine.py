@@ -164,4 +164,6 @@ def _key(table: Mapping[str, Any], anchor: Path, environ: Mapping[str, str]) -> 
         return None
     if not key:
         raise SpineError("no_key", "the key of the language model cannot be read")
+    if not (key.isascii() and key.isprintable()):  # it goes into a header
+        raise SpineError("no_key", "the key of the language model holds a character no key has")
     return key

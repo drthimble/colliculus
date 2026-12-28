@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -130,6 +130,7 @@ class Judged:
     subject: str = ""  # its subject_key, "" when it is not known
     topic: str = ""  # this and `text` are known for one with a question
     text: str = ""  # its subject as the page words it
+    decided: str = ""  # the day the user answered the question or put it away, in UTC as Spine's days
 
 
 def clean_id(text: str) -> str:
@@ -574,7 +575,7 @@ class Store:
         with self.transaction():
             rows = self._con.execute(
                 "SELECT c.id, c.marks, c.data, COALESCE(c.question, r.question) AS question,"
-                " r.topic, r.subject, look.subject AS key FROM conflict c"
+                " r.topic, r.subject, r.date, look.subject AS key FROM conflict c"
                 " LEFT JOIN correction r ON r.conflict = c.id LEFT JOIN look ON look.conflict = c.id"
                 " WHERE c.wiki = ? ORDER BY c.id",
                 (wiki,),
@@ -584,6 +585,7 @@ class Store:
     def _judged(self, row: sqlite3.Row) -> Judged:
         data = json.loads(row["data"] or "{}")
         subject = data.get("subject") or row["subject"] or ""
+        day = datetime.fromisoformat(row["date"]).astimezone(UTC).date() if row["date"] else ""
         return Judged(
             id=row["id"],
             marks=frozenset(json.loads(row["marks"])),
@@ -591,6 +593,7 @@ class Store:
             subject=row["key"] or (subject_key(subject) if subject else ""),
             topic=row["topic"] or data.get("topic", ""),
             text=subject,
+            decided=str(day),
         )
 
     def judge(

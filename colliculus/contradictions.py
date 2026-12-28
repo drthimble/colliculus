@@ -5,8 +5,9 @@ page (`_meta/pages/**/*.json`), read only, so neither the language nor the look 
 An entry is judged once: the language model says whether the user has to decide it. It is known again
 by its topic and sources, and by a likeness of its words, which a page written anew changes; its
 subject tells it from another one with the same sources, and a source that is the correction of a
-question says whose it is. When it leaves the page, its question leaves too, unless the user answered it. What became of
-a question waits for Spine meanwhile (corrections.py)."""
+question says whose it is. A source newer than what the user decided opens it again: it is judged
+anew. When it leaves the page, its question leaves too, unless the user answered it. What became of a
+question waits for Spine meanwhile (corrections.py)."""
 
 from __future__ import annotations
 
@@ -64,7 +65,19 @@ class Conflict:
         """What it is known by: its topic with each source, hashed, so that they may stay as long as
         the entry stands, also when no question came of it."""
         return frozenset(
-            hashlib.sha256(f"{self.topic}|{source.ref}".encode()).hexdigest()[:16]
+            self._mark(source.ref) for claim in self.claims for source in claim.sources
+        )
+
+    def _mark(self, ref: str) -> str:
+        return hashlib.sha256(f"{self.topic}|{ref}".encode()).hexdigest()[:16]
+
+    def newer(self, judged: Judged) -> bool:
+        """Whether a source has joined it from a day after the user decided on `judged`, other than
+        the correction of that very question."""
+        return bool(judged.decided) and any(
+            source.date > judged.decided
+            and self._mark(source.ref) not in judged.marks
+            and _whose(source.ref) != judged.question
             for claim in self.claims
             for source in claim.sources
         )
@@ -73,7 +86,7 @@ class Conflict:
     def settled_by(self) -> frozenset[str]:
         """The questions whose corrections it cites."""
         refs = (source.ref for claim in self.claims for source in claim.sources)
-        return frozenset(f"q-{ours[1]}" for ref in refs if (ours := OURS.fullmatch(ref)))
+        return frozenset(id for ref in refs if (id := _whose(ref)))
 
     @property
     def data(self) -> dict[str, Any]:
@@ -93,6 +106,12 @@ class Conflict:
                 for claim in self.claims
             ],
         }
+
+
+def _whose(ref: str) -> str:
+    """The question whose correction the source is, "" when it is none of ours."""
+    ours = OURS.fullmatch(ref)
+    return f"q-{ours[1]}" if ours else ""
 
 
 @dataclass(frozen=True)
@@ -224,7 +243,10 @@ def _fit(judged: Judged, conflict: Conflict) -> tuple[int, ...] | None:
     two in common when the words are alike too (_alike), with one and the same subject, and when the
     entry cites the correction of the question. Of an entry the model left out the words are not
     known, so its sources decide. The same subject counts most: entries of a topic may have the same sources, and one
-    may cite the correction of another."""
+    may cite the correction of another. One the user decided on is open again, and so another one, once a newer
+    source has joined it. tests/fixtures/same-contradiction.json, which Spine has too, holds the rule."""
+    if conflict.newer(judged):
+        return None
     common = len(judged.marks & conflict.marks)
     equal = judged.marks == conflict.marks
     subject = judged.subject == subject_key(conflict.subject)
@@ -299,7 +321,8 @@ def _take(
     for number, conflict in enumerate(conflicts, 1):
         entry, id = found.get(number), None
         text = " ".join(entry.question.split()) if entry else ""
-        there = {plain(question.text) for question in store.questions(wiki=wiki)}
+        # one that is answered already waits for the run only: its entry may be open again
+        there = {plain(q.text) for q in store.questions(wiki=wiki) if not q.answers}
         if text and not likes.forbids(text) and plain(text) not in there:
             sources = {s.chat_id: s for claim in conflict.claims for s in claim.sources}
             id = store.add(

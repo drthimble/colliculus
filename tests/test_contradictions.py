@@ -1,12 +1,13 @@
 """colliculus.contradictions: what Spine's topic pages list as open becomes questions, once each, and
 leaves with its entry."""
 
+import json
 from itertools import permutations
 from pathlib import Path
 
 import pytest
 
-from colliculus.contradictions import find_contradictions, read_conflicts, sync
+from colliculus.contradictions import Claim, Conflict, Source, _fit, find_contradictions, read_conflicts, sync
 from colliculus.corrections import read_corrections
 from colliculus.llm import InvalidAnswer, LLMTally, Unreachable
 from colliculus.store import HOME
@@ -358,3 +359,64 @@ def test_likeness_counts_more_than_the_sources_of_one_that_was_left_out(store, w
     write_conflicts(wiki, "diy/shed", ("Which glue", *THREE[1][1:]))
     assert sync(store, "full", wiki, NOW) == []
     assert store.get(glue.id).subject == "Which glue"
+
+
+SAME = json.loads((Path(__file__).parent / "fixtures/same-contradiction.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("act", ["answer", "delete"])
+@pytest.mark.parametrize("case", SAME, ids=[case["name"] for case in SAME])
+def test_the_rule_for_the_same_contradiction_is_spines(store, case, act):
+    def conflict(subject, claims):
+        made = (Claim(c["text"], tuple(Source(ref, ref, ref, day, "") for ref, day in c["sources"])) for c in claims)
+        return Conflict("diy/shed", subject, tuple(made))
+
+    note = case["note"]
+    noted = conflict(note["subject"], [{"text": "x", "sources": [(ref, "") for ref in note["sources"]]}])
+    id = store.add("Heat it?", "", [], now=NOW, wiki="full")
+    store.judge("full", noted.marks, id, noted.data)
+    moment = f"{note['day']}T12:00:00+00:00"
+    store.answer(id, "Off.", moment) if act == "answer" else store.delete(id, moment)
+    (judged,) = store.judged("full")
+    assert (_fit(judged, conflict(**case["entry"])) is not None) is case["same"]
+
+
+def reopened(store, wiki, act, day, *more):
+    """Whether HEAT, decided on at the end of 10 September (UTC), is a new entry once a chat of `day`
+    has joined it."""
+    write_conflicts(wiki, "diy/shed", HEAT)
+    search(store, wiki, found(1))
+    (question,) = store.questions(wiki="full")
+    moment = "2026-09-11T01:30:00+02:00"
+    store.answer(question.id, "Off.", moment) if act == "answer" else store.delete(question.id, moment)
+    write_chat(wiki, "s:9", date=day)
+    more = [ref.format(question.id[2:]) for ref in more]
+    write_conflicts(wiki, "diy/shed", (*HEAT, ("On again.", "2026/s-9", *more)))
+    return len(sync(store, "full", wiki, "2026-09-12T10:00:00+02:00")) == 1
+
+
+@pytest.mark.parametrize("act", ["answer", "delete"])
+def test_a_newer_source_opens_a_settled_contradiction_again(store, wiki, act):
+    assert reopened(store, wiki, act, "2026-09-11")
+    # the same text as before is no reason not to ask
+    assert search(store, wiki, found(1))[0].new == 1
+    (question,) = (q for q in store.questions(wiki="full") if not q.answers)
+    for now in ("2026-09-12T10:00:00+02:00", "2026-09-14T10:00:00+02:00"):
+        assert sync(store, "full", wiki, now) == []
+    assert [judged.question for judged in store.judged("full")] == [question.id]
+    # settled again it stays settled
+    store.answer(question.id, "On.", "2026-09-14T10:00:00+02:00")
+    assert sync(store, "full", wiki, "2026-09-14T11:00:00+02:00") == []
+
+
+@pytest.mark.parametrize("act", ["answer", "delete"])
+def test_neither_a_source_of_the_same_day_nor_the_correction_itself_does(store, wiki, act):
+    assert not reopened(store, wiki, act, "2026-09-10", "corrections/2026-09-11-colliculus-{}")
+
+
+def test_an_open_question_keeps_its_entry_whatever_joins_it(store, wiki):
+    write_conflicts(wiki, "diy/shed", HEAT)
+    search(store, wiki, found(1))
+    write_chat(wiki, "s:9", date="2026-12-01")
+    write_conflicts(wiki, "diy/shed", (*HEAT, ("On again.", "2026/s-9")))
+    assert sync(store, "full", wiki, NEXT_DAY) == []

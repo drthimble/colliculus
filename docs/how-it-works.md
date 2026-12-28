@@ -72,7 +72,8 @@ wrote stays theirs to change.
 Colliculus forgets all this once the contradiction has been missing from its page for a day, since
 Spine may be writing the page anew. The question does not come back meanwhile, also when the page is
 worded anew or cites your answer against a page a person wrote. A different contradiction from the
-same chats is a new one.
+same chats is a new one, and so is the same one once a source from a later day than your decision has
+joined it: the matter is open again.
 
 ## Choosing
 

@@ -18,6 +18,7 @@ import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -60,7 +61,7 @@ class Conflict:
     subject: str
     claims: tuple[Claim, ...]
 
-    @property
+    @cached_property
     def marks(self) -> frozenset[str]:
         """What it is known by: its topic with each source, hashed, so that they may stay as long as
         the entry stands, also when no question came of it."""
@@ -82,7 +83,7 @@ class Conflict:
             for source in claim.sources
         )
 
-    @property
+    @cached_property
     def settled_by(self) -> frozenset[str]:
         """The questions whose corrections it cites."""
         refs = (source.ref for claim in self.claims for source in claim.sources)
@@ -249,17 +250,18 @@ def _fit(judged: Judged, conflict: Conflict) -> tuple[int, ...] | None:
     two in common when the words are alike too (_alike), with one and the same subject, and when the
     entry cites the correction of the question. Of an entry the model left out the words are not
     known, so its sources decide. The same subject counts most: entries of a topic may have the same sources, and one
-    may cite the correction of another. One the user decided on is open again, and so another one, once a newer
-    source has joined it. tests/fixtures/same-contradiction.json, which Spine has too, holds the rule."""
-    if conflict.newer(judged):
-        return None
+    may cite the correction of another. One the user decided on is another one, thus open again, once
+    a newer source has joined it. tests/fixtures/same-contradiction.json, which Spine has too, holds
+    the rule."""
     common = len(judged.marks & conflict.marks)
     equal = judged.marks == conflict.marks
     subject = judged.subject == subject_key(conflict.subject)
     cited = judged.topic == conflict.topic and judged.question in conflict.settled_by
     sources = equal or common >= (1 if subject else 2)
-    alike = subject or not judged.text or _alike(judged.text, conflict)
-    if not (cited or (sources and alike)):
+    # the words last, they take longest: every known entry meets every entry of the wiki here
+    if not (cited or (sources and (subject or not judged.text or _alike(judged.text, conflict)))):
+        return None
+    if conflict.newer(judged):
         return None
     return subject and equal, subject, cited, equal, bool(judged.text), common
 

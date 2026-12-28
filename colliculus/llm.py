@@ -57,12 +57,11 @@ class Refused(InvalidAnswer):
 
 
 class Model:
-    """The language model of `llm`, for one run. `transport` is for tests."""
+    """The language model of `llm`. `transport` is for tests."""
 
     def __init__(self, llm: LLMConfig, *, transport: httpx2.BaseTransport | None = None) -> None:
         self._llm = llm
         self._transport = transport
-        self._works = False  # the endpoint has answered a call
 
     def ask_json[T: BaseModel](self, system: str, user: str, answer: type[T], tally: LLMTally) -> T:
         schema = _schema(answer)
@@ -75,25 +74,28 @@ class Model:
             return self._ask(messages, schema, answer, tally)
         except AnswerCutOff:  # mostly a model that repeats itself: the same call once more
             return self._ask(messages, schema, answer, tally)
-        except Refused:
-            if not self._works:
-                self._try_without(messages[0], schema, tally)
-            raise
 
-    def _try_without(self, system: dict, schema: dict, tally: LLMTally) -> None:
-        """Make the call that was refused without its text. Unreachable when that is refused too: it
-        is not the text then, but the endpoint or its settings, and nothing may be given up for it."""
+    def _call(self, messages: list[dict], schema: dict, tally: LLMTally) -> str:
+        """The reply to `messages`. When they are refused, the same call is made without their text.
+        Unreachable when that is refused too: it is not the text then, but the endpoint or its
+        settings, and nothing may be given up for it. Else the text gets one more chance, since the
+        endpoint may have come back just then; Refused when it is refused again."""
         try:
-            self._complete([system, {"role": "user", "content": NO_TEXT}], schema, tally)
+            return self._complete(messages, schema, tally)
+        except Refused:
+            pass
+        try:
+            self._complete([messages[0], {"role": "user", "content": NO_TEXT}], schema, tally)
         except Refused as exc:
             raise Unreachable(str(exc)) from None
         except AnswerCutOff:
             pass
+        return self._complete(messages, schema, tally)
 
     def _ask[T: BaseModel](
         self, messages: list[dict], schema: dict, answer: type[T], tally: LLMTally
     ) -> T:
-        reply = self._complete(messages, schema, tally)
+        reply = self._call(messages, schema, tally)
         try:
             return _parse(reply, answer)
         except ValueError as exc:
@@ -104,7 +106,7 @@ class Model:
             {"role": "user", "content": REPAIR.format(error=error)},
         ]
         try:
-            return _parse(self._complete(repaired, schema, tally), answer)
+            return _parse(self._call(repaired, schema, tally), answer)
         except (ValueError, Refused):  # refused: the text itself went through before
             raise InvalidAnswer("the language model gave no valid answer") from None
 
@@ -132,7 +134,6 @@ class Model:
                 raise TypeError
         except (KeyError, IndexError, TypeError, AttributeError):
             raise Unreachable("the endpoint's answer is no chat completion") from None
-        self._works = True
         if choice.get("finish_reason") == "length":
             raise AnswerCutOff(
                 "an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)"

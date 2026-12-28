@@ -327,6 +327,34 @@ def test_an_endpoint_that_refuses_every_call_settles_nothing(runner, home, store
     assert store.get_meta("recurring_at") is not None and len(store.judged("full")) == 1
 
 
+@pytest.mark.parametrize("answered", range(7))
+def test_an_endpoint_that_begins_to_refuse_during_a_run_settles_no_more(
+    runner, home, store, tmp_path, answered
+):
+    chats(home, "2026-09-01", "2026-09-02")
+    with_wiki(tmp_path, "full")
+    for n in range(3):
+        id = store.add(f"Better drill {n}?", "", [], now=NOW.isoformat())
+        store.answer(id, "No.", NOW.isoformat())
+
+    def settled():
+        """What is behind it, in the order of a run: three answers, whole search, news, contradiction."""
+        return (
+            3 - len(store.pending()),
+            store.get_meta("recurring_at") is not None,
+            not store.waiting(),
+            len(store.judged("full")),
+        )
+
+    texts = endpoint(runner, lambda text: len(texts) > answered)
+    wanted = (min(answered, 3), answered > 3, answered > 4, int(answered > 5))
+    for _ in range(4):  # more often than a chat is tried
+        runner.run(NOW, everything=True)
+        assert settled() == wanted
+    endpoint(runner, lambda text: False)
+    assert runner.run(NOW, everything=True).errors == () and settled() == (3, True, True, 1)
+
+
 def test_a_first_text_that_is_too_long_is_split(runner, home, store):
     chats(home, *[f"2026-09-0{n}" for n in range(1, 9)])
     texts = endpoint(runner, lambda text: text.count("Is drill X better?") > 1)
@@ -342,7 +370,7 @@ def test_the_only_text_that_waits_is_passed_over_when_the_endpoint_works_without
     first_run(runner, home, "2026-09-01")
     with_wiki(tmp_path, "full")
     texts = endpoint(runner, lambda text: "Heating" in text)
-    assert len(runner.run(NOW).errors) == 1 and len(texts) == 2
+    assert len(runner.run(NOW).errors) == 1 and len(texts) == 3
     assert runner.due(NOW) == set() and len(store.judged("full")) == 1
 
 

@@ -164,20 +164,27 @@ def test_a_cut_off_answer_says_what_to_do():
 @pytest.mark.parametrize("status", [400, 413, 422])
 def test_a_refusal_lies_with_the_text_when_the_call_goes_through_without_it(status, without_the_text):
     asked, sent = model(status, without_the_text, status)
-    for _ in range(2):  # the endpoint is known to work then
-        with pytest.raises(InvalidAnswer, match=f"HTTP {status}"):
-            asked.ask_json("s", "too long", Reply, LLMTally())
-    first, second, _ = (body for body, _ in sent)
-    assert second["messages"][0] == first["messages"][0]
+    with pytest.raises(InvalidAnswer, match=f"HTTP {status}"):
+        asked.ask_json("s", "too long", Reply, LLMTally())
+    first, second, third = (body for body, _ in sent)
+    assert second["messages"][0] == first["messages"][0] and third == first
     assert "too long" not in second["messages"][1]["content"]
 
 
-def test_a_refusal_after_an_answer_costs_no_further_call():
-    asked, sent = model(GOOD, 400)
-    asked.ask_json("s", "u", Reply, LLMTally())
-    with pytest.raises(InvalidAnswer):
+@pytest.mark.parametrize(
+    "before", [[], [GOOD], [("{", "length")], ["no json"]], ids=["first", "later", "after-a-cut", "correction"]
+)
+def test_a_refusal_of_every_call_lies_with_the_endpoint_whenever_it_begins(before):
+    asked, _ = model(*before, 400, 400)
+    if before == [GOOD]:
         asked.ask_json("s", "u", Reply, LLMTally())
-    assert len(sent) == 2
+    with pytest.raises(Unreachable, match="HTTP 400"):
+        asked.ask_json("s", "u", Reply, LLMTally())
+
+
+def test_an_endpoint_that_is_back_at_once_gets_the_text_again():
+    asked, _ = model(400, GOOD, GOOD)
+    assert asked.ask_json("s", "u", Reply, LLMTally()).items
 
 
 @pytest.mark.parametrize("content", [[{"type": "text", "text": GOOD}], {"text": GOOD}])
@@ -197,10 +204,10 @@ def test_the_form_says_where_a_number_belongs():
 
 
 def test_a_refused_correction_is_an_invalid_answer_and_not_a_refused_text():
-    asked, sent = model("no json", 400)
+    asked, sent = model("no json", 400, GOOD, 400)
     with pytest.raises(InvalidAnswer, match="no valid answer") as caught:
         asked.ask_json("s", "u", Reply, LLMTally())
-    assert not isinstance(caught.value, Refused) and len(sent) == 2
+    assert not isinstance(caught.value, Refused) and len(sent) == 4
 
 
 @pytest.mark.parametrize("wrapped", ["{}", "\n{}", "```json\n{}\n```", "<think>x</think>{}", "x</think>\n{}"])

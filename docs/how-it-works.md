@@ -24,9 +24,10 @@ under **Settings** you choose other minutes, or 0 for never. **Search now**
 does at once what waits: new chats, answers, contradictions. The search for recurring questions only
 runs along when its weeks are over; **Whole search now** under **Settings** starts it at any time.
 
-If the language model cannot be reached or refuses every call, Colliculus tries again after one hour,
-then four, then once a day, and goes on where it stopped. What the model has no usable answer for, or
-refuses although other calls go through, is tried in smaller parts, and in the end left out.
+If the language model cannot be reached or refuses every call, from the start or in the middle of a
+search, Colliculus tries again after one hour, then four, then once a day, and goes on where it stopped.
+What the model has no usable answer for, or refuses although a call without that text goes through, is
+tried in smaller parts, and in the end left out.
 
 ## Growing
 

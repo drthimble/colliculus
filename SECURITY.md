@@ -19,8 +19,9 @@ comes with a new Dr.Thimble build.
 
 Colliculus is meant for one person on their own computer:
 
-- The pages answer only on `127.0.0.1` and `localhost`, to a browser that opened the start address
-  with the app's key.
+- The pages answer only on `127.0.0.1` and `localhost` and only to this computer, to a browser that
+  opened the start address with the app's key. What a reverse proxy on this computer passes on counts
+  as from this computer.
 - `/mcp` wants a bearer token. By default it, too, is reachable from this computer only; with `host
   = "0.0.0.0"` from other computers and containers as well, unencrypted. Do not expose it to the
   internet.

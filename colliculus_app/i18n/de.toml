@@ -49,6 +49,7 @@ text = "Colliculus lässt sich nur über seine eigenen Seiten bedienen. Öffne e
 
 [forbidden.reasons]
 host = "Sie ging nicht an die Adresse von Colliculus, sondern an einen anderen Namen."
+remote = "Sie kam von einem anderen Rechner. Von dort ist nur /mcp erreichbar, nicht die Seiten der App."
 origin = "Sie kam nicht von einer Seite der App. Eine fremde Webseite darf Colliculus nicht bedienen; es wurde nichts geändert."
 key = "Der Schlüssel im Aufruf passt nicht zu diesem Start von Colliculus."
 

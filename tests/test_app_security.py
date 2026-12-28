@@ -1,6 +1,7 @@
 """The guard of the pages: host, origin and cookie; /mcp untouched."""
 
 import httpx2
+import pytest
 from starlette.routing import Route
 
 from colliculus_app.web import create_app
@@ -15,6 +16,19 @@ async def test_helpers(web):
     assert allowed_hosts(8750) == {"127.0.0.1:8750", "localhost:8750"}
     assert matches("abc", "abc") and not matches("abd", "abc") and not matches(None, "abc")
     assert not matches("äbc", "abc")  # not ASCII: refused, not an error
+
+
+@pytest.mark.parametrize("address", ["192.168.1.7", "172.17.0.1", "not-an-address"])
+async def test_a_request_from_another_computer_refused(web, login, address):
+    """With `host = "0.0.0.0"` another computer reaches the port and may send any Host; /mcp is for it."""
+    state, client = web
+    await login(client, state)
+    elsewhere = httpx2.ASGITransport(app=client._transport.app, client=(address, 5000))
+    async with httpx2.AsyncClient(transport=elsewhere, base_url=OWN, cookies=client.cookies) as other:
+        for path in ("/", "/questions", "/health", "/start", "/static/base.css"):
+            r = await other.get(path)
+            assert r.status_code == 403 and "from another computer" in r.text, path
+        assert (await other.post("/mcp", json={})).status_code == 401  # only the token is missing
 
 
 async def test_foreign_host_refused(web, login):

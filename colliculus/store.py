@@ -572,7 +572,7 @@ class Store:
                 (HOME,),
             )
             gone = self._con.execute(
-                "DELETE FROM question WHERE wiki = ? AND parent IS NULL"
+                "DELETE FROM question WHERE wiki = ? AND depth = 1"
                 " AND id NOT IN (SELECT question FROM evidence)"
                 " AND id NOT IN (SELECT question FROM answer)"
                 " AND id NOT IN (SELECT question FROM wish)",

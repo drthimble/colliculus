@@ -348,3 +348,11 @@ def test_what_goes_with_its_chats_or_was_taken_note_of_is_gone_from_the_files_to
     id = store.add("b?", "", [chat(2)], now=NOW, wiki="full")
     store.forget_sources("full", lambda path: False)
     assert store.get(id).evidence == () and b"Chat 2" not in files()
+
+
+def test_a_followup_stays_without_its_chats_and_its_parent(store):
+    parent = store.add("Which heater?", "", [chat(1)], now=NOW)
+    (id,) = store.answer(parent, "Lemons.", NOW, ("Frost-free?",))
+    store.delete(parent, NOW)
+    store.forget_missing([])
+    assert store.get(id) is not None

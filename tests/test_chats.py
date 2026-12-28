@@ -24,6 +24,13 @@ def test_sections_are_read_in_german_and_english(tmp_path, headings):
     assert chat.rejected == ("~~Buying used~~: no warranty",)
 
 
+def test_a_question_keeps_the_code_it_starts_with(tmp_path):
+    question = "`git rebase` or merge?"  # Spine writes a topic before decisions and rejected only
+    write_chat(tmp_path, "s:1", asked=[question], open=[question])
+    (chat,) = read_wiki(tmp_path).chats
+    assert (chat.asked, chat.open) == ((question,), (question,))
+
+
 def test_the_head_of_a_chat(tmp_path):
     write_chat(
         tmp_path,

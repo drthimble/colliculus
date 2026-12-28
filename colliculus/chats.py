@@ -26,7 +26,7 @@ HEADINGS = {
     "Verworfen": "rejected",
     "Rejected": "rejected",
 }
-_TOPIC = re.compile(r"^`[^`]*` ")  # what a record starts with: its topic
+_TOPIC = re.compile(r"^`[^`]*` ")  # what a decision or a rejected thing starts with: its topic
 _SPINE = "spine:"
 
 
@@ -129,10 +129,12 @@ def _text(front: Mapping[str, Any], key: str) -> str:
 def _lists(body: str) -> dict[str, tuple[str, ...]]:
     found: dict[str, list[str]] = {}
     current: list[str] | None = None
+    name = None
     for line in body.splitlines():
         if line.startswith("## "):
             name = HEADINGS.get(line[3:].strip())
             current = None if name is None else found.setdefault(name, [])
         elif current is not None and line.startswith("- "):
-            current.append(_TOPIC.sub("", line[2:].strip()))
+            item = line[2:].strip()
+            current.append(_TOPIC.sub("", item) if name in ("decided", "rejected") else item)
     return {name: tuple(items) for name, items in found.items()}

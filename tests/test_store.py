@@ -360,6 +360,18 @@ def test_a_followup_stays_without_its_chats_and_its_parent(store):
     assert store.get(id) is not None
 
 
+def test_a_full_database_does_not_block_the_store(store):
+    # SQLite has rolled back by itself then
+    pages = store._con.execute("PRAGMA page_count").fetchone()[0]
+    store._con.execute(f"PRAGMA max_page_count = {pages}")
+    with pytest.raises(sqlite3.OperationalError, match="full"):
+        store.set_meta("a", "x" * 1_000_000)
+    assert store.get_meta("a") is None
+    store._con.execute("PRAGMA max_page_count = 1000000")
+    store.set_meta("a", "1")
+    assert store.get_meta("a") == "1"
+
+
 def test_a_deletion_does_not_wait_for_a_reader_and_leaves_the_log_after_it(store, tmp_path):
     def log():
         return (tmp_path / "colliculus.db-wal").read_bytes()

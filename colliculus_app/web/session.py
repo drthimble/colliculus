@@ -1,7 +1,9 @@
-"""The session of one start of the app, as in Spine's spine_app/web/session.py: the start URL that
-sets the instance's cookie (GET /start), the health check the launcher asks (GET /health) and
-quitting (POST /quit). The start and the health check are the routes a request without the cookie
-reaches (security.OPEN_PATHS)."""
+"""The session of one start of the app, as in Spine's spine_app/web/session.py: the start URL that sets the
+instance's cookie (GET /start), the health check the launcher asks (GET /health) and quitting (POST /quit). The start
+and the health check are the routes a request without the cookie reaches (security.OPEN_PATHS).
+
+The same file, byte for byte, in Thalamus and Colliculus: a change goes to both (Dr.Thimble's build_zip.py compares
+them). What is an app's own stands in names.py beside it."""
 
 from __future__ import annotations
 
@@ -10,18 +12,17 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from colliculus_app.instance import HEALTH_NONCE, health_proof
-from colliculus_app.web.render import render
-from colliculus_app.web.security import cookie_name, matches
-from colliculus_app.web.state import app_state
+from .names import APP_NAME, HEALTH_NONCE, health_proof
+from .render import render
+from .security import cookie_name, matches
+from .state import app_state
 
 COOKIE_MAX_AGE = 31_536_000  # a year: it outlives a restart of the browser, not of the app
 HOME = "/overview"  # where the start and / lead
 
 
 async def start(request: Request) -> Response:
-    # The cookie gets the value of this start of the app (the state's token) when the key is the
-    # app's secret.
+    # The cookie gets the value of this start of the app (the state's token) when the key is the app's secret.
     state = app_state(request)
     if not matches(request.query_params.get("key"), state.secret):
         return render(request, "forbidden.html", status=403, reason="key")
@@ -39,10 +40,10 @@ async def start(request: Request) -> Response:
 
 
 async def health(request: Request) -> JSONResponse:
-    # The launcher's challenge: with a nonce the answer carries the proof of the secret (never the
-    # secret itself), so the launcher hands the start URL only to this app.
+    # The launcher's challenge: with a nonce the answer carries the proof of the secret (never the secret itself),
+    # so the launcher hands the start URL only to this app.
     state = app_state(request)
-    answer = {"app": "colliculus", "instance": state.instance.instance_id}
+    answer = {"app": APP_NAME, "instance": state.instance.instance_id}
     nonce = request.query_params.get("nonce", "")
     if HEALTH_NONCE.fullmatch(nonce):
         answer["proof"] = health_proof(state.secret, nonce)
@@ -51,8 +52,7 @@ async def health(request: Request) -> JSONResponse:
 
 async def quit_app(request: Request) -> Response:
     response = render(request, "bye.html")
-    # after the page has gone out, not before
-    response.background = BackgroundTask(app_state(request).shutdown)
+    response.background = BackgroundTask(app_state(request).shutdown)  # after the page has gone out, not before
     return response
 
 

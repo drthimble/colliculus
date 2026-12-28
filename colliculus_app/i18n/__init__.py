@@ -1,13 +1,13 @@
-"""The pages' texts in their languages: a catalog per language (en.toml, the reference, and de.toml
-with the same keys and placeholders), read once, and the choice of a browser's language. Copied from
-Spine's spine_app/i18n.
+"""The pages' texts in their languages: a catalog per language (en.toml, the reference, and de.toml with the same
+keys and placeholders), read once, and the choice of a browser's language.
 
-A catalog's TOML tables name its keys (`[base.nav]` `sources = "Sources"` is the key
-"base.nav.sources"). A text is plain text with named placeholders (`{name}`); a key ending in
-`_html` may carry markup, whose parameters the web layer escapes all the same. A plural is a table
-of the forms `one` and `other`, chosen by t(…, count=n). A list of texts (the names of the months)
-is read with list(). Which language a request gets, and what a missing key does there, is the web
-layer's (language.py, render.py); this module needs no request."""
+A catalog's TOML tables name its keys (`[base.nav]` `sources = "Sources"` is the key "base.nav.sources"). A text is
+plain text with named placeholders (`{name}`); a key ending in `_html` may carry markup, whose parameters the web
+layer escapes all the same. A plural is a table of the forms `one` and `other`, chosen by t(…, count=n). A list of
+texts (the names of the months) is read with list(). Which language a request
+gets, and what a missing key does there, is the web layer's (language.py, render.py); this module needs no request."""
+# The same file, byte for byte, in Thalamus and Colliculus: a change goes to both (Dr.Thimble's build_zip.py compares
+# them). Counterpart: Spine's spine_app/i18n/__init__.py, which has the same code and KeyedText on top.
 
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ class MissingKey(KeyError):
 
 
 class Catalog:
-    """The texts of one language: `texts` maps each dotted key to its text, `lists` each key of a
-    list (a TOML array of texts) to its texts."""
+    """The texts of one language: `texts` maps each dotted key to its text, `lists` each key of a list (a TOML array of
+    texts) to its texts."""
 
     def __init__(self, lang: str, tree: Mapping[str, object]) -> None:
         self.lang = lang
@@ -49,9 +49,9 @@ class Catalog:
                 raise TypeError(f"{self.lang}: {key} is no text, no table and no list of texts")
 
     def t(self, key: str, /, count: int | None = None, **params) -> str:
-        """The text of `key` with `params` filled in, each as str(); braces in a value stay as they
-        are. With `count` the plural form `key.one` (count == 1) or `key.other`, with `count` as a
-        parameter as well. MissingKey when there is no such text."""
+        """The text of `key` with `params` filled in, each as str(); braces in a value stay as they are. With
+        `count` the plural form `key.one` (count == 1) or `key.other`, with `count` as a parameter as well.
+        MissingKey when there is no such text."""
         if count is not None:
             key = f"{key}.{'one' if count == 1 else 'other'}"
             params["count"] = count
@@ -62,8 +62,8 @@ class Catalog:
         return text.format_map({name: str(value) for name, value in params.items()})
 
     def list(self, key: str, /) -> list[str]:
-        """The texts of the list `key`, in their order (a copy). MissingKey when there is no such
-        list (a key of a text included)."""
+        """The texts of the list `key`, in their order (a copy). MissingKey when there is no such list (a key of a text
+        included)."""
         try:
             return [*self.lists[key]]
         except KeyError:
@@ -80,9 +80,9 @@ def catalog(lang: str) -> Catalog:
 
 
 def pick_language(cookie: str | None, accept_language: str | None) -> str:
-    """The language of a browser: its cookie's when that is one of LANGUAGES (any other value counts
-    as none), else the first of LANGUAGES its Accept-Language asks for, by weight and then by order
-    (`de-AT` asks for de; `*` and q=0 for none), else DEFAULT_LANGUAGE."""
+    """The language of a browser: its cookie's when that is one of LANGUAGES (any other value counts as none), else
+    the first of LANGUAGES its Accept-Language asks for, by weight and then by order (`de-AT` asks for de; `*` and
+    q=0 for none), else DEFAULT_LANGUAGE."""
     if cookie in LANGUAGES:
         return cookie
     asked = []

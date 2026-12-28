@@ -9,6 +9,7 @@ DIR_NAME = "colliculus"  # the instance folder's name below the user's data fold
 CONFIG_NAME = "colliculus.toml"
 LOG_NAME = "colliculus.log"  # the app log in logs/: the launcher writes it
 FOLDERS = ("logs",)  # what an instance has besides secrets/
+PRIVATE = ("colliculus.db*", "taste")  # what else no other user of the computer may read
 COMMAND = "colli app"
 APP_NAME = "colliculus"  # in its messages and in the answer of GET /health
 NOT_FOUND = "config file not found: "

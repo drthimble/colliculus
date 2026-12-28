@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import time
 from contextlib import closing
@@ -407,3 +408,16 @@ def test_a_log_that_cannot_be_emptied_is_no_failed_deletion(store, tmp_path, mon
         assert store.delete(id, NOW) == "Uniquely worded?"
     assert store.get(id) is None
     assert b"Uniquely worded" not in (tmp_path / "colliculus.db-wal").read_bytes()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
+def test_a_new_database_is_the_users_alone_and_one_that_is_there_keeps_its_mode(tmp_path):
+    path = tmp_path / "x.db"
+    before = os.umask(0o022)
+    try:
+        for mode in (0o600, 0o640):
+            with closing(Store(path)):
+                assert path.stat().st_mode & 0o777 == mode
+            path.chmod(0o640)
+    finally:
+        os.umask(before)

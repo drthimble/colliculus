@@ -70,6 +70,9 @@ Without `--config` everything lies in one folder of your user: on macOS
 | `logs/` | the app's log, without questions or answers; the output of a Spine started here |
 | `app.lock`, `app.json` | one app per instance, and where it runs |
 
+What the app creates there only your own user account can read (macOS, Linux). In a folder you chose
+with `--config`, what is there already keeps its rights.
+
 A deleted question leaves nothing in the database once the language model has taken note of your
 reaction (after five of them); of a contradiction, subject, topic and sources stay until it has left
 its wiki page. A chat you delete in Spine disappears here as well at the next

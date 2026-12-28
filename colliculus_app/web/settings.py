@@ -130,7 +130,9 @@ def _store(
     changes["thinking"] = _unless("thinking" in form, True)
     if "contradictions_shown" in form:  # else the page had no wikis to tick
         wikis = _check(state).get("wikis", [])
-        changes["contradictions"] = [name for name in ticked if name in wikis] or None
+        # one that was not offered stays: its folder may be on a disk that is away just now
+        away = [name for name in before.contradictions if name not in wikis]
+        changes["contradictions"] = [*(name for name in ticked if name in wikis), *away] or None
     changes["server.host"] = _unless(host, DEFAULT_HOST)
     changes["server.port"] = _number(form, "port", DEFAULT_PORT)
     changes["llm.base_url"] = form.get("base_url") or None

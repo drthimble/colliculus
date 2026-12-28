@@ -170,6 +170,19 @@ async def test_the_wikis_to_read_for_contradictions_are_ticked(web, page, post):
     assert "contradictions" not in path.read_text(encoding="utf-8")
 
 
+async def test_a_wiki_whose_folder_is_missing_right_now_stays_ticked(web, page, post):
+    state, client = web
+    folder = state.instance.home.parent
+    add_wiki(folder, folder / "spine.toml", "full", "other")
+    await page("/settings")
+    both = data(state, contradictions=["full", "other"], contradictions_shown="1")
+    await post(client, "/settings", both)
+    (folder / "other").rename(folder / "unmounted")
+    assert 'value="other"' not in await page("/settings")
+    await post(client, "/settings", data(state, contradictions_shown="1"))
+    assert load_config(state.instance.config_path).contradictions == ("other",)
+
+
 async def test_how_often_to_look_can_be_0(web, page, post):
     state, client = web
     assert 'name="search_every_minutes" min="0" value="5"' in await page("/settings")

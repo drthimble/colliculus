@@ -9,6 +9,7 @@ import os
 import signal
 import socket
 import threading
+import time
 
 import httpx2
 import pytest
@@ -193,6 +194,20 @@ def test_wait_for_turn_takes_the_lock_once_the_holder_ends(tmp_path, monkeypatch
         assert calls == [secret] * 2
     finally:
         lock.release()
+
+
+def test_a_start_beside_an_app_whose_secret_is_gone_says_so_soon(tmp_path, monkeypatch, capsys):
+    # Spine shows the output of this start and waits no longer for it than the start waits for its turn.
+    path = config_file(tmp_path)
+    instance = open_instance(str(path))
+    monkeypatch.setattr(running, "KEY_GRACE", 0.2)
+    with try_lock(instance):
+        began = time.monotonic()
+        assert main(str(path), None, browser=False) == 2
+        assert 0.2 <= time.monotonic() - began < 5
+    err = capsys.readouterr().err
+    assert err.startswith("colli app: an app of ") and f"{instance.secret_path} is missing" in err
+    assert not instance.secret_path.exists()
 
 
 def test_main_creates_the_secret_only_with_the_lock(tmp_path, monkeypatch, capsys):

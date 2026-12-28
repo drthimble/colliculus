@@ -50,8 +50,8 @@ one has a wiki of the same name in another folder. The same happens when you mov
 its open contradictions are asked anew, and an answer Spine has not fetched yet is not handed over. So let
 Spine run once before you move it.
 
-`colli app --quit` and `colli app --url` cannot reach a running app whose key `secrets/app.secret` is
-gone: they say so and end with exit code 2. Quit it on its page.
+`colli app --quit`, `colli app --url` and a second start cannot reach a running app whose key
+`secrets/app.secret` is gone: they say so and end with exit code 2. Quit it on its page.
 
 There is one app per instance: a second start opens the one that runs. The start URL holds the
 app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.

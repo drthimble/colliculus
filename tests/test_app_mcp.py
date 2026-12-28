@@ -127,6 +127,24 @@ async def test_followups_of_the_talk_come_back_with_their_ids(mcp):
     assert {q["id"] for q in done["followups"]} == {q.id for q in mcp.store.questions()}
 
 
+async def test_a_followup_never_wanted_or_there_already_is_left_out_and_named(mcp):
+    a, _ = fill(mcp, 2)
+    write_taste(mcp.folder / "taste", "never", "- Sell the shed?")
+    wanted = ["sell the shed", "Question 1?", "question 0", " ", "Paint it?", "Paint  it!"]
+    done = await mcp.ask("answer_question", id=a, result="Lemons.", followups=wanted)
+    assert [q["question"] for q in done["followups"]] == ["Paint it?"]
+    assert [left["question"] for left in done["left_out"]] == ["sell the shed", "Question 1?", "question 0", "Paint it!"]
+    assert "never" in done["left_out"][0]["why"] and "already" in done["left_out"][1]["why"]
+    assert {q.text for q in mcp.store.questions()} == {"Question 1?", "Paint it?"}
+
+
+async def test_without_a_followup_left_the_answer_waits_for_the_run(mcp):
+    a, _ = fill(mcp, 2)
+    done = await mcp.ask("answer_question", id=a, result="Lemons.", followups=["Question 1?"])
+    assert done["ok"] is True and done["followups"] == [] and len(done["left_out"]) == 1
+    assert len(mcp.store.pending()) == 1
+
+
 async def test_an_empty_result_is_refused(mcp):
     (id,) = fill(mcp, 1)
     assert (await mcp.ask("answer_question", id=id, result=" "))["ok"] is False

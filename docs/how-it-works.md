@@ -33,7 +33,8 @@ refuses although other calls go through, is tried in smaller parts, and in the e
 Only your answers lead a question on. What came out of a talk is looked at an hour later, or with
 **Search now**, and the language model thinks about whether something follows: often nothing,
 usually one question, sometimes several. If the agent passed on questions that came up in the talk,
-those are taken instead, at once.
+those are taken instead, at once, but none that is open already or never to be asked again; the agent
+is told which.
 
 ## Repeating
 

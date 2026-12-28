@@ -16,6 +16,7 @@ from fastmcp.server.auth import AccessToken, TokenVerifier
 from colliculus import __version__
 from colliculus.choose import activity, candidates
 from colliculus.config import SETTINGS, ConfigError
+from colliculus.followup import sorted_out
 from colliculus.runner import Runner
 from colliculus.spine import SpineError
 from colliculus.store import HOME, MOST_DAYS, Question, Store, clean_id
@@ -115,7 +116,7 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     async def answer_question(
         id: str, result: str, followups: list[str] | None = None
     ) -> dict[str, Any]:
-        return await asyncio.to_thread(_answer, store, id, result, followups or [])
+        return await asyncio.to_thread(_answer, runner, id, result, followups or [])
 
     @mcp.tool(
         description="later: not now, it comes back in some days. delete: away with it; it may come back when new chats "
@@ -231,22 +232,26 @@ def _chain(store: Store, question: Question) -> list[dict[str, str]]:
     return chain
 
 
-def _answer(store: Store, id: str, result: str, followups: list[str]) -> dict[str, Any]:
+def _answer(runner: Runner, id: str, result: str, followups: list[str]) -> dict[str, Any]:
     if not result.strip():
         return {
             "ok": False,
             "note": "result is empty: say in a few sentences what came out of the talk.",
         }
-    now = _now()
-    question = store.get(id)
+    store, now, likes = runner.store, _now(), read_taste(runner.taste)
     with store.transaction():
-        ids = store.answer(id, result.strip(), now, followups)
-        if ids is None:
+        question = store.get(id)
+        if question is None or question.state != "open":
             return {"ok": False, "note": _unknown(id)}
+        wanted = [(text, question.about) for text in followups]
+        taken, left = sorted_out(store, question, wanted, likes)
+        ids = store.answer(id, result.strip(), now, [text for text, _ in taken])
         store.react("answer", question.text, now)
         new = [{"id": new_id, "question": store.get(new_id).text} for new_id in ids]
         question = store.get(id)
     answer: dict[str, Any] = {"ok": True, "followups": new}
+    if left:
+        answer["left_out"] = [{"question": text, "why": why} for text, why in left]
     if question.every:
         answer["comes_back"] = question.hidden_until
     elif question.recurring and question.wiki == HOME:

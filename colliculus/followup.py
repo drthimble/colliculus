@@ -3,7 +3,7 @@ what they said."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 
 from pydantic import BaseModel
@@ -53,19 +53,32 @@ def follow_up(
             outcome.errors.append(str(exc))
             reply = Reply(result=answer.text, questions=[])
         with store.transaction():
-            known = {plain(q.text) for q in [*chain, *store.questions()]}
-            wanted = {
-                plain(n.question): (" ".join(n.question.split()), " ".join(n.about.split()))
-                for n in reply.questions
-            }
-            followups = [
-                value
-                for key, value in wanted.items()
-                if key and key not in known and not likes().forbids(value[0])
-            ]
+            wanted = [(n.question, " ".join(n.about.split())) for n in reply.questions]
+            followups, _ = sorted_out(store, question, wanted, likes())
             outcome.new += len(store.settle(answer.id, reply.result.strip(), followups, now))
             outcome.again += 1
     return outcome
+
+
+def sorted_out(
+    store: Store, question: Question, wanted: Sequence[tuple[str, str]], likes: Taste
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Which of the follow-ups `wanted` (text, about) of `question` may be asked, and the texts of
+    the others, each with the reason: the user wants never to be asked it, or it is there already."""
+    known = {plain(q.text) for q in [*_chain(store, question), *store.questions()]}
+    taken, left = [], []
+    for text, about in wanted:
+        text = " ".join(text.split())
+        if not (key := plain(text)):
+            continue
+        if likes.forbids(text):
+            left.append((text, "The user never wants to be asked this."))
+        elif key in known:
+            left.append((text, "This question is there already."))
+        else:
+            taken.append((text, about))
+        known.add(key)
+    return taken, left
 
 
 def _chain(store: Store, question: Question) -> list[Question]:

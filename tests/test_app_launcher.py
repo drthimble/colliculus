@@ -324,6 +324,14 @@ def test_include_is_entered_on_start(tmp_path, capsys):
     assert (tmp_path / "logs" / "colliculus.log").read_text().count("is taken") == 1
 
 
+def test_an_include_of_an_unknown_user_is_named(tmp_path, capsys):
+    config = config_file(tmp_path)
+    before = config.read_bytes()
+    assert main(str(config), "~nosuchuser-colliculus-test/spine.toml", browser=False) == 2
+    assert "config error: include: the ~ of '~nosuchuser-colliculus-test/spine.toml'" in capsys.readouterr().err
+    assert config.read_bytes() == before
+
+
 def test_a_broken_own_file_is_a_config_error(tmp_path, capsys):
     # were the file taken, the start would still fail
     with socket.create_server(("127.0.0.1", 0)) as busy:

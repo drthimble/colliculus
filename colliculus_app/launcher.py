@@ -97,6 +97,8 @@ def _start(instance: Instance, include: str | None, *, browser: bool) -> int:
     if include is not None:
         try:
             edit_config(instance.config_path, {"include": str(Path(include).expanduser().resolve())})
+        except RuntimeError:  # `~user` unknown, or no home directory
+            return fail(f"config error: include: the ~ of {include!r} cannot be expanded", logged=True)
         except ConfigError as exc:
             return fail(f"config error: {exc}", logged=True)
         except OSError as exc:

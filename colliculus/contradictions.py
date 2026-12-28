@@ -25,6 +25,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
+from colliculus.chats import read_yaml
 from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.material import Outcome, fenced, in_parts, packets, plain
 from colliculus.store import FOLDER, Evidence, Judged, Store, subject_key
@@ -194,7 +195,7 @@ def _front(folder: Path, path: str) -> Mapping[str, Any]:
     try:
         start, _, rest = file.read_text(encoding="utf-8").partition("---\n")
         head, end, _ = rest.partition("\n---\n")
-        front = yaml.safe_load(head) if end and not start else None
+        front = read_yaml(head) if end and not start else None
     except (OSError, UnicodeDecodeError, yaml.YAMLError, ValueError):
         return {}
     return front if isinstance(front, dict) else {}

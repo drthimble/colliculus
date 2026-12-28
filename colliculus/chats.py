@@ -28,6 +28,8 @@ HEADINGS = {
 }
 _TOPIC = re.compile(r"^`[^`]*` ")  # what a decision or a rejected thing starts with: its topic
 _SPINE = "spine:"
+# the one in C where PyYAML has it, several times as fast: every page of the app reads the whole wiki
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,10 @@ def short_topic(topics: tuple[str, ...]) -> str:
     return "/".join(topics[0].split("/")[:2]) if topics else ""
 
 
+def read_yaml(text: str) -> Any:
+    return yaml.load(text, _Loader)
+
+
 def read_wiki(home: Path) -> WikiRead:
     chats, unreadable = [], []
     files: list[Path] = []
@@ -95,7 +101,7 @@ def _chat(text: str, path: str) -> Chat | None:
     head, end, body = rest.partition("\n---\n")
     if start or not end:
         raise ValueError("no front matter")
-    front = yaml.safe_load(head)
+    front = read_yaml(head)
     if not isinstance(front, dict):
         raise ValueError("no front matter")
     if not str(front.get("author") or "").startswith(_SPINE):

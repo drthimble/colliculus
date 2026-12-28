@@ -20,8 +20,9 @@ files; with an older Spine, Colliculus finds nothing.
 - Your agent asks them, over MCP: it takes a question with what is known about it, looks into your
   notes first, and notes what came out of the talk. It proposes a web search, but is told never to
   start one by itself.
-- Questions grow: an answer can lead to further ones, and a question you keep coming back to returns
-  in the rhythm in which you asked it.
+- Questions grow: an answer can lead to further ones, and one that stays open for years can repeat:
+  with **Repeat every … days** it comes back after each answer and cannot be deleted.
+- You can enter questions of your own, in the browser or through your agent.
 - The app shows and sorts the questions in the browser, in English and German: put one off, delete
   it, or have it never asked again. On **What you like** you say what you want to talk about.
 - Spine starts it with **Start Colliculus with Spine** and tells it where its `spine.toml` lies;

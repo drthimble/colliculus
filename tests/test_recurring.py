@@ -166,3 +166,18 @@ def test_a_later_packet_sees_the_finds_of_an_earlier_one(store, monkeypatch):
     scan(store, model, CHATS + [chat(n, "2026-09-02") for n in range(5, 8)])
     assert "Better drill by now?" not in model.calls[0][1]
     assert "Better drill by now?" in model.calls[1][1]
+
+
+def test_a_settled_question_does_not_come_back_from_the_search(store):
+    scan(store, FakeModel(found(1, 2, 3)))
+    id = store.questions()[0].id
+    store.answer(id, "The old one is fine.", NOW)
+    store.settle(store.pending()[0][1].id, "The old one is fine.", [], NOW)
+    newer = [*CHATS, chat(5, "2026-10-05")]
+    for reply in (found(1, 2, 3, 5, id=id), found(1, 2, 3, 5, question="Which drill is best?")):
+        model = FakeModel(reply)
+        outcome = scan(store, model, newer, now=LATER)
+        assert (outcome.new, outcome.again) == (0, 0)
+        assert "Better drill by now?" in model.calls[0][1]
+        store.set_meta("recurring_at", NOW)
+    assert store.questions() == [] and store.get(id).state == "done"

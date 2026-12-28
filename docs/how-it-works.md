@@ -33,8 +33,25 @@ Only your answers lead a question on. What came out of a talk is looked at an ho
 usually one question, sometimes several. If the agent passed on questions that came up in the talk,
 those are taken instead, at once.
 
-An ordinary question is settled with its answer. A recurring one stays and comes back in the rhythm
-in which you asked it, after four weeks at the earliest.
+## Repeating
+
+A question is settled with its answer, however often you asked it. A few stay open for years, such as
+whether there is a better language model by now. For those, set **Repeat every … days** on the page
+**Questions** or **Settled**, or tell your agent: the question then comes back that many days after
+each answer, with the earlier answers. After an answer to a question you asked on three days or more,
+your agent asks once whether it should come back.
+
+As long as the number is above 0, the question cannot be deleted, neither by you nor by an agent, and
+it stays when its chats are gone from Spine. An agent can set the number, but only you can set it back
+to 0, in the browser. A question that was answered before is settled then.
+
+Contradictions are asked once and have no such number, nor has any other question in a wiki's list.
+
+## Questions of your own
+
+Enter one on the page **Questions**, or tell your agent to keep it. It stays word for word as you
+wrote it, without the language model, ranks with those you ask most often, and stays although no chat
+belongs to it. If the same question is open already, that one becomes yours.
 
 ## Settling a contradiction
 
@@ -58,7 +75,8 @@ same chats is a new one.
 ## Choosing
 
 There is no limit to how many questions are kept, and the language model gives no marks. The order
-is a small sum: on how many days you asked a question, how much goes on around its topic, how fresh
+is a small sum: on how many days you asked a question (one of your own or one that repeats counts as
+asked often), how much goes on around its topic, how fresh
 it is. An area that just had its turn waits a little. What is never touched sinks, and may never be
 asked.
 

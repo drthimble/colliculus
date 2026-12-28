@@ -6,6 +6,20 @@
 {% if question.parent and parents[question.parent] %}{{ t("questions.item.follows", question=parents[question.parent]) }}{% endif %}
 {%- endmacro %}
 
+{# That it comes back after each answer. #}
+{% macro repeats(question) -%}
+{% if question.every %}<span class="chip" data-chip="repeat">↻ {{ t("questions.repeat.chip", count=question.every) }}</span>{% endif %}
+{%- endmacro %}
+
+{# The field for that; none in the list of a wiki, where each is asked once. #}
+{% macro repeat_form(question) -%}
+{% if question.wiki == "home" %}<form method="post" action="/questions/{{ question.id }}/repeat" title="{{ t('questions.repeat.hint') }}"><fieldset>{{ days_field(question.every) }}<button class="btn plain" type="submit">{{ t("questions.repeat.save") }}</button></fieldset></form>{% endif %}
+{%- endmacro %}
+
+{% macro days_field(every) -%}
+<label class="field check days">{{ t("questions.repeat.label") }} <input type="number" name="days" min="0" max="365" value="{{ every }}" required> {{ t("questions.repeat.unit") }}</label>
+{%- endmacro %}
+
 {# Its chats, the newest first, folded (details.more in a help block, base.css). #}
 {% macro chats(question) -%}
 {% if question.evidence %}{% call more(t("questions.item.chats")) %}

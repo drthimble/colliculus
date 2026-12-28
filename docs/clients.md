@@ -30,7 +30,9 @@ Give the agent access to your wikis or your memory as well: it looks there befor
 |---|---|
 | `next_questions` | the most fitting questions, a few more than wanted, each with what is known: how often you asked it, earlier answers, the questions that led to it and the chats it comes from. `topic` narrows them, `id` gets exactly one |
 | `answer_question` | notes what came out of a talk; `followups` are questions that came up in it and stayed open |
-| `mark_question` | `later`, `delete` or `never` |
+| `mark_question` | `later`, `delete` or `never`; one that repeats can only be put off |
+| `repeat_question` | has a question come back 1 to 365 days after each answer; only you can end that, in the browser |
+| `add_question` | keeps a question of your own, in your words |
 
 ## How it is told to ask
 

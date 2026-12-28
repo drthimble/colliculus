@@ -34,7 +34,8 @@ one `Store`, which lets one thread in at a time.
   comments, only when it would load afterwards. `spine.py`: what comes from Spine's `spine.toml`,
   the home wiki's folder and the language model.
 - `chats.py`: the chat files of the home wiki. `store.py`: `Store`, the questions with their chats
-  and answers, the chats read so far, the user's reactions. `taste.py`: the three texts of the page
+  and answers, which ones repeat or are the user's own, the chats read so far, the user's
+  reactions. `taste.py`: the three texts of the page
   **What you like**.
 - `runner.py`: one run, what is due and in which order; `worker.py`: the thread that starts it.
 - The ways to questions, each a prompt in `prompts/` and a check of the answer: `recurring.py`,
@@ -47,7 +48,7 @@ one `Store`, which lets one thread in at a time.
   core as Spine's, since all of them work on an instance.
 - `launcher.py`: the start of `colli app`, one app per instance; `instance.py`: the instance folder;
   `token.py`: the token of `/mcp`.
-- `mcp.py`: the three tools of the agents (FastMCP).
+- `mcp.py`: the tools of the agents (FastMCP).
 - `web/`: the pages (Starlette, Jinja, htmx), one module per page (`overview.py`,
   `questions.py`, `done.py`, `taste.py`, `connect.py`, `settings.py`), the link to Spine and its
   start (`spine.py`), the guards of a web app on `127.0.0.1` (`security.py`),
@@ -72,15 +73,18 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 - **Question**: what the user may want to talk about, with an id such as `q-7f3k`. It is **open**
   or **settled** (`done` in the code).
 - **Evidence**: the chats a question comes from; `asked` says whether the user asked it there.
-- **Recurring**: asked on three different days. Such a question stays after an answer and comes back
-  in its **rhythm**.
+- **Recurring**: asked on three different days. After its answer the agent asks once whether it should
+  come back; by itself it does not.
+- **Repeated**: a question with a number of days (`every` in the code), after which it comes back from
+  each answer. 0, the default, is asked once.
+- **Own**: a question the user entered, in the browser or through an agent.
 - **Contradiction**: an entry of a topic page whose sides cannot both hold (`conflict` in the code,
   as in Spine); **judged** once the language model has said whether the user has to decide it.
 - **Correction**: what became of a contradiction's question, an answer or that the user put it away,
   kept for Spine until the entry has left its page. In the wiki, Spine's file in `_corrections/`.
 - **List**: the open questions of one wiki; `home` for those from the chats.
 - **Follow-up**: a question that came from the answer to another one, its **parent**.
-- **Put off**: hidden until a day, by **Later** or by its rhythm.
+- **Put off**: hidden until a day, by **Later** or, a repeated one, by its answer.
 - **Run** or, on the pages, **search**: one pass over what is due.
 - **Taste**: the three texts that say what the user likes to be asked and what never again.
 - **Client**: a program that connects to `/mcp`; **agent**: the one that talks with the user.
@@ -94,6 +98,8 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 - A correction leaves only with its entry, not because it was fetched; an entry has left once it has
   been missing for a day.
 - A chat never changes the text of a question; only the user's answers lead one on.
+- A repeated question is never deleted: not by an agent, not in the browser, not with its chats. Only
+  the browser sets its days back to 0. Questions in a wiki's list never repeat.
 - A question is answered through an agent only, never in the browser.
 - Of a deleted question nothing stays in the database once the language model has taken note of the
   reaction. Of one from a contradiction, subject, topic and sources stay until the entry has left its

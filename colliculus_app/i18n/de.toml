@@ -123,6 +123,10 @@ unsummarized = "Spine muss deine Chats erst einmal neu zusammenfassen: Ihnen feh
 all = "Alle anzeigen"
 fewer = "Nur die ersten anzeigen"
 gone = "Diese Frage gab es schon nicht mehr."
+marked_repeat = "Gespeichert."
+marked_added = "Eingetragen."
+marked_known = "Diese Frage gab es schon. Sie gilt jetzt als deine eigene."
+marked_kept = "Diese Frage wiederholt sich und lässt sich nicht löschen. Setze die Tage erst auf 0."
 marked_later = "Zurückgestellt. Sie kommt in einigen Tagen wieder."
 marked_delete = "Gelöscht."
 marked_never = "Gelöscht und nie wieder zu fragen. Die Liste steht unter „Was du magst“."
@@ -136,12 +140,28 @@ lists = "Listen"
 home = "Aus deinen Chats"
 empty_wiki = "Neue kommen, wenn Spine auf einer Themenseite Widersprüche findet."
 
+[questions.own]
+title = "Eigene Frage"
+label = "Was willst du später gefragt werden?"
+add = "Eintragen"
+
+[questions.repeat]
+label = "Wiederholen alle"
+unit = "Tage"
+save = "Speichern"
+hint = "0: Die Frage ist mit deiner Antwort erledigt. Sonst kommt sie so viele Tage nach jeder Antwort wieder und lässt sich nicht löschen."
+
+[questions.repeat.chip]
+one = "jeden Tag"
+other = "alle {count} Tage"
+
 [questions.asked]
 one = "einmal gefragt, am {last}"
 other = "an {count} Tagen gefragt, zuletzt am {last}"
 
 [questions.item]
 follows = "Folgt aus: {question}"
+own = "von dir eingetragen"
 result = "Zuletzt herausgekommen, am {day}: {result}"
 chats = "Woher sie kommt"
 talk = "Im Agenten besprechen"

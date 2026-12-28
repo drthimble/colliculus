@@ -60,7 +60,7 @@ def find_recurring(
     seen: set[str] = set()  # the ids shown in the call under way
 
     def ask(packet: list[tuple[int, str]]) -> Reply:
-        known = store.questions(wiki=HOME)
+        known = _known(store)
         seen.clear()
         seen.update(question.id for question in known)
         system = load_prompt("recurring", language=language, **likes().for_prompt)
@@ -93,6 +93,11 @@ def find_recurring(
     return outcome
 
 
+def _known(store: Store) -> list[Question]:
+    """The settled ones too, or old chats would bring them back."""
+    return [*store.questions(wiki=HOME), *store.questions("done", wiki=HOME)]
+
+
 def _key(chats: Iterable[Chat]) -> str:
     return hashlib.sha256(
         "\n".join(f"{chat.chat_id} {chat.fingerprint}" for chat in chats).encode()
@@ -107,13 +112,15 @@ def _take(
     if not text or not chats or likes.forbids(text):
         return
     questions, id = (
-        store.questions(wiki=HOME),
+        _known(store),
         clean_id(found.id.strip("[] ")) if found.id.strip("[] ") else "",
     )
     if id in seen and all(question.id != id for question in questions):
         return  # the user deleted it while the model was thinking
     known = _same(questions, id, {chat.chat_id for chat in chats})
     if known is not None:
+        if known.state == "done":
+            return  # it is settled; only a new chat asks it anew (news)
         if {chat.chat_id for chat in chats} - {e.chat_id for e in known.evidence}:
             store.ask_again(known.id, chats)
             outcome.again += 1

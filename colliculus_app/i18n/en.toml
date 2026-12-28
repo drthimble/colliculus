@@ -124,6 +124,10 @@ unsummarized = "Spine has to summarize your chats once more first: they lack the
 all = "Show all"
 fewer = "Show the first ones only"
 gone = "This question was gone already."
+marked_repeat = "Saved."
+marked_added = "Added."
+marked_known = "This question was there already. It now counts as your own."
+marked_kept = "This question repeats and cannot be deleted. Set its days to 0 first."
 marked_later = "Put off. It comes back in some days."
 marked_delete = "Deleted."
 marked_never = "Deleted, and never to be asked again. The list is under “What you like”."
@@ -137,12 +141,28 @@ lists = "Lists"
 home = "From your chats"
 empty_wiki = "New ones come when Spine finds contradictions on a topic page."
 
+[questions.own]
+title = "A question of your own"
+label = "What do you want to be asked later?"
+add = "Add"
+
+[questions.repeat]
+label = "Repeat every"
+unit = "days"
+save = "Save"
+hint = "0: your answer settles the question. Otherwise it comes back that many days after each answer and cannot be deleted."
+
+[questions.repeat.chip]
+one = "every day"
+other = "every {count} days"
+
 [questions.asked]
 one = "asked once, on {last}"
 other = "asked on {count} days, last on {last}"
 
 [questions.item]
 follows = "Follows from: {question}"
+own = "entered by you"
 result = "What came out last, on {day}: {result}"
 chats = "Where it comes from"
 talk = "Talk about it"

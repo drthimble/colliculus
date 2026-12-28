@@ -15,10 +15,10 @@ from colliculus_app.web.state import app_state
 
 async def page(request: Request) -> Response:
     store = app_state(request).runner.store
-    # An answer the run has not thought about yet belongs here already.
+    # An answer the run has not thought about yet belongs here already; one to repeat never does.
     done = [
         *store.questions("done"),
-        *(q for q in store.questions() if any(not a.handled for a in q.answers)),
+        *(q for q in store.questions() if not q.every and any(not a.handled for a in q.answers)),
     ]
     done.sort(
         key=lambda question: question.answers[-1].date if question.answers else "", reverse=True

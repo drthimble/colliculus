@@ -171,7 +171,7 @@ def _shown(mark: str, chat: Chat) -> str:
 
 def _notebook(store: Store, group: str, packet: Sequence[Chat], now: str) -> list[Question]:
     """The questions of the group: those on a topic of the packet first, then those asked most
-    often."""
+    often. One the user entered has no topic, so every group sees it."""
     topics = {chat.topic for chat in packet}
-    of_group = [q for q in _known(store, now) if q.topic.partition("/")[0] == group]
-    return sorted(of_group, key=lambda q: (q.topic not in topics, -len(q.asked_days)))[:NOTEBOOK]
+    of_group = [q for q in _known(store, now) if q.topic.partition("/")[0] == group or (q.own and not q.topic)]
+    return sorted(of_group, key=lambda q: (q.topic not in topics and not q.own, -len(q.asked_days)))[:NOTEBOOK]

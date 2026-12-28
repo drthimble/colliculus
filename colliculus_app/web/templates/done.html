@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import page_head %}
-{% from "_question.html" import follows, chats %}
+{% from "_question.html" import follows, chats, repeat_form %}
 {% block title %}{{ t("done.title") }}{% endblock %}
 {# The page Settled (web.done): each question with what came out, the questions that followed and
    where it comes from. #}
@@ -17,7 +17,7 @@
     {% if followups[q.id] %}<p>{{ t("done.followups") }}</p><ul>{% for next in followups[q.id] %}<li>{{ next.text }}</li>{% endfor %}</ul>{% endif %}
     {{ chats(q) }}
   </div>
-  <div class="actions"><form method="post" action="/done/{{ q.id }}/delete"><button class="btn plain" type="submit"{% if q.claims %} title="{{ t('questions.item.delete_wiki_hint') }}"{% endif %}>{{ t("done.delete") }}</button></form></div>
+  <div class="actions"><form method="post" action="/done/{{ q.id }}/delete"><button class="btn plain" type="submit"{% if q.claims %} title="{{ t('questions.item.delete_wiki_hint') }}"{% endif %}>{{ t("done.delete") }}</button></form>{{ repeat_form(q) }}</div>
 </article>
 {% else %}
 <section class="card"><div class="row"><div class="d">{{ t("done.empty") }}</div></div></section>

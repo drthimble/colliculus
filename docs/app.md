@@ -9,9 +9,12 @@ light or dark as your system is set.
   not a to-do list. **Search now** looks for new questions. The card **Server** says who reaches
   `/mcp`; the card **Companion apps** says whether Spine runs, and opens or starts it.
 - **Questions**: the open ones, the most fitting first. **Talk about it** copies a sentence for your
-  agent; **Later**, **Delete** and **Never again** sort them.
+  agent; **Later**, **Delete** and **Never again** sort them. **Repeat every … days** has a question come
+  back after each answer and keeps it from being deleted; 0 asks it once. On top you enter questions
+  of your own.
   For a contradiction, **Delete** and **Never again** also have Spine take it off its wiki page.
-- **Settled**: what you talked about, what came out, and which questions followed.
+- **Settled**: what you talked about, what came out, and which questions followed. A number of days brings one
+  back.
 - **What you like**: your own words, what the language model noted of your reactions, and the
   questions never to ask again.
 - **Access**: the token and what each client needs to connect ([clients.md](clients.md)).
@@ -41,7 +44,8 @@ wikis ticked in **Settings**, as JSON, whether the app runs or not
 
 Colliculus reads **one Spine**: the path `--include` enters takes the place of the one before, and
 the pages only show it. A start from another Spine therefore turns Colliculus to that one, and the next
-search forgets the questions that came from chats of the first alone and were never answered.
+search forgets the questions that came from chats of the first alone and were never answered, but keeps
+your own and those that repeat.
 
 There is one app per instance: a second start opens the one that runs. The start URL holds the
 app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.
@@ -66,7 +70,8 @@ Without `--config` everything lies in one folder of your user: on macOS
 A deleted question leaves nothing in the database once the language model has taken note of your
 reaction (after five of them); of a contradiction, subject, topic and sources stay until it has left
 its wiki page. A chat you delete in Spine disappears here as well at the next
-search, with every question that came from it alone and was never answered. As long as a file of the
+search, with every question that came from it alone and was never answered,
+unless it repeats. As long as a file of the
 wiki cannot be read, nothing disappears; the page says so.
 
 What protects the app: [SECURITY.md](../SECURITY.md).

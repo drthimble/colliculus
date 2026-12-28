@@ -79,6 +79,7 @@ async def test_what_is_offered_is_not_offered_again_the_same_day(mcp):
 
 async def test_a_recurring_question_says_how_often_and_what_came_out_last(mcp):
     id = mcp.store.add("Better drill?", "drilling", mcp.chats[:7], now=NOW)
+    mcp.store.repeat(id, 30)
     mcp.store.answer(id, "The old one is fine.", NOW, followups=("Which bits?",))
     (shown,) = (await mcp.ask("next_questions", id=id))["questions"]
     assert shown["asked"] == {"days": 7, "first": "2026-01-01", "last": "2026-07-01"}
@@ -172,11 +173,13 @@ async def test_both_rules_are_in_the_instructions_the_tool_and_every_result(mcp)
         assert "look first" in flat and "never start a web search" in flat and "exact text" in flat
 
 
-async def test_three_tools_and_no_more(mcp):
+async def test_five_tools_and_no_more(mcp):
     assert {t.name for t in await mcp.list_tools()} == {
         "next_questions",
         "answer_question",
         "mark_question",
+        "repeat_question",
+        "add_question",
     }
 
 
@@ -242,3 +245,51 @@ async def test_never_reports_a_contradiction_without_text(mcp):
     await mcp.ask("mark_question", id=id, state="never")
     (reported,) = read_corrections(mcp.folder / "colliculus.db", ("full",))
     assert (reported["id"], reported["text"]) == (id, None)
+
+
+async def test_a_repeated_question_comes_back_and_an_agent_cannot_end_that(mcp):
+    (id,) = fill(mcp, 1)
+    assert await mcp.ask("repeat_question", id=id, days=90) == {"ok": True, "repeats_every_days": 90}
+    (question,) = (await mcp.ask("next_questions"))["questions"]
+    assert question["repeats_every_days"] == 90
+    for state in ("delete", "never"):
+        answer = await mcp.ask("mark_question", id=id, state=state)
+        assert not answer["ok"] and "setting its days to 0" in answer["note"]
+    assert read_taste(mcp.folder / "taste").never == ()
+    for days in (0, -1, 366):
+        assert not (await mcp.ask("repeat_question", id=id, days=days))["ok"]
+    assert mcp.store.get(id).every == 90
+    answer = await mcp.ask("answer_question", id=id, result="Still fine.")
+    assert answer["comes_back"] == mcp.store.get(id).hidden_until and "note" not in answer
+    assert not (await mcp.ask("repeat_question", id="q-none", days=9))["ok"]
+
+
+async def test_the_agent_is_told_to_ask_about_an_often_asked_question(mcp):
+    id = mcp.store.add("Better drill?", "", mcp.chats[:3], now=NOW)
+    answer = await mcp.ask("answer_question", id=id, result="Fine.", followups=["Bits?"])
+    assert "on 3 days" in answer["note"] and "repeat_question" in answer["note"]
+    assert mcp.store.get(id).state == "done"
+    answer = await mcp.ask("repeat_question", id=id, days=30)
+    assert answer["comes_back"] == mcp.store.get(id).hidden_until
+    assert mcp.store.get(id).state == "open"
+
+
+async def test_a_question_of_the_users_own(mcp):
+    answer = await mcp.ask("add_question", question="Better drill by now?", days=60)
+    assert answer["ok"] and "note" not in answer
+    question = mcp.store.get(answer["id"])
+    assert (question.text, question.every, question.own) == ("Better drill by now?", 60, True)
+    (shown,) = (await mcp.ask("next_questions"))["questions"]
+    assert shown["entered_by_the_user"] and shown["chats"] == []
+    again = await mcp.ask("add_question", question="better drill by now")
+    assert again["id"] == answer["id"] and "already" in again["note"]
+    for args in ({"question": " "}, {"question": "a?", "days": 366}):
+        assert not (await mcp.ask("add_question", **args))["ok"]
+    assert len(mcp.store.questions()) == 1
+
+
+async def test_a_contradiction_is_asked_once(mcp):
+    add_wiki(mcp.folder, mcp.folder / "spine.toml", "garden")
+    id = ask_about_shed(mcp.store, "garden", mcp.folder / "garden", NOW)
+    answer = await mcp.ask("repeat_question", id=id, days=30)
+    assert not answer["ok"] and "asked once" in answer["note"]

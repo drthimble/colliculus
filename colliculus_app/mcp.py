@@ -18,7 +18,7 @@ from colliculus.choose import activity, candidates
 from colliculus.config import SETTINGS, ConfigError
 from colliculus.runner import Runner
 from colliculus.spine import SpineError
-from colliculus.store import Question, Store, clean_id
+from colliculus.store import HOME, MOST_DAYS, Question, Store, clean_id
 from colliculus.taste import never_again, read_taste
 
 CHATS = 5  # of a question, the latest
@@ -46,6 +46,10 @@ BOTH_SIDES = (
     "say what holds and since when, and ask whether to close it; else put both sides to the user. The user decides, "
     f"also about closing. {REACHES_THE_WIKI}"
 )
+REPEATED = (
+    "This question comes back after each answer, as the user wants it, and cannot be deleted. Only the user can end "
+    "that, on the page Questions, by setting its days to 0."
+)
 INSTRUCTIONS = f"""\
 Colliculus keeps questions worth talking about, found in the user's own chats. When the user wants a question, call \
 next_questions and pick what fits the moment, one at a time.
@@ -56,6 +60,10 @@ next_questions and pick what fits the moment, one at a time.
 and stayed open as followups; ask the user if you are unsure.
 4. "Next" or "not now" means mark_question with later, then the next one of the list you have. Use delete or never \
 only when the user says so.
+5. An answered question is settled. When the user wants to be asked it again from time to time, call repeat_question \
+with the days between. When answer_question says that the user asked it often, ask once whether it should come back, \
+and propose a number of days; set it only after their yes.
+6. When the user wants a question of their own kept, call add_question with their words.
 
 {BOTH_SIDES}
 
@@ -116,6 +124,22 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     )
     async def mark_question(id: str, state: Literal["later", "delete", "never"]) -> dict[str, Any]:
         return await asyncio.to_thread(mark, runner, id, state)
+
+    @mcp.tool(
+        description=f"Have a question come back that many days after each answer (1 to {MOST_DAYS}), an open or an "
+        "answered one; only when the user wants it. It cannot be deleted then. Only the user can end that, on the page "
+        "Questions. Not for contradictions: each is asked once."
+    )
+    async def repeat_question(id: str, days: int) -> dict[str, Any]:
+        return await asyncio.to_thread(_repeat, store, id, days)
+
+    @mcp.tool(
+        description="Keep a question the user wants to be asked later, in their own words; only when they say so. "
+        "`about`: what matters to them in it, half a sentence. `days`: when it should come back that many days after "
+        f"each answer (1 to {MOST_DAYS}); 0: asked once."
+    )
+    async def add_question(question: str, about: str = "", days: int = 0) -> dict[str, Any]:
+        return await asyncio.to_thread(_add, store, question, about, days)
 
     return mcp
 
@@ -179,6 +203,10 @@ def _shown(store: Store, question: Question) -> dict[str, Any]:
         shown["contradiction"] = {"subject": question.subject, "claims": list(question.claims)}
     if question.topic:
         shown["topic"] = question.topic
+    if question.own:
+        shown["entered_by_the_user"] = True
+    if question.every:
+        shown["repeats_every_days"] = question.every
     if days := question.asked_days:
         shown["asked"] = {"days": len(days), "first": days[0], "last": days[-1]}
     if chain := _chain(store, question):
@@ -217,7 +245,41 @@ def _answer(store: Store, id: str, result: str, followups: list[str]) -> dict[st
             return {"ok": False, "note": _unknown(id)}
         store.react("answer", question.text, now)
         new = [{"id": new_id, "question": store.get(new_id).text} for new_id in ids]
-    return {"ok": True, "followups": new}
+        question = store.get(id)
+    answer: dict[str, Any] = {"ok": True, "followups": new}
+    if question.every:
+        answer["comes_back"] = question.hidden_until
+    elif question.recurring and question.wiki == HOME:
+        answer["note"] = (
+            f"The user asked this on {len(question.asked_days)} days. Ask them once whether it is settled or should "
+            "come back, and propose a number of days; after their yes call repeat_question."
+        )
+    return answer
+
+
+def _repeat(store: Store, id: str, days: int) -> dict[str, Any]:
+    if days == 0:
+        return {"ok": False, "note": "Only the user can end it, on the page Questions."}
+    if not 1 <= days <= MOST_DAYS:
+        return {"ok": False, "note": f"days must be 1 to {MOST_DAYS}."}
+    question = store.get(id)
+    if question is None:
+        return {"ok": False, "note": f"There is no question {clean_id(id)}."}
+    if not store.repeat(id, days):
+        return {"ok": False, "note": "A question from a wiki's contradictions is asked once."}
+    answer: dict[str, Any] = {"ok": True, "repeats_every_days": days}
+    if (question := store.get(id)) and question.hidden_until:
+        answer["comes_back"] = question.hidden_until
+    return answer
+
+
+def _add(store: Store, text: str, about: str, days: int) -> dict[str, Any]:
+    if not text.strip():
+        return {"ok": False, "note": "question is empty."}
+    if not 0 <= days <= MOST_DAYS:
+        return {"ok": False, "note": f"days must be 0 to {MOST_DAYS}."}
+    id, new = store.add_own(text, about, days, _now())
+    return {"ok": True, "id": id} | ({} if new else {"note": "This question was there already."})
 
 
 def mark(runner: Runner, id: str, state: str) -> dict[str, Any]:
@@ -226,6 +288,8 @@ def mark(runner: Runner, id: str, state: str) -> dict[str, Any]:
     question = store.get(id)
     if question is None or question.state != "open":
         return {"ok": False, "note": _unknown(id)}
+    if question.every and state != "later":
+        return {"ok": False, "note": REPEATED}
     if state == "later":
         try:
             days = runner.config().later_days

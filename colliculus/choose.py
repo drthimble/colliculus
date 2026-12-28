@@ -14,6 +14,7 @@ from colliculus.store import Question
 BUSY_DAYS = 90
 MORE = 4  # candidates beyond the number wanted: the agent picks what suits the moment
 MOST = 9
+MOST_ASKED = 6  # asked on more days than that, a question weighs no more
 TURNS = 3  # how long an area that had its turn waits, and what each turn costs it
 WAIT = 1.5
 
@@ -32,10 +33,14 @@ def ranked(questions: Sequence[Question], active: Mapping[str, int], today: str)
     def weight(question: Question) -> float:
         days = question.asked_days
         moved = days[-1] if days and question.parent is None else question.created[:10]
+        if question.every and question.hidden_until:
+            moved = max(moved, question.hidden_until)  # the day it came back
         age = max((date.fromisoformat(today) - date.fromisoformat(moved)).days, 0)
         # a follow-up comes from a talk with the user, a contradiction from two statements
         asked = max(len(days), 2 * (question.parent is not None or bool(question.claims)))
-        return min(asked, 6) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
+        if question.own or question.every:
+            asked = MOST_ASKED  # the user said that it matters
+        return min(asked, MOST_ASKED) + min(active.get(question.topic, 0) / 20, 1) + 2 * 0.5 ** (age / 60)
 
     shown = [
         q

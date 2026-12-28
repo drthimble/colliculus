@@ -27,8 +27,9 @@ async def test_the_questions_in_their_order_with_how_often_and_what_came_out(web
     state, _ = web
     add(state, "Once?", 4)
     often = add(state, "Often?", 1, 2, 3, 4)
+    state.runner.store.repeat(often, 30)
     state.runner.store.answer(often, "The old one is fine.", NOW, followups=("Which bits?",))
-    state.runner.store.later(often, "2026-01-01")  # its rhythm has brought it back
+    state.runner.store.later(often, "2026-01-01")  # it has come back
     text = await page("/questions", "de")
     assert shown(text) == ["Often?", "Which bits?", "Once?"]
     assert (
@@ -219,3 +220,76 @@ async def test_deleting_a_settled_contradiction_says_so_only_while_it_stands(web
         sync(state.runner.store, "full", folder / "full", now)
     assert shown(await page("/done")) == ["Heat the shed or not?"]
     assert "aus dem Wiki" not in await page("/done", "de")
+
+
+async def test_a_question_of_ones_own_is_entered_word_for_word(web, page, post):
+    state, client = web
+    text = "Better <drill> by now?"
+    response = await post(client, "/questions", {"question": text, "days": "90"})
+    assert response.status_code == 303
+    listed = await page(response.headers["location"], "de")
+    assert shown(listed) == [text] and "Eingetragen." in listed and "↻ alle 90 Tage" in listed
+    assert "von dir eingetragen" in listed
+    (question,) = state.runner.store.questions()
+    assert (question.text, question.every, question.own) == (text, 90, True)
+    again = await post(client, "/questions", {"question": text, "days": "0"})
+    assert again.headers["location"] == "/questions?said=known"
+    assert len(state.runner.store.questions()) == 1
+
+
+async def test_a_repeated_question_has_no_way_to_delete_it(web, page, post):
+    state, client = web
+    id = add(state, "Once?", 1)
+    assert 'value="never"' in await page("/questions")
+    response = await post(client, f"/questions/{id}/repeat", {"days": "30"})
+    text = await page(response.headers["location"])
+    assert "Saved." in text and "↻ every 30 days" in text
+    assert 'value="delete"' not in text and 'value="never"' not in text and 'value="later"' in text
+    for mark in ("delete", "never"):
+        response = await post(client, f"/questions/{id}", {"state": mark})
+        assert response.headers["location"] == "/questions?said=kept"
+        assert "Set its days to 0 first." in await page(response.headers["location"])
+    assert read_taste(state.runner.taste).never == () and state.runner.store.reactions() == []
+
+
+async def test_a_number_on_settled_brings_a_question_back_and_0_settles_it(web, page, post):
+    state, client = web
+    store, id = state.runner.store, add(state, "Once?", 1)
+    store.answer(id, "Fine.", date.today().isoformat() + "T10:00:00+02:00")
+    store.settle(store.pending()[0][1].id, "Fine.", [], NOW)
+    assert f'action="/questions/{id}/repeat"' in await page("/done")
+    await post(client, f"/questions/{id}/repeat", {"days": "30"})
+    assert shown(await page("/done")) == []
+    text = await page("/questions")
+    assert "Once?" in text and "↻ every 30 days" in text  # among those put off
+    await post(client, f"/questions/{id}/repeat", {"days": "0"})
+    assert shown(await page("/done")) == ["Once?"]
+
+
+@pytest.mark.parametrize(
+    ("path", "data"),
+    [
+        ("/questions", {"question": " ", "days": "0"}),
+        ("/questions", {"question": "a?", "days": "366"}),
+        ("/questions/q-aaaa/repeat", {"days": "-1"}),
+        ("/questions/q-aaaa/repeat", {"days": "x"}),
+    ],
+)
+async def test_a_form_that_makes_no_sense_is_refused(web, page, post, path, data):
+    state, client = web
+    await page("/questions")
+    assert (await post(client, path, data)).status_code == 400
+    assert state.runner.store.questions() == []
+
+
+async def test_a_contradiction_has_no_number(web, page, post):
+    state, client = web
+    add_wiki(state.instance.home.parent, state.instance.home.parent / "spine.toml", "garden")
+    text = state.instance.config_path.read_text(encoding="utf-8")
+    state.instance.config_path.write_text('contradictions = ["garden"]\n' + text, encoding="utf-8")
+    id = ask_about_shed(state.runner.store, "garden", state.instance.home.parent / "garden", NOW)
+    text = await page("/questions?wiki=garden")
+    assert shown(text) == ["Heat the shed or not?"] and 'name="days"' not in text
+    response = await post(client, f"/questions/{id}/repeat", {"days": "30"})
+    assert response.headers["location"] == "/questions?said=gone"
+    assert state.runner.store.get(id).every == 0

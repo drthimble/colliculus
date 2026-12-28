@@ -17,16 +17,15 @@ from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from itertools import pairwise
 from pathlib import Path
-from statistics import median
 from typing import Any
 
 from colliculus.chats import Chat, short_topic
+from colliculus.material import plain
 
 ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/l/i
 RECURRING_DAYS = 3  # asked on this many days, a question is one the user keeps coming back to
-SHORTEST_RHYTHM = 28  # days until an answered recurring question comes back, at the earliest
+MOST_DAYS = 365  # the longest a repeated question may stay away after an answer
 HOME = "home"  # the list of the home wiki; the others are named as their sink in spine.toml
 
 _SCHEMA = """
@@ -59,6 +58,10 @@ CREATE TABLE IF NOT EXISTS look (  -- how the last look at the pages found a con
   conflict INTEGER PRIMARY KEY REFERENCES conflict(id) ON DELETE CASCADE,
   subject TEXT NOT NULL,  -- its subject_key; "" when it was never seen since this table is there
   missing TEXT);  -- since when no look found it; NULL: it is there
+CREATE TABLE IF NOT EXISTS wish (  -- what the user wants of a question; no row: neither
+  question TEXT PRIMARY KEY REFERENCES question(id) ON DELETE CASCADE,
+  every INTEGER NOT NULL,  -- days from an answer until it comes back; 0: asked once
+  own INTEGER NOT NULL);  -- 1: the user entered it
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 
@@ -98,6 +101,8 @@ class Question:
     wiki: str = HOME  # whose list it is in
     subject: str = ""  # of the contradiction it asks about
     claims: tuple[dict[str, Any], ...] = ()  # its sides: text, sources (date, title, path)
+    every: int = 0  # days from an answer until it comes back; 0: asked once
+    own: bool = False  # the user entered it
 
     @property
     def asked_days(self) -> tuple[str, ...]:
@@ -144,10 +149,9 @@ def _draw() -> str:
     return "q-" + "".join(secrets.choice(ALPHABET) for _ in range(4))
 
 
-def rhythm(days: Sequence[str]) -> int:
-    """The days between two times a question was asked, usually."""
-    gaps = [(date.fromisoformat(b) - date.fromisoformat(a)).days for a, b in pairwise(days)]
-    return max(SHORTEST_RHYTHM, int(median(gaps))) if gaps else SHORTEST_RHYTHM
+def _back(answered: str, every: int) -> str:
+    """The day a question answered then comes back."""
+    return (date.fromisoformat(answered[:10]) + timedelta(days=every)).isoformat()
 
 
 class Store:
@@ -233,6 +237,9 @@ class Store:
         conflict = self._con.execute(
             "SELECT data FROM conflict WHERE question = ? AND data <> ''", (row["id"],)
         ).fetchone()
+        wish = self._con.execute(
+            "SELECT every, own FROM wish WHERE question = ?", (row["id"],)
+        ).fetchone()
         sides = {"subject": "", "claims": []} if conflict is None else json.loads(conflict["data"])
         return Question(
             id=row["id"],
@@ -262,6 +269,8 @@ class Store:
             wiki=row["wiki"],
             subject=sides["subject"],
             claims=tuple(sides["claims"]),
+            every=wish["every"] if wish else 0,
+            own=bool(wish and wish["own"]),
         )
 
     def add(
@@ -278,6 +287,48 @@ class Store:
             id = self._insert(wiki, text, about, None, 1, now)
             self._evidence(id, chats, asked=asked)
             return id
+
+    def add_own(self, text: str, about: str, every: int, now: str) -> tuple[str, bool]:
+        """A question the user enters, word for word: its id, and whether it is new. One that is
+        open already is made theirs instead, with the number of days unless that is 0."""
+        text = " ".join(text.split())
+        with self.transaction():
+            known = next((q for q in self.questions(wiki=HOME) if plain(q.text) == plain(text)), None)
+            id = known.id if known else self._insert(HOME, text, " ".join(about.split()), None, 1, now)
+            self._con.execute(
+                "INSERT INTO wish VALUES (?, 0, 1) ON CONFLICT DO UPDATE SET own = 1", (id,)
+            )
+            if every:
+                self.repeat(id, every)
+            return id, known is None
+
+    def repeat(self, id: str, every: int) -> bool:
+        """Have a question come back `every` days after each answer; until that is 0 again it cannot
+        be deleted. One that was answered already comes back counted from its last answer, or is
+        settled with 0. False: there is none, or it is in the list of a wiki, where each is asked
+        once."""
+        if not 0 <= every <= MOST_DAYS:
+            raise ValueError(f"0 to {MOST_DAYS} days")
+        with self.transaction():
+            question = self.get(id)
+            if question is None or (every and question.wiki != HOME):
+                return False
+            if every == question.every:
+                return True
+            self._con.execute(
+                "INSERT INTO wish VALUES (?, ?, 0) ON CONFLICT DO UPDATE SET every = excluded.every",
+                (question.id, every),
+            )
+            self._con.execute("DELETE FROM wish WHERE every = 0 AND own = 0")
+            if question.answers:
+                last = question.answers[-1]
+                # an answer that waits for the run is settled there
+                state = "open" if every or not last.handled else "done"
+                self._con.execute(
+                    "UPDATE question SET state = ?, hidden_until = ? WHERE id = ?",
+                    (state, _back(last.date, every) if every else None, question.id),
+                )
+            return True
 
     def _insert(
         self, wiki: str, text: str, about: str, parent: str | None, depth: int, now: str
@@ -347,15 +398,15 @@ class Store:
 
     def delete(self, id: str, now: str) -> str | None:
         """Delete a question with all that belongs to it, as the user wants it; its text, None when
-        there is no such question. A contradiction it came from is to leave its page: that is noted
-        for Spine, with its subject, topic and sources."""
+        there is no such question or it is one to repeat. A contradiction it came from is to leave
+        its page: that is noted for Spine, with its subject, topic and sources."""
         with self.transaction():
-            row = self._con.execute(
-                "SELECT text FROM question WHERE id = ?", (clean_id(id),)
-            ).fetchone()
-            self._correct(clean_id(id), now, None)
-            self._remove(clean_id(id))
-            return None if row is None else row["text"]
+            question = self.get(id)
+            if question is None or question.every:
+                return None
+            self._correct(question.id, now, None)
+            self._remove(question.id)
+            return question.text
 
     def _remove(self, id: str) -> None:
         self._con.execute("UPDATE conflict SET data = '' WHERE question = ?", (id,))
@@ -400,6 +451,8 @@ class Store:
                 (question.id, now, text),
             ).lastrowid
             self._correct(question.id, now, text)
+            if question.every:
+                self.later(question.id, _back(now, question.every))
             wanted = [
                 (clean, question.about) for text_ in followups if (clean := " ".join(text_.split()))
             ]
@@ -426,9 +479,9 @@ class Store:
         self, answer_id: int, result: str, followups: Sequence[tuple[str, str]], now: str
     ) -> list[str]:
         """Close an answer: each of `followups` (text, about) becomes a question of its own. The
-        answered one is done; a recurring one stays with its text and is hidden until its rhythm
-        brings it back. The ids of the new questions; none when the question is gone meanwhile or
-        the answer is settled already."""
+        answered one is done; one to repeat stays and is hidden since its answer. The
+        ids of the new questions; none when the question is gone meanwhile or the answer is settled
+        already."""
         with self.transaction():
             row = self._con.execute(
                 "SELECT question FROM answer WHERE id = ? AND handled = 0", (answer_id,)
@@ -439,13 +492,7 @@ class Store:
             self._con.execute(
                 "UPDATE answer SET result = ?, handled = 1 WHERE id = ?", (result, answer_id)
             )
-            if question.recurring:
-                until = date.fromisoformat(now[:10]) + timedelta(days=rhythm(question.asked_days))
-                self._con.execute(
-                    "UPDATE question SET hidden_until = ? WHERE id = ?",
-                    (until.isoformat(), question.id),
-                )
-            else:
+            if not question.every:
                 self._con.execute("UPDATE question SET state = 'done' WHERE id = ?", (question.id,))
             ids = []
             for text, about in followups:
@@ -498,8 +545,8 @@ class Store:
 
     def forget_missing(self, chat_ids: Collection[str]) -> int:
         """Forget every chat of the home wiki that is not in `chat_ids`: what is deleted in Spine
-        does not live on here. A question left without a chat goes too, unless the user answered it or it came from
-        an answer. The number of those."""
+        does not live on here. A question left without a chat goes too, unless the user answered it,
+        entered it or has it repeated, or it came from an answer. The number of those."""
         with self.transaction():
             self._con.execute("CREATE TEMP TABLE IF NOT EXISTS present (chat_id TEXT PRIMARY KEY)")
             self._con.execute("DELETE FROM present")
@@ -515,7 +562,8 @@ class Store:
             gone = self._con.execute(
                 "DELETE FROM question WHERE wiki = ? AND parent IS NULL"
                 " AND id NOT IN (SELECT question FROM evidence)"
-                " AND id NOT IN (SELECT question FROM answer)",
+                " AND id NOT IN (SELECT question FROM answer)"
+                " AND id NOT IN (SELECT question FROM wish)",
                 (HOME,),
             )
             return gone.rowcount

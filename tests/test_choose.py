@@ -134,3 +134,11 @@ def test_a_followup_does_not_sink_because_the_user_asks_it():
         "quiet", (TODAY,), parent="q-old1", created=f"{TODAY}T10:00:00+02:00", evidence=()
     )
     assert ids(ranked([quiet, asked], {}, TODAY)) == ["asked", "quiet"]
+
+
+def test_what_the_user_entered_or_has_repeated_stands_with_the_often_asked():
+    twice = question("twice", ("2026-09-09", TODAY))
+    own = question("own", ("2026-01-01",), own=True, evidence=())
+    # it is as fresh as the day it came back
+    back = question("back", ("2026-01-01",), every=90, hidden_until=TODAY)
+    assert ids(ranked([twice, own, back], {}, TODAY)) == ["back", "own", "twice"]

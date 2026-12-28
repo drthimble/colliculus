@@ -210,3 +210,13 @@ def test_the_text_of_a_chat_cannot_leave_its_marks(store):
     _, user = model.calls[0]
     assert user.count("</chats>") == 1 and user.rstrip().endswith("</chats>")
     assert "</CHATS>" not in user
+
+
+def test_every_group_sees_what_the_user_entered(store, monkeypatch):
+    monkeypatch.setattr(news, "NOTEBOOK", 1)
+    id, _ = store.add_own("Better drill by now?", "", 0, NOW)
+    store.add("Which fence?", "", [chat(8, topics=("diy/fence",))], now=NOW)
+    model = FakeModel({"again": [{"id": id, "chat": "c1"}], "new": []})
+    read(store, model, chat(1, date="2026-08-01"))
+    assert "Better drill by now?" in model.calls[0][1]
+    assert store.get(id).asked_days == ("2026-08-01",)

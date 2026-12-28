@@ -18,7 +18,7 @@ from colliculus.chats import WikiRead
 from colliculus.choose import activity, ranked
 from colliculus.config import ConfigError
 from colliculus.spine import SpineError
-from colliculus.store import HOME, Question
+from colliculus.store import HOME, MOST_DAYS, Question
 from colliculus_app.mcp import mark
 from colliculus_app.web.render import render
 from colliculus_app.web.state import AppState, app_state
@@ -26,7 +26,7 @@ from colliculus_app.web.state import AppState, app_state
 # shown at once; the rest is behind a link that names no number, so that it does not weigh on anyone
 FIRST = 10
 # what a redirect may say; "_wiki": of a question from a contradiction
-SAID = ("later", "delete", "never", "delete_wiki", "never_wiki", "gone")
+SAID = ("repeat", "added", "known", "kept", "later", "delete", "never", "delete_wiki", "never_wiki", "gone")
 STATES = ("later", "delete", "never")
 
 
@@ -104,10 +104,39 @@ async def put(request: Request) -> Response:
     question = runner.store.get(id)
     done = await asyncio.to_thread(mark, runner, id, wanted)
     if not done["ok"]:
-        said = "gone"
+        said = "kept" if question is not None and question.every else "gone"
     else:
         said = f"{wanted}_wiki" if question.claims and wanted != "later" else wanted
     return RedirectResponse(address(question, said), status_code=303)
+
+
+async def days_of(request: Request) -> int:
+    """The field "Repeat every … days" of a form."""
+    try:
+        days = int((await request.form()).get("days") or 0)
+    except ValueError:
+        raise HTTPException(400) from None
+    if not 0 <= days <= MOST_DAYS:
+        raise HTTPException(400)
+    return days
+
+
+async def add(request: Request) -> Response:
+    # A question of the user's own.
+    text, days = str((await request.form()).get("question") or ""), await days_of(request)
+    if not text.strip():
+        raise HTTPException(400)
+    now = datetime.now().astimezone().isoformat()
+    _, new = app_state(request).runner.store.add_own(text, "", days, now)
+    return RedirectResponse(address(None, "added" if new else "known"), status_code=303)
+
+
+async def repeat(request: Request) -> Response:
+    # "Repeat every … days", here and on the page Settled.
+    done = app_state(request).runner.store.repeat(
+        request.path_params["id"], await days_of(request)
+    )
+    return RedirectResponse(address(None, "repeat" if done else "gone"), status_code=303)
 
 
 async def show(request: Request) -> Response:
@@ -130,6 +159,8 @@ def address(question: Question | None, said: str) -> str:
 
 routes = [
     Route("/questions", page),
+    Route("/questions", add, methods=["POST"]),
+    Route("/questions/{id}/repeat", repeat, methods=["POST"]),
     Route("/questions/{id}", put, methods=["POST"]),
     Route("/questions/{id}/show", show, methods=["POST"]),
 ]

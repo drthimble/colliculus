@@ -103,26 +103,93 @@ def test_followups_from_the_talk_become_questions_at_once(store):
     assert store.get(id).answers[0].result == "only for lemons"
 
 
-@pytest.mark.parametrize(
-    ("dates", "until"),
-    [
-        (("2026-06-01", "2026-07-15", "2026-08-31"), "2026-10-25"),
-        (("2026-06-01", "2026-06-02", "2026-06-03"), "2026-10-08"),
-    ],
-)
-def test_a_recurring_question_stays_and_comes_back_in_its_rhythm(store, dates, until):
-    id = recurring(store, *dates)
+def test_an_often_asked_question_is_settled_with_its_answer_too(store):
+    id = recurring(store, "2026-06-01", "2026-07-15", "2026-08-31")
     store.answer(id, "still fine", NOW)
     (followup,) = store.settle(store.pending()[0][1].id, "Still fine.", [("Bits?", "")], NOW)
-    question = store.get(id)
-    assert (question.state, question.text, question.hidden_until) == (
-        "open",
-        "Better drill?",
-        until,
-    )
+    assert store.get(id).state == "done"
     # what it inherits is background, not a day on which the user asked it
     assert (store.get(followup).asked_days, store.get(followup).recurring) == ((), False)
     assert len(store.get(followup).evidence) == 3
+
+
+@pytest.mark.parametrize("followups", [(), ("Which bits?",)])
+def test_a_repeated_question_comes_back_so_many_days_after_each_answer(store, followups):
+    id = recurring(store, "2026-06-01")
+    assert store.repeat(id, 90) is True
+    assert (store.get(id).every, store.get(id).hidden_until) == (90, None)
+    store.answer(id, "fine", NOW, followups)
+    assert store.get(id).hidden_until == "2026-12-09"
+    # the run settles it days later: the answer's day counts
+    for _, answer in store.pending():
+        store.settle(answer.id, "Fine.", [], "2026-09-20T10:00:00+02:00")
+    assert (store.get(id).state, store.get(id).hidden_until) == ("open", "2026-12-09")
+
+
+@pytest.mark.parametrize("settled", [True, False])
+def test_a_number_set_after_the_answer_brings_the_question_back(store, settled):
+    id = recurring(store, "2026-06-01")
+    store.answer(id, "fine", NOW)
+    if settled:
+        store.settle(store.pending()[0][1].id, "Fine.", [], NOW)
+    store.repeat(id, 30)
+    if not settled:
+        store.settle(store.pending()[0][1].id, "Fine.", [], NOW)
+    assert (store.get(id).state, store.get(id).hidden_until) == ("open", "2026-10-10")
+    store.repeat(id, 10)
+    assert store.get(id).hidden_until == "2026-09-20"
+    store.repeat(id, 0)
+    assert (store.get(id).state, store.get(id).hidden_until, store.get(id).every) == (
+        "done",
+        None,
+        0,
+    )
+
+
+def test_the_same_number_again_and_a_question_without_an_answer_keep_what_was_put_off(store):
+    id = recurring(store, "2026-06-01")
+    store.later(id, "2026-09-24")
+    store.repeat(id, 30)
+    assert store.get(id).hidden_until == "2026-09-24"
+    store.repeat(id, 0)
+    assert (store.get(id).state, store.get(id).hidden_until) == ("open", "2026-09-24")
+    store.repeat(id, 30)
+    store.answer(id, "fine", NOW)
+    store.later(id, "2026-12-24")
+    store.repeat(id, 30)
+    assert store.get(id).hidden_until == "2026-12-24"
+
+
+def test_a_repeated_question_cannot_be_deleted(store):
+    id = recurring(store, "2026-06-01")
+    store.repeat(id, 30)
+    assert store.delete(id, NOW) is None and store.get(id) is not None
+    assert store.forget_missing(["s:9"]) == 0 and store.get(id) is not None
+    store.repeat(id, 0)
+    assert store.delete(id, NOW) == "Better drill?" and store.get(id) is None
+
+
+def test_what_cannot_be_repeated(store):
+    wiki = store.add("Heat it?", "", [chat(1)], now=NOW, wiki="garden")
+    assert store.repeat(wiki, 30) is False and store.get(wiki).every == 0
+    assert store.repeat("q-none", 30) is False
+    id = recurring(store, "2026-06-01")
+    for days in (-1, 366):
+        with pytest.raises(ValueError):
+            store.repeat(id, days)
+
+
+def test_a_question_of_the_users_own_stays_without_a_chat(store):
+    id, new = store.add_own("  Better   drill? ", "", 0, NOW)
+    question = store.get(id)
+    assert (new, question.text, question.own, question.every) == (True, "Better drill?", True, 0)
+    assert store.forget_missing([]) == 0 and store.get(id) is not None
+    # the same once more is no second one, but its number counts
+    assert store.add_own("better drill?", "", 0, NOW) == (id, False)
+    assert store.add_own("Better drill?", "", 60, NOW) == (id, False)
+    assert store.get(id).every == 60 and store.get(id).own
+    store.repeat(id, 0)
+    assert store.get(id).own and store.delete(id, NOW) == "Better drill?"
 
 
 def test_two_answers_before_a_run_are_both_kept(store):

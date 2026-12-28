@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_ui.html" import page_head, note, fold, lacks %}
-{% from "_question.html" import follows, chats, sides %}
+{% from "_ui.html" import page_head, note, card, fold, lacks %}
+{% from "_question.html" import follows, chats, sides, repeats, repeat_form, days_field %}
 {% from "_run.html" import running %}
 {% block title %}{{ t("questions.title") }}{% endblock %}
 {# The page Questions (web.questions), top to bottom: what a button just did, what Spine lacks, the
-   search under way, the open questions (the first ones, or all with ?all=1) and those put off,
-   folded. #}
+   search under way, the field for a question of one's own, the open questions (the first ones, or
+   all with ?all=1) and those put off, folded. #}
 {% block head %}{{ page_head(t("questions.title")) }}{% endblock %}
 {% block main %}
 {% if said and said != "gone" %}{{ note("ok", text=t("questions.marked_" ~ said)) }}
@@ -20,14 +20,18 @@
 {% if busy %}{{ running() }}{% endif %}
 <div class="stack">
 <div class="help plain" data-help><p>{{ t("questions.help_wiki") if other else t("questions.help") }}</p></div>
+{% if not other %}{% call card(t("questions.own.title"), card="own") %}
+<form class="row form" method="post" action="/questions"><fieldset><label class="field grow">{{ t("questions.own.label") }}<input type="text" name="question" required></label>{{ days_field(0) }}<button class="btn plain" type="submit">{{ t("questions.own.add") }}</button></fieldset></form>
+<div class="help" data-help><p>{{ t("questions.repeat.hint") }}</p></div>
+{% endcall %}{% endif %}
 {% for q in view.shown %}
-{% set from = [follows(q, view.parents)] %}
+{% set from = [follows(q, view.parents), t("questions.item.own") if q.own else ""] %}
 {%- if q.asked_days %}{% set _ = from.append(t("questions.asked", count=q.asked_days | length, last=q.asked_days[-1] | day)) %}{% endif %}
 <article class="card question" id="{{ q.id }}" data-question="{{ q.id }}">
   <h3>{{ q.text }}</h3>
   {{ sides(q) }}
   <div class="help plain">
-    <p>{{ from | select | join(" · ") }}{% if q.topic %}<span class="chip" data-chip>{{ q.topic }}</span>{% endif %}<span class="chip" data-chip>{{ q.id }}</span></p>
+    <p>{{ from | select | join(" · ") }}{% if q.topic %}<span class="chip" data-chip>{{ q.topic }}</span>{% endif %}<span class="chip" data-chip>{{ q.id }}</span>{{ repeats(q) }}</p>
     {% if q.answers %}<p>{{ t("questions.item.result", day=q.answers[-1].date | day, result=q.answers[-1].result or q.answers[-1].text) }}</p>{% endif %}
     {{ chats(q) }}
   </div>
@@ -36,9 +40,10 @@
     <button class="btn primary" type="button" title="{{ t('questions.item.talk_hint') }}" data-copy="talk-{{ q.id }}" data-copy-label="{{ t('questions.item.talk') }}" data-copied-label="{{ t('ui.copied') }}">{{ t("questions.item.talk") }}</button>
     <form method="post" action="/questions/{{ q.id }}">
       <button class="btn plain" type="submit" name="state" value="later">{{ t("questions.item.later") }}</button>
-      <button class="btn plain" type="submit" name="state" value="delete"{% if q.claims %} title="{{ t('questions.item.delete_wiki_hint') }}"{% endif %}>{{ t("questions.item.delete") }}</button>
-      <button class="btn plain" type="submit" name="state" value="never" title="{{ t('questions.item.never_wiki_hint') if q.claims else t('questions.item.never_hint') }}">{{ t("questions.item.never") }}</button>
+      {% if not q.every %}<button class="btn plain" type="submit" name="state" value="delete"{% if q.claims %} title="{{ t('questions.item.delete_wiki_hint') }}"{% endif %}>{{ t("questions.item.delete") }}</button>
+      <button class="btn plain" type="submit" name="state" value="never" title="{{ t('questions.item.never_wiki_hint') if q.claims else t('questions.item.never_hint') }}">{{ t("questions.item.never") }}</button>{% endif %}
     </form>
+    {{ repeat_form(q) }}
   </div>
 </article>
 {% else %}
@@ -48,8 +53,8 @@
 {% if view.hidden %}
 {% call fold(t("questions.hidden"), card="hidden") %}
 {% for q in view.hidden %}
-<div class="row"><div class="grow"><div class="t">{{ q.text }}</div><div class="d">{{ t("questions.until", day=q.hidden_until | day) }}</div></div>
-<div class="acts"><form method="post" action="/questions/{{ q.id }}/show"><button class="btn plain" type="submit">{{ t("questions.show_again") }}</button></form></div></div>
+<div class="row"><div class="grow"><div class="t">{{ q.text }}</div><div class="d list">{{ t("questions.until", day=q.hidden_until | day) }}{{ repeats(q) }}</div></div>
+<div class="acts actions">{{ repeat_form(q) }}<form method="post" action="/questions/{{ q.id }}/show"><button class="btn plain" type="submit">{{ t("questions.show_again") }}</button></form></div></div>
 {% endfor %}
 {% endcall %}
 {% endif %}

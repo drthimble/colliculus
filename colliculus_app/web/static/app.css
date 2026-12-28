@@ -20,3 +20,8 @@
 .question ul{margin:6px 0 0;padding-left:20px}
 .question .actions{margin-top:14px}
 .question .actions form{display:flex;flex-wrap:wrap;gap:10px}
+
+/* "Repeat every … days" stands level with the buttons beside it. */
+.field.days{padding-bottom:0}
+.field.days input{width:68px}
+.actions fieldset{align-items:center}

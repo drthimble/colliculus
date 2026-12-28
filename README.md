@@ -15,8 +15,8 @@ Too fast? [The same tour, step by step](docs/colliculus-tour.md).
 - **Your agent asks.** It takes a question over MCP, looks into your notes first, and asks you
   together with what it found. There is no field for an answer: a talk often needs a look into your
   notes or a web search, and it comes back through Spine as a chat of its own.
-- **Questions grow.** What came out of a talk can lead to further questions. A question you keep
-  coming back to stays and returns in the rhythm in which you asked it.
+- **Questions grow.** What came out of a talk can lead to further questions. One that stays open for
+  years can come back after each answer, as often as you say. You can enter your own as well.
 - **Your browser sorts.** See the questions, put them off, delete them, or have one never asked
   again.
 - **It stays with you.** One app for one person, on your computer. It never writes to a wiki or into

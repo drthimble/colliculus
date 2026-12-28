@@ -50,6 +50,9 @@ one has a wiki of the same name in another folder. The same happens when you mov
 its open contradictions are asked anew, and an answer Spine has not fetched yet is not handed over. So let
 Spine run once before you move it.
 
+`colli app --quit` and `colli app --url` cannot reach a running app whose key `secrets/app.secret` is
+gone: they say so and end with exit code 2. Quit it on its page.
+
 There is one app per instance: a second start opens the one that runs. The start URL holds the
 app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.
 The port is fixed (`8750`, under **Settings**), since the clients know it: a taken port stops the
@@ -70,8 +73,9 @@ Without `--config` everything lies in one folder of your user: on macOS
 | `logs/` | the app's log, without questions or answers; the output of a Spine started here |
 | `app.lock`, `app.json` | one app per instance, and where it runs |
 
-What the app creates there only your own user account can read (macOS, Linux). In a folder you chose
-with `--config`, what is there already keeps its rights.
+What the app creates there only your own user account can read (macOS, Linux). In the folder of your
+user, each start also takes the rights of others from the database, `taste/`, `secrets/` and `logs/`; in a
+folder you chose with `--config`, what is there already keeps its rights.
 
 A deleted question leaves nothing in the database once the language model has taken note of your
 reaction (after five of them); of a contradiction, subject, topic and sources stay until it has left

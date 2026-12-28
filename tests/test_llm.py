@@ -184,3 +184,12 @@ def test_an_answer_that_is_no_text_lies_with_the_endpoint(content):
     asked, _ = model(content)
     with pytest.raises(Unreachable, match="no chat completion"):
         asked.ask_json("s", "u", Reply, LLMTally())
+
+
+def test_the_form_says_where_a_number_belongs():
+    class Counted(BaseModel):
+        number: int
+
+    asked, sent = model('{"number": 1}')
+    assert asked.ask_json("s", "u", Counted, LLMTally()).number == 1
+    assert '{"number": 0}' in sent[0][0]["messages"][0]["content"]

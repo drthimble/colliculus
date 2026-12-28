@@ -221,4 +221,6 @@ def _form(schema: dict) -> Any:
         return {key: _form(value) for key, value in schema["properties"].items()}
     if schema["type"] == "array":
         return [_form(schema["items"]), "..."]
+    if schema["type"] == "integer":
+        return 0  # "text" would ask for a number in quotes, which is not valid
     return " | ".join(schema["enum"]) if "enum" in schema else "text"

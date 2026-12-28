@@ -332,3 +332,19 @@ def test_a_commit_that_fails_does_not_block_the_store(store, monkeypatch):
     assert store.get_meta("a") is None
     store.set_meta("a", "2")
     assert store.get_meta("a") == "2"
+
+
+def test_what_goes_with_its_chats_or_was_taken_note_of_is_gone_from_the_files_too(store, tmp_path):
+    def files():
+        return b"".join(path.read_bytes() for path in tmp_path.glob("colliculus.db*"))
+
+    store.add("Uniquely worded?", "", [chat(1)], now=NOW)
+    assert b"Uniquely worded" in files()
+    store.forget_missing([])
+    assert b"Uniquely worded" not in files()
+    store.react("later", "Peculiar text?", NOW)
+    store.drop_reactions(store.reactions()[-1][0])
+    assert b"Peculiar text" not in files()
+    id = store.add("b?", "", [chat(2)], now=NOW, wiki="full")
+    store.forget_sources("full", lambda path: False)
+    assert store.get(id).evidence == () and b"Chat 2" not in files()

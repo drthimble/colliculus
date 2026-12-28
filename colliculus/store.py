@@ -566,7 +566,7 @@ class Store:
                 "INSERT OR IGNORE INTO present VALUES (?)", [(id,) for id in chat_ids]
             )
             self._con.execute("DELETE FROM chat WHERE chat_id NOT IN (SELECT chat_id FROM present)")
-            self._con.execute(
+            evidence = self._con.execute(
                 "DELETE FROM evidence WHERE chat_id NOT IN (SELECT chat_id FROM present)"
                 " AND question IN (SELECT id FROM question WHERE wiki = ?)",
                 (HOME,),
@@ -578,6 +578,7 @@ class Store:
                 " AND id NOT IN (SELECT question FROM wish)",
                 (HOME,),
             )
+            self._deleted |= bool(evidence.rowcount or gone.rowcount)
             return gone.rowcount
 
     # --- the contradictions judged so far ---
@@ -678,11 +679,13 @@ class Store:
                 " WHERE wiki = ?",
                 (wiki,),
             ).fetchall()
+            gone = [(row["path"], wiki) for row in rows if not there(row["path"])]
             self._con.executemany(
                 "DELETE FROM evidence WHERE path = ?"
                 " AND question IN (SELECT id FROM question WHERE wiki = ?)",
-                [(row["path"], wiki) for row in rows if not there(row["path"])],
+                gone,
             )
+            self._deleted |= bool(gone)
 
     # --- what the user did lately, and notes of the run ---
 
@@ -704,6 +707,7 @@ class Store:
     def drop_reactions(self, up_to: int) -> None:
         with self.transaction():
             self._con.execute("DELETE FROM reaction WHERE id <= ?", (up_to,))
+            self._deleted = True
 
     def get_meta(self, key: str) -> str | None:
         with self.transaction():

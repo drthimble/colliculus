@@ -22,6 +22,8 @@ files; with an older Spine, Colliculus finds nothing.
   start one by itself.
 - Questions grow: an answer can lead to further ones, and one that stays open for years can repeat:
   with **Repeat every … days** it comes back after each answer and cannot be deleted.
+- It looks by itself whether there is something to search, every five minutes or as often as you set
+  under **Settings**; with 0 only when you choose **Search now**.
 - You can enter questions of your own, in the browser or through your agent.
 - The app shows and sorts the questions in the browser, in English and German: put one off, delete
   it, or have it never asked again. On **What you like** you say what you want to talk about.

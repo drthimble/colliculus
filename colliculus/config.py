@@ -1,4 +1,4 @@
-"""The app's own file, colliculus.toml: where Spine's spine.toml lies, the address of the app, three
+"""The app's own file, colliculus.toml: where Spine's spine.toml lies, the address of the app, four
 settings and, if wanted, keys for the language model that win over Spine's. Errors name the key,
 never its value."""
 
@@ -12,8 +12,19 @@ from typing import Any
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8750
-SETTINGS = {"later_days": 14, "recurring_every_weeks": 4, "recurring_months": 12}
-MOST = {"later_days": 3650, "recurring_every_weeks": 520, "recurring_months": 1200}
+SETTINGS = {
+    "search_every_minutes": 5,
+    "later_days": 14,
+    "recurring_every_weeks": 4,
+    "recurring_months": 12,
+}
+LEAST = {"search_every_minutes": 0}  # the others: 1
+MOST = {
+    "search_every_minutes": 10080,  # a week
+    "later_days": 3650,
+    "recurring_every_weeks": 520,
+    "recurring_months": 1200,
+}
 SAMPLING = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "repetition_penalty")
 
 
@@ -27,6 +38,7 @@ class Config:
     include: Path | None  # Spine's spine.toml, absolute
     host: str
     port: int
+    search_every_minutes: int  # how often the app looks whether something is due; 0: never
     later_days: int  # "later" hides a question this long
     recurring_every_weeks: int  # how often the whole history is searched for recurring questions
     recurring_months: int  # how far back that search looks
@@ -62,7 +74,7 @@ def load_config(path: Path) -> Config:
         contradictions=tuple(dict.fromkeys(names)),
         llm=_llm(_table(data, "llm")),
         **{
-            key: _number(data.get(key, default), key, 1, MOST[key])
+            key: _number(data.get(key, default), key, LEAST.get(key, 1), MOST[key])
             for key, default in SETTINGS.items()
         },
     )

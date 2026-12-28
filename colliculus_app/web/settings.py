@@ -1,5 +1,5 @@
 """The page Settings: which Spine Colliculus reads (shown, not edited: the start enters it,
-`--include`) and what comes from there, the three numbers, the wikis read for contradictions, the
+`--include`) and what comes from there, the four numbers, the wikis read for contradictions, the
 address, and a language model of one's own. It edits colliculus.toml, keeping its comments; a value
 that is the default is left out of the file."""
 
@@ -17,6 +17,7 @@ from starlette.routing import Route
 from colliculus.config import (
     DEFAULT_HOST,
     DEFAULT_PORT,
+    LEAST,
     SETTINGS,
     Config,
     ConfigError,
@@ -87,7 +88,7 @@ async def _page(
         if config.llm.get("model") or config.llm.get("base_url")
         else None,
         key_set="api_key_file" in config.llm or "api_key_env" in config.llm,
-        settings=tuple(SETTINGS),
+        settings={key: LEAST.get(key, 1) for key in SETTINGS},
         failed=error,
         said=request.query_params.get("said"),
     )

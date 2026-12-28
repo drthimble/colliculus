@@ -6,7 +6,7 @@ from colliculus.config import load_config
 from tests.wiki_helpers import add_wiki
 
 FIELDS = {
-    "later_days": "14", "recurring_every_weeks": "4", "recurring_months": "12", "thinking": "1", "host": "127.0.0.1",
+    "search_every_minutes": "5", "later_days": "14", "recurring_every_weeks": "4", "recurring_months": "12", "thinking": "1", "host": "127.0.0.1",
     "port": "8750", "base_url": "", "model": "", "key": "",
 }  # fmt: skip
 
@@ -168,3 +168,12 @@ async def test_the_wikis_to_read_for_contradictions_are_ticked(web, page, post):
     await post(client, "/settings", data(state, contradictions=["nope"], contradictions_shown="1"))
     assert load_config(path).contradictions == ()
     assert "contradictions" not in path.read_text(encoding="utf-8")
+
+
+async def test_how_often_to_look_can_be_0(web, page, post):
+    state, client = web
+    assert 'name="search_every_minutes" min="0" value="5"' in await page("/settings")
+    response = await post(client, "/settings", data(state, search_every_minutes="0"))
+    assert response.status_code == 303
+    assert load_config(state.instance.config_path).search_every_minutes == 0
+    assert 'min="0" value="0"' in await page("/settings")

@@ -22,7 +22,8 @@
 {{ unreadable(check.unreadable, inset=true) }}
 {% endcall %}
 {% call card(t("settings.questions.title"), card="questions") %}
-<div class="row form"><fieldset>{% for key in settings %}<label class="field">{{ t("settings.questions." ~ key) }}<input type="number" name="{{ key }}" min="1" value="{{ values[key] }}"></label>{% endfor %}</fieldset></div>
+<div class="row form"><fieldset>{% for key, least in settings.items() %}<label class="field">{{ t("settings.questions." ~ key) }}<input type="number" name="{{ key }}" min="{{ least }}" value="{{ values[key] }}"></label>{% endfor %}</fieldset></div>
+<div class="help" data-help><p>{{ t("settings.questions.hint") }}</p></div>
 {% endcall %}
 {% if check.wikis %}
 {% call card(t("settings.contradictions.title"), card="contradictions") %}

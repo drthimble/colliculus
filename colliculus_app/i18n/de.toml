@@ -271,9 +271,11 @@ ok = "Home-Wiki: {home}. {chats} Chats, {noted} davon mit deinen Fragen. Sprachm
 
 [settings.questions]
 title = "Fragen"
+search_every_minutes = "Von selbst nachsehen alle (Minuten)"
 later_days = "„Später“ heißt (Tage)"
 recurring_every_weeks = "Nach Wiederkehrendem suchen alle (Wochen)"
 recurring_months = "und zurückschauen (Monate)"
+hint = "Von selbst nachsehen: ob es neue Chats, Antworten oder Widersprüche gibt. Gesucht wird nur, wenn etwas ansteht. 1440 heißt einmal am Tag, 0 nie: Dann sucht Colliculus nur, wenn du auf der Übersicht „Jetzt suchen“ wählst."
 
 [settings.contradictions]
 title = "Widersprüche"

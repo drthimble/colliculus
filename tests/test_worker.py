@@ -1,6 +1,9 @@
 import threading
 from datetime import datetime
+from types import SimpleNamespace
 
+from colliculus import worker as module
+from colliculus.config import ConfigError
 from colliculus.runner import Busy
 from colliculus.spine import SpineError
 from colliculus.worker import Worker
@@ -86,3 +89,56 @@ def test_any_other_error_is_logged_by_its_type_alone(caplog):
     worked(FakeRunner(fail=ValueError("Secret question?")))
     assert "ValueError" in caplog.text and "Secret" not in caplog.text
     worked(FakeRunner(fail=Busy()))
+
+
+def with_minutes(runner, minutes):
+    runner.config = lambda: SimpleNamespace(search_every_minutes=minutes)
+    return runner
+
+
+def test_with_0_minutes_it_never_looks_by_itself_but_runs_when_asked():
+    runner = with_minutes(FakeRunner(due={"news"}), 0)
+    worker = Worker(runner)
+    worker.start()
+    assert not runner.done.wait(0.05) and runner.runs == []
+    assert worker.ask() is True and runner.done.wait(5)
+    worker.stop()
+    assert runner.runs == [True]
+
+
+def test_another_number_of_minutes_holds_without_a_restart(monkeypatch):
+    monkeypatch.setattr(module, "CHECK", 0.01)
+    runner = with_minutes(FakeRunner(due={"news"}), 0)
+    worker = Worker(runner)
+    worker.start()
+    assert not runner.done.wait(0.05)
+    with_minutes(runner, 5)
+    assert runner.done.wait(5)
+    worker.stop()
+    assert runner.runs == [False] and worker._pause() == 300
+
+
+def test_a_broken_file_leaves_the_usual_minutes():
+    def config():
+        raise ConfigError("x")
+
+    runner = FakeRunner()
+    runner.config = config
+    assert Worker(runner)._pause() == 300
+
+
+def test_the_minutes_go_by_the_clock_also_while_the_computer_slept(monkeypatch):
+    clock = [1_000_000.0]
+    monkeypatch.setattr(module, "CHECK", 0.01)
+    monkeypatch.setattr(module, "time", SimpleNamespace(time=lambda: clock[0]))
+    runner = with_minutes(FakeRunner(due={"news"}), 1440)
+    worker = Worker(runner)
+    worker.start()
+    assert runner.done.wait(5)
+    runner.done.clear()
+    runner.waits = {"news"}
+    clock[0] += 1439 * 60
+    assert not runner.done.wait(0.05)
+    clock[0] += 60
+    assert runner.done.wait(5)
+    worker.stop()

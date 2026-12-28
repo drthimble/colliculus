@@ -11,7 +11,7 @@ the chats, and what that costs, is in [how-it-works.md](how-it-works.md); every 
                    ├─▶ chosen wikis (data of the topic pages, read only)
                    └─▶ language model ◀──────────────┐        │
                                                      │        ▼
-              worker (every five minutes) ─▶ runner: answers, recurring, news,
+              worker (every few minutes)  ─▶ runner: answers, recurring, news,
                                                      │        contradictions, taste
                                                      │
                                                      ▼

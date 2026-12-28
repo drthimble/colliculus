@@ -35,7 +35,6 @@ from colliculus.config import ConfigError, load_config
 from colliculus.config_edit import edit_config
 from colliculus.llm import Model
 from colliculus.spine import LLMConfig
-from colliculus.worker import INTERVAL
 from colliculus_app.instance import (
     LOG_NAME,
     Instance,
@@ -389,11 +388,12 @@ async def run_app(
     sock: socket.socket,
     browser: bool,
     model: Callable[[LLMConfig], Model] = Model,
-    interval: float = INTERVAL,
+    interval: float | None = None,
 ) -> None:
     """Serve the pages and /mcp of `instance` on the listening `sock` in this event loop until POST /quit (the page's
     "Quit", --quit), Ctrl-C or SIGTERM (uvicorn's handlers, in the main thread), or until cancelled; beside it the
-    worker looks every `interval` seconds for something to do. Once it serves, it writes app.json ({"port", "pid",
+    worker looks for something to do, as often as the settings say (tests: every `interval` seconds).
+    Once it serves, it writes app.json ({"port", "pid",
     "instance"}), prints the URL without the key and, `browser`, opens the start URL. At the end app.json is removed if
     it still holds this process's pid. StartError: the server stopped before it served. OSError: app.json cannot be
     written."""

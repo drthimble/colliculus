@@ -13,7 +13,7 @@ def test_defaults_of_an_empty_file(tmp_path):
     config = load_config(write(tmp_path, ""))
     assert (config.later_days, config.recurring_every_weeks, config.recurring_months) == (14, 4, 12)
     assert (config.host, config.port, config.include, config.llm) == ("127.0.0.1", 8750, None, {})
-    assert config.thinking is True
+    assert config.thinking is True and config.search_every_minutes == 5
 
 
 def test_values_are_read_and_include_is_absolute(tmp_path):
@@ -28,6 +28,8 @@ def test_values_are_read_and_include_is_absolute(tmp_path):
     ("text", "key"),
     [
         ("later_days = 0", "later_days"),
+        ("search_every_minutes = -1", "search_every_minutes"),
+        ("search_every_minutes = 10081", "search_every_minutes"),
         ("later_days = true", "later_days"),
         ('recurring_months = "secret-value"', "recurring_months"),
         ("[server]\nport = 70000", "server.port"),

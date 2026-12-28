@@ -272,9 +272,11 @@ ok = "Home wiki: {home}. {chats} chats, {noted} of them with your questions. Lan
 
 [settings.questions]
 title = "Questions"
+search_every_minutes = "Look by itself every (minutes)"
 later_days = "“Later” means (days)"
 recurring_every_weeks = "Search for recurring questions every (weeks)"
 recurring_months = "and look back (months)"
+hint = "Looking by itself: whether there are new chats, answers or contradictions. It only searches when something is waiting. 1440 is once a day, 0 is never: then Colliculus searches only when you choose “Search now” on the overview."
 
 [settings.contradictions]
 title = "Contradictions"

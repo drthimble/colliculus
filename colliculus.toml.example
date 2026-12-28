@@ -5,6 +5,10 @@
 # this file's folder.
 # include = "../spine/spine.toml"
 
+# How often the app looks by itself whether there is something to search, in minutes: new chats,
+# answers, contradictions. 1440: once a day. 0: never, only with "Search now".
+search_every_minutes = 5
+
 # "Later" hides a question for this many days.
 later_days = 14
 

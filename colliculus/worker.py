@@ -1,5 +1,5 @@
-"""The run in the background: a thread looks every few minutes whether something is due, and at once
-when the user asks for a run. It is a daemon: a call to the language model may take minutes, and
+"""The run in the background: a thread looks every few minutes (search_every_minutes) whether something
+is due, and at once when the user asks for a run. It is a daemon: a call to the language model may take minutes, and
 quitting the app does not wait for it. Nothing is lost by that, each packet of a run is stored as a
 whole or not at all."""
 
@@ -7,19 +7,21 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from datetime import datetime
 
-from colliculus.config import ConfigError
+from colliculus.config import SETTINGS, ConfigError
 from colliculus.runner import Busy, Runner
 from colliculus.spine import SpineError
 
 log = logging.getLogger(__name__)
 
-INTERVAL = 300.0  # seconds between two looks; each reads the whole wiki
+CHECK = 60.0  # seconds after which the clock and the settings are read again
 
 
 class Worker:
-    def __init__(self, runner: Runner, *, interval: float = INTERVAL) -> None:
+    def __init__(self, runner: Runner, *, interval: float | None = None) -> None:
+        """`interval`: seconds between two looks instead of the minutes in the settings (tests)."""
         self.runner = runner
         # what the last look lacked: a SpineError's code, or "config"
         self.trouble: str | None = None
@@ -51,10 +53,27 @@ class Worker:
         self._wake.set()
         return True
 
+    def _pause(self) -> float | None:
+        """Seconds between two looks, each of which reads the whole wiki; None: never look."""
+        if self._interval is not None:
+            return self._interval
+        try:
+            minutes = self.runner.config().search_every_minutes
+        except ConfigError:  # the page Settings says what is wrong with the file
+            minutes = SETTINGS["search_every_minutes"]
+        return minutes * 60 or None
+
     def _work(self) -> None:
+        last = None
         while not self._stopped:
-            self._look()
-            self._wake.wait(self._interval)
+            pause = self._pause()
+            # by the clock, since a wait stands still while the computer sleeps
+            due = pause is not None and (last is None or not 0 <= time.time() - last < pause)
+            if self._wanted or due:
+                self._look()
+                last = time.time()
+            # no longer than CHECK: the settings may have changed
+            self._wake.wait(CHECK if pause is None else min(pause, CHECK))
             self._wake.clear()
 
     def _look(self) -> None:

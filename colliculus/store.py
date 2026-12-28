@@ -29,6 +29,8 @@ MOST_DAYS = 365  # the longest a repeated question may stay away after an answer
 HOME = "home"  # the list of the home wiki; the others are named as their sink in spine.toml
 FOLDER = "folder:"  # meta: the folder the wiki of that name was in at the last look
 
+WAIT = 5000  # milliseconds for another program that has the database open
+
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS question (
   id TEXT PRIMARY KEY, wiki TEXT NOT NULL, text TEXT NOT NULL, about TEXT NOT NULL, state TEXT NOT NULL,
@@ -169,7 +171,7 @@ class Store:
     def __init__(self, path: Path) -> None:
         self._lock = threading.RLock()
         self._depth = 0
-        self._deleted = False  # in this transaction
+        self._deleted = False  # and the write-ahead log not emptied since
         self._con = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._con.row_factory = sqlite3.Row
         self._con.execute("PRAGMA journal_mode = WAL")
@@ -185,10 +187,9 @@ class Store:
     @contextmanager
     def transaction(self) -> Iterator[None]:
         """All or nothing; within another transaction it is part of that one. What it deleted also
-        leaves the write-ahead log."""
+        leaves the write-ahead log, while another program reads with the next one after that."""
         with self._lock:
             if self._depth == 0:
-                self._deleted = False
                 self._con.execute("BEGIN IMMEDIATE")
             self._depth += 1
             try:
@@ -203,7 +204,18 @@ class Store:
             finally:
                 self._depth -= 1
             if self._depth == 0 and self._deleted:
-                self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                self._empty_log()
+
+    def _empty_log(self) -> None:
+        """Does not wait for a reader, nor raise: what was to be stored is stored."""
+        try:
+            self._con.execute("PRAGMA busy_timeout = 0")
+            busy = self._con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+            self._deleted = bool(busy)
+        except sqlite3.Error:
+            pass  # still marked, so the next transaction tries again
+        finally:
+            self._con.execute(f"PRAGMA busy_timeout = {WAIT}")
 
     # --- questions ---
 

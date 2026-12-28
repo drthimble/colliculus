@@ -1,4 +1,6 @@
 import sqlite3
+import time
+from contextlib import closing
 
 import pytest
 
@@ -356,3 +358,40 @@ def test_a_followup_stays_without_its_chats_and_its_parent(store):
     store.delete(parent, NOW)
     store.forget_missing([])
     assert store.get(id) is not None
+
+
+def test_a_deletion_does_not_wait_for_a_reader_and_leaves_the_log_after_it(store, tmp_path):
+    def log():
+        return (tmp_path / "colliculus.db-wal").read_bytes()
+
+    id = store.add("Uniquely worded?", "", [], now=NOW)
+    with closing(sqlite3.connect(tmp_path / "colliculus.db", isolation_level=None)) as reader:
+        reader.execute("BEGIN")
+        reader.execute("SELECT * FROM question").fetchall()
+        start = time.monotonic()
+        assert store.delete(id, NOW) == "Uniquely worded?"
+        assert store.questions() == []
+        assert time.monotonic() - start < 2  # SQLite would wait five seconds each time
+        assert b"Uniquely worded" in log()
+    assert store.questions() == [] and b"Uniquely worded" not in log()
+
+
+def test_a_log_that_cannot_be_emptied_is_no_failed_deletion(store, tmp_path, monkeypatch):
+    class Failing:
+        def __init__(self, con):
+            self.con = con
+
+        def execute(self, sql, *args):
+            if "wal_checkpoint" in sql:
+                raise sqlite3.OperationalError("disk I/O error")
+            return self.con.execute(sql, *args)
+
+        def __getattr__(self, name):
+            return getattr(self.con, name)
+
+    id = store.add("Uniquely worded?", "", [], now=NOW)
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "_con", Failing(store._con))
+        assert store.delete(id, NOW) == "Uniquely worded?"
+    assert store.get(id) is None
+    assert b"Uniquely worded" not in (tmp_path / "colliculus.db-wal").read_bytes()

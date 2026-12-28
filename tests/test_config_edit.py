@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from colliculus.config import ConfigError, load_config
@@ -55,3 +57,37 @@ def test_a_table_with_comments_stays_when_its_last_key_goes(path):
     path.write_text(TEXT + '\n[llm]\n# tried on Sunday\nmodel = "x"\n', encoding="utf-8")
     edit_config(path, {"llm.model": None})
     assert "# tried on Sunday" in path.read_text(encoding="utf-8") and load_config(path).llm == {}
+
+
+def test_a_new_key_stands_above_the_comment_of_the_next_table(path):
+    path.write_text('[llm]\nmodel = "x"\n\n# where it listens\n[server]\nport = 9000\n', encoding="utf-8")
+    edit_config(path, {"llm.timeout": 60})
+    assert path.read_text(encoding="utf-8") == (
+        '[llm]\nmodel = "x"\ntimeout = 60\n\n# where it listens\n[server]\nport = 9000\n'
+    )
+
+
+def test_line_ends_stay(path):
+    path.write_bytes(b"# mine\r\nlater_days = 3\r\n[server]\r\nport = 9000\r\n")
+    edit_config(path, {"later_days": 7})
+    assert path.read_bytes() == b"# mine\r\nlater_days = 7\r\n[server]\r\nport = 9000\r\n"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need a right there")
+def test_a_linked_file_stays_linked_and_keeps_its_mode(path, tmp_path):
+    real = tmp_path / "dotfiles.toml"
+    path.rename(real)
+    real.chmod(0o640)
+    path.symlink_to(real)
+    edit_config(path, {"later_days": 7})
+    assert path.is_symlink() and load_config(real).later_days == 7
+    assert real.stat().st_mode & 0o777 == 0o640
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["colliculus.toml", "dotfiles.toml"]
+
+
+def test_the_file_is_on_the_disk_before_it_takes_the_place(path, monkeypatch):
+    calls, fsync, replace = [], os.fsync, os.replace
+    monkeypatch.setattr(os, "fsync", lambda fd: (calls.append("fsync"), fsync(fd)))
+    monkeypatch.setattr(os, "replace", lambda a, b: (calls.append("replace"), replace(a, b)))
+    edit_config(path, {"later_days": 7})
+    assert calls == ["fsync", "replace"]

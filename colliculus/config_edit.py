@@ -3,8 +3,6 @@ is not written."""
 
 from __future__ import annotations
 
-import os
-import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -13,6 +11,7 @@ import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
 from colliculus.config import ConfigError, load_config
+from colliculus.toml_file import read_document, set_keys, write_document
 
 
 def edit_config(path: Path, changes: Mapping[str, Any]) -> None:
@@ -21,25 +20,14 @@ def edit_config(path: Path, changes: Mapping[str, Any]) -> None:
     would not load afterwards."""
     load_config(path)  # a file in error is the user's to mend
     try:
-        before = path.read_text(encoding="utf-8")
-        document = tomlkit.parse(before)
+        document = read_document(path)
     except (OSError, UnicodeDecodeError, TOMLKitError) as exc:
         raise ConfigError(f"{path.name} cannot be read ({type(exc).__name__})") from None
+    before = tomlkit.dumps(document)
     for key, value in changes.items():
         document = _set(document, key, value)
-    after = tomlkit.dumps(document)
-    if after == before:
-        return
-    fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-", suffix=".toml")
-    try:
-        with open(fd, "w", encoding="utf-8") as file:
-            file.write(after)
-        load_config(Path(temp))
-        os.chmod(temp, path.stat().st_mode & 0o777)
-        os.replace(temp, path)
-    except BaseException:
-        Path(temp).unlink(missing_ok=True)
-        raise
+    if tomlkit.dumps(document) != before:
+        write_document(path, document, load_config)
 
 
 def _set(document: tomlkit.TOMLDocument, key: str, value: Any) -> tomlkit.TOMLDocument:
@@ -55,7 +43,7 @@ def _set(document: tomlkit.TOMLDocument, key: str, value: Any) -> tomlkit.TOMLDo
     elif sub:
         if name not in document:
             document.add(name, tomlkit.table())
-        document[name][sub] = value
+        set_keys(document[name], {sub: value})
     elif name in document:
         document[name] = value
     else:  # at the top: after a table it would belong to that one

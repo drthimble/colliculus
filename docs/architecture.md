@@ -31,7 +31,7 @@ one `Store`, which lets one thread in at a time.
 
 **The core** (`colliculus/`)
 - `config.py`: `colliculus.toml` into a `Config`. `config_edit.py`: changes the file, keeping its
-  comments, only when it would load afterwards. `spine.py`: what comes from Spine's `spine.toml`,
+  comments, only when it would load afterwards (`toml_file.py`: how). `spine.py`: what comes from Spine's `spine.toml`,
   the home wiki's folder and the language model.
 - `chats.py`: the chat files of the home wiki. `store.py`: `Store`, the questions with their chats
   and answers, which ones repeat or are the user's own, the chats read so far, the user's

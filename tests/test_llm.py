@@ -201,3 +201,10 @@ def test_a_refused_correction_is_an_invalid_answer_and_not_a_refused_text():
     with pytest.raises(InvalidAnswer, match="no valid answer") as caught:
         asked.ask_json("s", "u", Reply, LLMTally())
     assert not isinstance(caught.value, Refused) and len(sent) == 2
+
+
+@pytest.mark.parametrize("wrapped", ["{}", "\n{}", "```json\n{}\n```", "<think>x</think>{}", "x</think>\n{}"])
+def test_a_think_tag_within_the_json_stays(wrapped):
+    text = "The tag </think> ends a <think> block."
+    asked, sent = model(wrapped.replace("{}", json.dumps({"items": [{"text": text, "chats": []}]})))
+    assert asked.ask_json("s", "u", Reply, LLMTally()).items[0].text == text and len(sent) == 1

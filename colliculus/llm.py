@@ -22,7 +22,9 @@ PROMPTS = Path(__file__).parent / "prompts"
 FORM = "Reply only with one JSON object of exactly this form (lists of any length, also empty):"
 NO_TEXT = "(nothing this time)"  # the user text of a call that only shows whether the endpoint works
 REPAIR = "Your reply was not valid: {error}. Reply with the corrected JSON object only."
-_THOUGHT = re.compile(r"^\s*(?:<think>)?.*?</think>", re.DOTALL)
+# A block at the start, or the text up to a </think> whose opening tag stood in the prompt. A reply
+# that starts as JSON or a fence has none: the tag is then part of its text.
+_THOUGHT = re.compile(r"^\s*(?:<think>|(?![\s{\[`])).*?</think>", re.DOTALL)
 _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 

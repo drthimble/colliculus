@@ -1,11 +1,13 @@
+import json
 import logging
 import threading
 from datetime import datetime, timedelta
 
+import httpx2
 import pytest
 
 from colliculus.config import load_config
-from colliculus.llm import Unreachable
+from colliculus.llm import Model, Unreachable
 from colliculus.runner import Busy, Runner
 from colliculus.spine import SpineError
 from colliculus.taste import never_again, read_taste, write_taste
@@ -270,3 +272,69 @@ def test_contradictions_of_the_chosen_wiki_only_and_as_soon_as_there_are_new_one
     assert (report.new, report.errors) == (1, ())
     assert [q.wiki for q in store.questions()] == ["full"]
     assert runner.due(NOW) == set()
+
+
+def endpoint(runner, refuses):
+    """Give the runner the real Model on an endpoint that answers HTTP 400 to every text `refuses`
+    is true of, else that there is nothing; the texts it was sent."""
+    texts = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        texts.append(body["messages"][1]["content"])
+        if refuses(texts[-1]):
+            return httpx2.Response(400)
+        schema = body["response_format"]["json_schema"]["schema"]
+        empty = {k: "" if v["type"] == "string" else [] for k, v in schema["properties"].items()}
+        message = {"message": {"content": json.dumps(empty)}, "finish_reason": "stop"}
+        return httpx2.Response(200, json={"choices": [message]})
+
+    runner.model = lambda llm: Model(llm, transport=httpx2.MockTransport(handle))
+    return texts
+
+
+def test_an_endpoint_that_refuses_every_call_settles_nothing(runner, home, store, tmp_path):
+    chats(home, "2026-09-01", "2026-09-02")
+    with_wiki(tmp_path, "full")
+    id = store.add("Better drill?", "", [], now=NOW.isoformat())
+    store.answer(id, "No.", NOW.isoformat())
+    texts = endpoint(runner, lambda text: True)
+    for _ in range(4):  # more often than a chat is tried
+        texts.clear()
+        report = runner.run(NOW, whole=True)
+        assert len(report.errors) == 4 and all("max_output_tokens" in e for e in report.errors)
+        assert len(texts) == 8  # each way: one text, and the call without it
+    assert len(store.pending()) == 1 and store.judged("full") == []
+    assert store.get_meta("recurring_at") is None and len(store.waiting()) == 2
+    endpoint(runner, lambda text: False)
+    report = runner.run(NOW, everything=True)
+    assert (report.errors, report.answers, report.chats) == ((), 1, 2)
+    assert store.get_meta("recurring_at") is not None and len(store.judged("full")) == 1
+
+
+def test_a_first_text_that_is_too_long_is_split(runner, home, store):
+    chats(home, *[f"2026-09-0{n}" for n in range(1, 9)])
+    texts = endpoint(runner, lambda text: text.count("Is drill X better?") > 1)
+    report = runner.run(NOW)
+    assert (report.errors, report.chats) == ((), 8)
+    # down to single chats: eight each for the two ways
+    assert sum(text.count("Is drill X better?") == 1 for text in texts) == 16
+
+
+def test_the_only_text_that_waits_is_passed_over_when_the_endpoint_works_without_it(
+    runner, home, store, tmp_path
+):
+    first_run(runner, home, "2026-09-01")
+    with_wiki(tmp_path, "full")
+    texts = endpoint(runner, lambda text: "Heating" in text)
+    assert len(runner.run(NOW).errors) == 1 and len(texts) == 2
+    assert runner.due(NOW) == set() and len(store.judged("full")) == 1
+
+
+def test_a_chat_the_endpoint_refuses_is_tried_in_three_runs(runner, home, store):
+    first_run(runner, home, "2026-09-01")
+    chats(home, "2026-09-10", start=2)
+    endpoint(runner, lambda text: "Chat 2" in text)
+    for left in (1, 1, 0):
+        runner.run(NOW, everything=True)
+        assert len(store.waiting()) == left

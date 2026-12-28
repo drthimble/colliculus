@@ -7,7 +7,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
-from colliculus.llm import InvalidAnswer
+from colliculus.llm import InvalidAnswer, Refused
 
 NOTHING = "(nothing yet)"
 HALVINGS = 2  # a packet the model cannot answer is tried in halves, and these in halves again
@@ -47,17 +47,19 @@ def packets[T](items: Sequence[T], size: Callable[[T], int], limit: int) -> list
 def in_parts[T, R](
     packet: list[T], ask: Callable[[list[T]], R], halvings: int = HALVINGS
 ) -> Iterator[tuple[list[T], R | InvalidAnswer]]:
-    """Ask about `packet`; when the model has no usable answer, about its halves. Each part comes
-    with its reply, or with the InvalidAnswer that remained. Unreachable rises at once."""
+    """Ask about `packet`; when the model has no usable answer, about its halves, and when the endpoint
+    refuses it, which costs little, down to single items. Each part comes with its reply, or with the
+    InvalidAnswer that remained. Unreachable rises at once."""
     try:
         reply = ask(packet)
     except InvalidAnswer as exc:
-        if not halvings or len(packet) == 1:
+        if len(packet) == 1 or not (halvings or isinstance(exc, Refused)):
             yield packet, exc
             return
         middle = (len(packet) + 1) // 2
-        yield from in_parts(packet[:middle], ask, halvings - 1)
-        yield from in_parts(packet[middle:], ask, halvings - 1)
+        left = halvings - (not isinstance(exc, Refused))
+        yield from in_parts(packet[:middle], ask, left)
+        yield from in_parts(packet[middle:], ask, left)
         return
     yield packet, reply
 

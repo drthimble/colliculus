@@ -20,6 +20,7 @@ from colliculus.spine import LLMConfig
 
 PROMPTS = Path(__file__).parent / "prompts"
 FORM = "Reply only with one JSON object of exactly this form (lists of any length, also empty):"
+NO_TEXT = "(nothing this time)"  # the user text of a call that only shows whether the endpoint works
 REPAIR = "Your reply was not valid: {error}. Reply with the corrected JSON object only."
 _THOUGHT = re.compile(r"^\s*(?:<think>)?.*?</think>", re.DOTALL)
 _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
@@ -48,12 +49,17 @@ class AnswerCutOff(InvalidAnswer):
     pass
 
 
+class Refused(InvalidAnswer):
+    """The endpoint refuses this text, mostly because it is too long; it answers others."""
+
+
 class Model:
-    """The language model of `llm`. `transport` is for tests."""
+    """The language model of `llm`, for one run. `transport` is for tests."""
 
     def __init__(self, llm: LLMConfig, *, transport: httpx2.BaseTransport | None = None) -> None:
         self._llm = llm
         self._transport = transport
+        self._works = False  # the endpoint has answered a call
 
     def ask_json[T: BaseModel](self, system: str, user: str, answer: type[T], tally: LLMTally) -> T:
         schema = _schema(answer)
@@ -66,6 +72,20 @@ class Model:
             return self._ask(messages, schema, answer, tally)
         except AnswerCutOff:  # mostly a model that repeats itself: the same call once more
             return self._ask(messages, schema, answer, tally)
+        except Refused:
+            if not self._works:
+                self._try_without(messages[0], schema, tally)
+            raise
+
+    def _try_without(self, system: dict, schema: dict, tally: LLMTally) -> None:
+        """Make the call that was refused without its text. Unreachable when that is refused too: it
+        is not the text then, but the endpoint or its settings, and nothing may be given up for it."""
+        try:
+            self._complete([system, {"role": "user", "content": NO_TEXT}], schema, tally)
+        except Refused as exc:
+            raise Unreachable(str(exc)) from None
+        except AnswerCutOff:
+            pass
 
     def _ask[T: BaseModel](
         self, messages: list[dict], schema: dict, answer: type[T], tally: LLMTally
@@ -108,6 +128,7 @@ class Model:
             content = choice["message"].get("content") or ""
         except (KeyError, IndexError, TypeError, AttributeError):
             raise Unreachable("the endpoint's answer is no chat completion") from None
+        self._works = True
         if choice.get("finish_reason") == "length":
             raise AnswerCutOff(
                 "an answer of the language model was cut off (max_output_tokens under [llm] gives it more room)"
@@ -132,10 +153,11 @@ class Model:
                         raise Unreachable("the language model cannot be reached") from None
                     continue
                 break
-        if response.status_code != 200:
-            # 400, 413, 422: this text does not suit it, mostly it is too long.
-            kind = InvalidAnswer if response.status_code in (400, 413, 422) else Unreachable
-            raise kind(f"the language model answered HTTP {response.status_code}")
+        if (status := response.status_code) != 200:
+            said = f"the language model answered HTTP {status}"
+            if status == 400:  # so some servers say that text and answer together exceed its context
+                said += " (a smaller max_output_tokens under [llm] may help)"
+            raise (Refused if status in (400, 413, 422) else Unreachable)(said)
         try:
             data = response.json()
         except ValueError:

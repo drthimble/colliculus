@@ -144,7 +144,7 @@ def test_a_prompt_is_filled_in(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(
     ("reply", "kind"),
-    [("x", InvalidAnswer), (("{", "length"), InvalidAnswer), (400, InvalidAnswer), (413, InvalidAnswer), (401, Unreachable), (404, Unreachable),
+    [("x", InvalidAnswer), (("{", "length"), InvalidAnswer), (400, Unreachable), (413, Unreachable), (401, Unreachable), (404, Unreachable),
      (429, Unreachable), (503, Unreachable), (httpx2.ReadTimeout("x"), Unreachable), (httpx2.ConnectError("x"), Unreachable)],
 )  # fmt: skip
 def test_what_lies_with_this_text_and_what_with_the_endpoint(reply, kind):
@@ -157,3 +157,23 @@ def test_a_cut_off_answer_says_what_to_do():
     asked, _ = model(("{", "length"), ("{", "length"))
     with pytest.raises(InvalidAnswer, match="max_output_tokens"):
         asked.ask_json("s", "u", Reply, LLMTally())
+
+
+@pytest.mark.parametrize("without_the_text", [GOOD, ("{", "length")])
+@pytest.mark.parametrize("status", [400, 413, 422])
+def test_a_refusal_lies_with_the_text_when_the_call_goes_through_without_it(status, without_the_text):
+    asked, sent = model(status, without_the_text, status)
+    for _ in range(2):  # the endpoint is known to work then
+        with pytest.raises(InvalidAnswer, match=f"HTTP {status}"):
+            asked.ask_json("s", "too long", Reply, LLMTally())
+    first, second, _ = (body for body, _ in sent)
+    assert second["messages"][0] == first["messages"][0]
+    assert "too long" not in second["messages"][1]["content"]
+
+
+def test_a_refusal_after_an_answer_costs_no_further_call():
+    asked, sent = model(GOOD, 400)
+    asked.ask_json("s", "u", Reply, LLMTally())
+    with pytest.raises(InvalidAnswer):
+        asked.ask_json("s", "u", Reply, LLMTally())
+    assert len(sent) == 2

@@ -102,7 +102,7 @@ class Model:
         ]
         try:
             return _parse(self._complete(repaired, schema, tally), answer)
-        except ValueError:
+        except (ValueError, Refused):  # refused: the text itself went through before
             raise InvalidAnswer("the language model gave no valid answer") from None
 
     def _complete(self, messages: list[dict], schema: dict, tally: LLMTally) -> str:

@@ -9,6 +9,7 @@ from colliculus.llm import (
     LLMCallError,
     LLMTally,
     Model,
+    Refused,
     Unreachable,
     load_prompt,
 )
@@ -193,3 +194,10 @@ def test_the_form_says_where_a_number_belongs():
     asked, sent = model('{"number": 1}')
     assert asked.ask_json("s", "u", Counted, LLMTally()).number == 1
     assert '{"number": 0}' in sent[0][0]["messages"][0]["content"]
+
+
+def test_a_refused_correction_is_an_invalid_answer_and_not_a_refused_text():
+    asked, sent = model("no json", 400)
+    with pytest.raises(InvalidAnswer, match="no valid answer") as caught:
+        asked.ask_json("s", "u", Reply, LLMTally())
+    assert not isinstance(caught.value, Refused) and len(sent) == 2

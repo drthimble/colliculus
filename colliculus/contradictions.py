@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 from colliculus.llm import InvalidAnswer, LLMTally, Model, Unreachable, load_prompt
 from colliculus.material import Outcome, fenced, in_parts, packets, plain
-from colliculus.store import Evidence, Judged, Store, subject_key
+from colliculus.store import FOLDER, Evidence, Judged, Store, subject_key
 from colliculus.taste import Taste
 
 PACKET = 30_000  # characters of entries in one call
@@ -202,9 +202,15 @@ def _front(folder: Path, path: str) -> Mapping[str, Any]:
 def sync(store: Store, wiki: str, folder: Path, now: str) -> list[Conflict]:
     """Bring the store in line with the pages of `wiki` in `folder`, without the language model; the
     entries nobody judged yet. One has left its page once every look for GONE_AFTER missed it. While
-    a page cannot be read, or there is none, nothing leaves."""
-    read = read_conflicts(folder)
+    a page cannot be read, or there is none, nothing leaves. When another wiki has the name now, say
+    that of another Spine, all that was judged in the old one leaves at once."""
+    read, here = read_conflicts(folder), str(folder.resolve())
     with store.transaction():
+        before = store.get_meta(FOLDER + wiki)
+        if before != here:
+            for judged in store.judged(wiki) if before is not None else ():
+                store.unjudge(judged)
+            store.set_meta(FOLDER + wiki, here)
         pairs, gone, new = _matched(store.judged(wiki), read.conflicts)
         for judged, conflict in pairs:
             store.renew(judged, conflict.marks, conflict.data)

@@ -34,16 +34,22 @@ def reported(tmp_path):
     return lambda *wikis: read_corrections(tmp_path / "colliculus.db", wikis or ("full",))
 
 
-def entry(id, date, text, **others):
+@pytest.fixture
+def entry(wiki):
+    return lambda id, date, text, **others: _entry(wiki, id, date, text) | others
+
+
+def _entry(wiki, id, date, text):
     return {
         "id": id,
         "wiki": "full",
+        "repo": str(wiki.resolve()),
         "topic": "home/diy/shed",
         "subject": "Heating",
         "sources": ["2026/s-1", "2026/s-2"],
         "date": date,
         "text": text,
-    } | others
+    }
 
 
 def as_before(store, *, table=True):
@@ -57,7 +63,7 @@ def as_before(store, *, table=True):
         store._con.execute("UPDATE conflict SET data = ? WHERE id = ?", (json.dumps(data), row["id"]))
 
 
-def test_an_answer_is_reported_as_the_agent_said_it(store, id, reported):
+def test_an_answer_is_reported_as_the_agent_said_it(store, id, reported, entry):
     assert reported() == []
     (followup,) = store.answer(id, "Off „for good“.", NOW, ["Where does the glue go?"])
     assert reported() == [entry(id, NOW, "Off „for good“.")]
@@ -67,18 +73,18 @@ def test_an_answer_is_reported_as_the_agent_said_it(store, id, reported):
     assert reported() == [entry(id, NOW, "Off „for good“.")]
 
 
-def test_a_second_answer_takes_the_place_of_the_first(store, id, reported):
+def test_a_second_answer_takes_the_place_of_the_first(store, id, reported, entry):
     store.answer(id, "Off.", NOW)
     store.answer(id, "On.", LATER)
     assert reported() == [entry(id, LATER, "On.")]
 
 
-def test_a_deleted_question_is_reported_without_text(store, id, reported):
+def test_a_deleted_question_is_reported_without_text(store, id, reported, entry):
     store.delete(id, NOW)
     assert reported() == [entry(id, NOW, None)]
 
 
-def test_deleting_an_answered_question_takes_its_text_at_once(store, id, reported, tmp_path):
+def test_deleting_an_answered_question_takes_its_text_at_once(store, id, reported, entry, tmp_path):
     store.answer(id, "Uniquely off.", NOW)
     store.delete(id, LATER)
     assert reported() == [entry(id, LATER, None)]
@@ -94,7 +100,7 @@ def test_later_and_other_questions_are_not_reported(store, id, reported):
 
 
 @pytest.mark.parametrize("act", ["answer", "delete"])
-def test_it_is_reported_until_the_entry_has_left_its_page(store, wiki, id, reported, act):
+def test_it_is_reported_until_the_entry_has_left_its_page(store, wiki, id, reported, entry, act):
     store.answer(id, "Off.", NOW) if act == "answer" else store.delete(id, NOW)
     # worded anew it is the same entry, reported as the page has it now
     write_conflicts(
@@ -124,7 +130,7 @@ def test_only_the_wikis_named(store, id, reported):
     assert reported("other") == [] and len(reported("other", "full")) == 1
 
 
-def test_an_answer_from_before_is_reported_after_the_next_sync(store, wiki, id, reported, tmp_path):
+def test_an_answer_from_before_is_reported_after_the_next_sync(store, wiki, id, reported, entry, tmp_path):
     store.answer(id, "Off.", NOW)
     store.settle(store.pending()[0][1].id, "The result as the model put it.", [], LATER)
     as_before(store)
@@ -139,7 +145,7 @@ def test_an_answer_from_before_is_reported_after_the_next_sync(store, wiki, id, 
 
 
 @pytest.mark.parametrize("act", ["answer", "delete"])
-def test_a_row_from_before_is_reported_once_its_entry_is_read_again(store, wiki, id, reported, act):
+def test_a_row_from_before_is_reported_once_its_entry_is_read_again(store, wiki, id, reported, entry, act):
     as_before(store, table=False)
     store.answer(id, "Off.", NOW) if act == "answer" else store.delete(id, NOW)
     assert reported() == []
@@ -181,3 +187,29 @@ def test_what_takes_the_place_of_a_report_has_a_later_date(store, id, reported):
     assert (reported()[0]["date"], reported()[0]["text"]) == ("2026-09-10T10:00:01.700000+02:00", "On.")
     store.delete(id, "2026-09-10T08:00:00+01:00")  # the clock went back
     assert (reported()[0]["date"], reported()[0]["text"]) == ("2026-09-10T10:00:02.700000+02:00", None)
+
+
+def test_a_database_from_before_the_folders_loses_nothing(store, wiki, id, reported, entry):
+    store.answer(id, "Off.", NOW)
+    store._con.execute("DELETE FROM meta")
+    assert reported() == [entry(id, NOW, "Off.", repo="")]
+    sync(store, "full", wiki, NOW)
+    assert reported() == [entry(id, NOW, "Off.")]
+
+
+@pytest.mark.parametrize("act", ["open", "answer", "delete"])
+def test_another_wiki_under_the_same_name_drops_what_was_judged(store, wiki, id, reported, tmp_path, act):
+    if act != "open":
+        store.answer(id, "Off.", NOW) if act == "answer" else store.delete(id, NOW)
+    other = tmp_path / "other"
+    write_conflicts(other, "home/diy/shed", HEAT)  # alike, but nobody was asked about it there
+    assert len(sync(store, "full", other, NOW)) == 1
+    assert reported() == [] and store.judged("full") == []
+    assert (store.get(id) is None) is (act != "answer")  # an answered one stays, as always
+    assert len(sync(store, "full", wiki, NOW)) == 1  # and back: judged anew
+
+
+def test_the_same_wiki_by_another_way_is_no_other_one(store, wiki, id, reported):
+    store.answer(id, "Off.", NOW)
+    sync(store, "full", wiki / "chats" / "..", NOW)
+    assert len(reported()) == 1

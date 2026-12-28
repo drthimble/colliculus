@@ -86,6 +86,7 @@ def test_corrections_prints_what_spine_fetches_also_beside_the_running_app(shed,
             {
                 "id": id,
                 "wiki": "full",
+                "repo": str((config.parent.parent / "full").resolve()),
                 "topic": "diy/shed",
                 "subject": "Heating",
                 "sources": ["2026/s-1", "2026/s-2"],

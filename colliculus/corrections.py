@@ -11,13 +11,16 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+from colliculus.store import FOLDER
+
 VERSION = 1  # of the format; a Spine that does not know it fetches nothing
 
 
 def read_corrections(db: Path, wikis: Collection[str]) -> list[dict[str, Any]]:
     """Those of `wikis`, the oldest first, as Spine reads them; `text` is None for a question put
-    away. Only reads, also beside the running app, and creates no file; without a database, or with
-    one from before the table, there are none."""
+    away. `repo` is the folder of the wiki it was read from, since another Spine may have a wiki of
+    the same name; "" while the app has not looked yet. Only reads, also beside the running app, and
+    creates no file; without a database, or with one from before the table, there are none."""
     if not db.is_file():
         return []
     # Even a read-only connection leaves a write-ahead log behind where there is none. Without one
@@ -29,8 +32,10 @@ def read_corrections(db: Path, wikis: Collection[str]) -> list[dict[str, Any]]:
         if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'correction'").fetchone():
             return []
         rows = con.execute(
-            "SELECT question AS id, wiki, topic, subject, sources, date, text FROM correction"
-            " WHERE sources <> '[]' ORDER BY date, conflict"
+            "SELECT question AS id, wiki, COALESCE(value, '') AS repo, topic, subject, sources, date, text"
+            " FROM correction LEFT JOIN meta ON key = ? || wiki"
+            " WHERE sources <> '[]' ORDER BY date, conflict",
+            (FOLDER,),
         ).fetchall()
     return [
         {**dict(row), "sources": json.loads(row["sources"])} for row in rows if row["wiki"] in wikis

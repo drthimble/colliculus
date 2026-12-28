@@ -62,7 +62,8 @@ newer before it asks, and then either proposes to close the question or puts bot
 decide.
 
 Colliculus changes no wiki. It keeps what came out until Spine fetches it with `colli corrections`,
-which prints it with the topic, subject and sources of the contradiction. So the result reaches the
+which prints it with the topic, subject and sources of the contradiction, and with the folder of the
+wiki, so that no other Spine takes it. So the result reaches the
 very page it belongs to, wherever Spine files the talk itself. **Delete** and **Never again** reach
 Spine as well, without a text: it takes the contradiction off the page and leaves open what holds.
 **Later** tells it nothing. That happens once Spine fetches it, where that is turned on; in a

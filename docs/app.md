@@ -45,7 +45,8 @@ wikis ticked in **Settings**, as JSON, whether the app runs or not
 Colliculus reads **one Spine**: the path `--include` enters takes the place of the one before, and
 the pages only show it. A start from another Spine therefore turns Colliculus to that one, and the next
 search forgets the questions that came from chats of the first alone and were never answered, but keeps
-your own and those that repeat.
+your own and those that repeat. What it judged in a wiki of the first is forgotten at once when the other
+one has a wiki of the same name in another folder.
 
 There is one app per instance: a second start opens the one that runs. The start URL holds the
 app's key, so keep it to yourself. **Quit** in the sidebar stops the app for your agents as well.

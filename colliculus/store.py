@@ -27,6 +27,7 @@ ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz"  # no 0/o, 1/l/i
 RECURRING_DAYS = 3  # asked on this many days, a question is one the user keeps coming back to
 MOST_DAYS = 365  # the longest a repeated question may stay away after an answer
 HOME = "home"  # the list of the home wiki; the others are named as their sink in spine.toml
+FOLDER = "folder:"  # meta: the folder the wiki of that name was in at the last look
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS question (

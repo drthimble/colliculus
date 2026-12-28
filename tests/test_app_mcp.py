@@ -162,6 +162,13 @@ async def test_mark_question_later_delete_never(mcp):
     assert [r[1] for r in mcp.store.reactions()] == ["later", "delete", "never"]
 
 
+async def test_later_never_brings_a_question_back_sooner(mcp):
+    (id,) = fill(mcp, 1)
+    mcp.store.later(id, "2099-01-01")
+    assert (await mcp.ask("mark_question", id=id, state="later"))["ok"] is True
+    assert mcp.store.get(id).hidden_until == "2099-01-01"
+
+
 async def test_an_unknown_or_deleted_id_says_so_and_changes_nothing(mcp):
     (id,) = fill(mcp, 1)
     mcp.store.delete(id, NOW)

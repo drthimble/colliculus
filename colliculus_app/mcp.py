@@ -300,7 +300,9 @@ def mark(runner: Runner, id: str, state: str) -> dict[str, Any]:
             days = runner.config().later_days
         except ConfigError:  # the page Settings says what is wrong with the file
             days = SETTINGS["later_days"]
-        store.later(question.id, (now + timedelta(days=days)).date().isoformat())
+        until = (now + timedelta(days=days)).date().isoformat()
+        # a repeated question may be away for longer already
+        store.later(question.id, max(until, question.hidden_until or ""))
     else:
         if state == "never":
             never_again(runner.taste, question.text)

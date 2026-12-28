@@ -1,9 +1,10 @@
 """The templates and texts of a page: one Jinja environment over the package's templates/, and
 render(), which gives a template what every page needs (Spine's context processors): t(), the
 request's language (`lang`, for <html lang>), where the switchers return to (`here`), whether the
-sidebar is folded (`folded`), the languages by their own names (`language_names`), the page the
-navigation marks (`nav`, None unless the route names one) and the release the sidebar names
-(`release`).
+sidebar is folded (`folded`), the languages by their own names (`language_names`), whether it links to
+Spine (`spine_nav`) and Thalamus (`companion_nav`: its switch is on in spine.toml; `companion` names
+it), the page the navigation marks (`nav`, None unless the route names one) and the release the
+sidebar names (`release`).
 
 t() is a global of the environment, so imported macros have it without `with context`; it reads the
 language of the template being rendered, which render() sets for that call (rendering is
@@ -22,10 +23,11 @@ from starlette.responses import HTMLResponse
 
 import colliculus
 from colliculus_app.i18n import DEFAULT_LANGUAGE, LANGUAGE_NAMES, MissingKey, catalog
+from colliculus_app.web.companion import switched_on
 from colliculus_app.web.language import current_language
+from colliculus_app.web.names import COMPANION
 from colliculus_app.web.sidebar import is_folded
-from colliculus_app.web.spine import spine_config
-from colliculus_app.web.state import app_state
+from colliculus_app.web.spine import included
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +105,7 @@ env.filters["long_date"] = long_date
 env.filters["day"] = day
 env.filters["moment"] = moment
 env.globals["language_names"] = LANGUAGE_NAMES
+env.globals["companion"] = COMPANION
 
 
 def _here(request: Request) -> str:
@@ -122,12 +125,14 @@ def render(
     """`template` rendered for `request` with `context`, as an HTML response with `status` and
     `headers`."""
     lang = current_language(request)
+    spine_toml = included(request)
     values = {
         "lang": lang,
         "here": _here(request),
         "folded": is_folded(request),
         "nav": None,
-        "spine_nav": spine_config(app_state(request)) is not None,
+        "spine_nav": spine_toml is not None,
+        "companion_nav": switched_on(spine_toml),
         "release": colliculus.__version__,
         **context,
     }

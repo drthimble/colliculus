@@ -107,6 +107,14 @@ running = "Spine läuft."
 not_running = "Spine läuft nicht oder antwortet nicht."
 failed = "Spine ist nicht gestartet:"
 
+# Die andere Begleit-App: ihre Zeile in der Karte Begleit-Apps und die Seite ihres Links in der
+# Seitenleiste, wenn sie sich nicht öffnen lässt. Nur Spine startet sie.
+[companion]
+purpose = "MCP-Server für das Gedächtnis deiner Agenten"
+not_installed = "{name} ist nicht installiert."
+running = "{name} läuft."
+not_running = "{name} läuft nicht oder antwortet nicht. Starten kannst du es in Spine."
+
 # Die Seite des Punkts „Spine“ in der Seitenleiste, wenn sie Spine nicht öffnen kann.
 [spine]
 title = "Spine"

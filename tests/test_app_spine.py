@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from colliculus_app.web import overview, spine
+from colliculus_app.web import companion, overview, spine
 
 START = "http://127.0.0.1:47117/start?key=k"
 LOGO = ('<picture><source srcset="/static/spine-logo.svg" media="(prefers-color-scheme: dark)">'
@@ -133,11 +133,11 @@ def test_find_spine_app_prefers_own_folder(tmp_path, monkeypatch):
     ],
 )
 def test_local_url_refuses(url):
-    assert not spine.local_url(url)
+    assert not companion.local_url(url)
 
 
 def test_local_url_takes_the_start_url():
-    assert spine.local_url(START)
+    assert companion.local_url(START)
 
 
 def starting_spine_app(tmp_path, *, output="", answers=True, code=0, sleep=0.0):

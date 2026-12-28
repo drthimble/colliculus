@@ -7,7 +7,8 @@ light or dark as your system is set.
 - **Overview**, the start page: the question that comes first, when questions last came up, with the
   last search, and when you last answered one. It does not count what is open: the list is an offer,
   not a to-do list. **Search now** looks for new questions. The card **Server** says who reaches
-  `/mcp`; the card **Companion apps** says whether Spine runs, and opens or starts it.
+  `/mcp`; the card **Companion apps** says whether Spine runs, and opens or starts it,
+  and whether Thalamus runs, and opens it.
 - **Questions**: the open ones, the most fitting first. **Talk about it** copies a sentence for your
   agent; **Later**, **Delete** and **Never again** sort them. **Repeat every … days** has a question come
   back after each answer and keeps it from being deleted; 0 asks it once. On top you enter questions
@@ -21,6 +22,8 @@ light or dark as your system is set.
 - **Settings**: which Spine Colliculus reads, how often to search, **Whole search now**, a language model of its own, and
   who reaches `/mcp`.
 - **Spine**: opens the running Spine in a new tab.
+- **Thalamus**: the same for Thalamus, only while **Start Thalamus with Spine** is on in Spine (`[app] thalamus`
+  in its `spine.toml`). Colliculus neither starts nor stops it; Spine does.
 
 ## Starting and stopping
 

@@ -10,7 +10,7 @@ The card "Companion apps", only while colliculus.toml names a spine.toml (as the
 `spine-app --url`. The row says whether Spine is installed, running (with "Open ↗", GET /spine),
 not running (with "Start"), starting (it loads itself again every second) or did not start (why, and
 "Start" again). "Start" (POST /overview/spine/start) runs spine.start in a daemon thread, one at a
-time; there is no "Stop": Spine is the base."""
+time; there is no "Stop": Spine is the base. A second row, Thalamus', is the module companion's."""
 
 from __future__ import annotations
 

@@ -3,12 +3,11 @@
 import logging
 import re
 import string
-from datetime import UTC, date, datetime
+from datetime import date
 from importlib import resources
 from pathlib import Path
 
 import pytest
-from markupsafe import Markup
 
 from colliculus_app.i18n import (
     DEFAULT_LANGUAGE,
@@ -26,19 +25,12 @@ WEB_DIR = Path(render_module.__file__).parent
 # none.
 T_CALL = re.compile(r"""\bt\(\s*(["'])([^"'{}]+)\1(?!\s*~)""")
 PLURAL = (".one", ".other")
-# What a plain text must not hold: a tag's "<" or a character reference, which Jinja would escape.
+# What a text must not hold: a tag's "<" or a character reference, which Jinja would escape.
 MARKUP = re.compile(r"<|&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
 
 
 def _placeholders(text: str) -> set[str]:
     return {name for _, name, _, _ in string.Formatter().parse(text) if name is not None}
-
-
-def _base_key(key: str) -> str:
-    for form in PLURAL:
-        if key.endswith(form):
-            return key[: -len(form)]
-    return key
 
 
 def test_catalogs_have_same_keys_and_placeholders():
@@ -55,11 +47,10 @@ def test_catalogs_have_same_keys_and_placeholders():
         assert _placeholders(german[key]) == names, key
 
 
-def test_only_html_keys_carry_markup():
+def test_no_text_carries_markup():
     for lang in LANGUAGES:
         for key, text in catalog(lang).texts.items():
-            if not _base_key(key).endswith("_html"):
-                assert not MARKUP.search(text), (lang, key)
+            assert not MARKUP.search(text), (lang, key)
 
 
 def test_used_keys_exist():
@@ -130,12 +121,6 @@ def test_missing_text_falls_back_to_english_then_key(monkeypatch, caplog):
     assert "no de text for only.en" in caplog.text and "no de text for no.such.key" in caplog.text
 
 
-def test_html_keys_escape_their_parameters(monkeypatch):
-    monkeypatch.setitem(catalog("en").texts, "x.file_html", "File: <code>{path}</code>")
-    shown = render_module.text("en", "x.file_html", path="<b>")
-    assert isinstance(shown, Markup) and shown == "File: <code>&lt;b&gt;</code>"
-
-
 async def test_page_with_unknown_key_fails_when_strict(web, login, monkeypatch):
     state, client = web
     await login(client, state)
@@ -145,32 +130,6 @@ async def test_page_with_unknown_key_fails_when_strict(web, login, monkeypatch):
     monkeypatch.setattr(render_module, "STRICT", False)
     r = await client.get("/done")
     assert r.status_code == 200 and "<h2>done.title</h2>" in r.text
-
-
-def test_since_adds_the_date_when_not_today():
-    now = datetime.now().astimezone()
-    assert render_module.since(now) == now.strftime("%H:%M")
-    assert (
-        render_module.since(datetime(2026, 11, 20, 21, 12).astimezone())
-        == "20 November 2026, 21:12"
-    )
-    utc = datetime(2026, 11, 20, 20, 12, tzinfo=UTC)
-    assert render_module.since(utc) == render_module.local_time(utc.astimezone())  # local time
-
-
-def test_local_time_in_the_page_language():
-    moment = datetime(2026, 3, 4, 9, 5, 7).astimezone()
-    assert render_module.local_time(moment) == "4 March 2026, 09:05"
-    assert render_module.local_time(moment.isoformat(), seconds=True) == "4 March 2026, 09:05:07"
-    assert render_module.local_time("not a time") == "not a time"
-    # naive edge times: no local time exists for them
-    for edge in ("0001-01-01T00:00:00", "9999-12-31T23:59:59"):
-        assert render_module.local_time(edge) == edge
-    token = render_module._language.set("de")
-    try:
-        assert render_module.local_time(moment) == "4. März 2026, 09:05"
-    finally:
-        render_module._language.reset(token)
 
 
 def test_long_date_in_the_page_language():
@@ -189,12 +148,4 @@ def test_catalogs_have_the_same_lists():
     assert all(len(german[key]) == len(items) for key, items in english.items())
     assert catalog("en").list("format.months")[0] == "January"
     with pytest.raises(MissingKey):
-        catalog("en").list("format.time")  # a text, no list
-
-
-def test_code_spans_escape_and_mark_code():
-    shown = render_module.code_spans("Sent as `model` <b>, `a<b>` and a lone ` tick")
-    assert (
-        shown == "Sent as <code>model</code> &lt;b&gt;, <code>a&lt;b&gt;</code> and a lone ` tick"
-    )
-    assert isinstance(shown, Markup)
+        catalog("en").list("format.day")  # a text, no list

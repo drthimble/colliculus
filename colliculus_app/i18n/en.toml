@@ -1,5 +1,5 @@
 # The pages' texts in English, the reference: de.toml has the same keys, placeholders ({name}) and plural forms. A text
-# is plain text; only a key ending in _html may carry markup.
+# is plain text, without markup.
 
 [base]
 local = "local"
@@ -20,7 +20,6 @@ settings = "Settings"
 spine = "Spine ↗"
 
 [ui]
-more = "More"
 copy = "Copy"
 copied = "Copied"
 
@@ -28,7 +27,6 @@ copied = "Copied"
 weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 long_date = "{weekday}, {month} {day}"
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-time = "{day} {month} {year}, {hhmm}"
 day = "{day} {month} {year}"
 today = "today, {hhmm}"
 

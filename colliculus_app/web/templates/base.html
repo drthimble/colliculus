@@ -1,9 +1,7 @@
 {# Every page, a copy of Thalamus' base.html: the sidebar with the navigation, "Quit" and the language
-   switcher, and the main column: the page's head (block head), why an action did not happen
-   (`error`, a text of the route) and the page (block main). A page without the sidebar (the
-   refused request, the locked page, the goodbye) replaces block page and loads no script (block
-   script). #}
-{% from "_ui.html" import note %}
+   switcher, and the main column: the page's head (block head) and the page (block main). A page
+   without the sidebar (the refused request, the locked page, the goodbye) replaces block page and
+   loads no script (block script). #}
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
@@ -67,7 +65,6 @@
   </aside>
   <main class="main">
 {% block head %}{% endblock %}
-{% if error %}{{ note("warn", error, alert=true) }}{% endif %}
 {% block main %}{% endblock %}
   </main>
 </div>

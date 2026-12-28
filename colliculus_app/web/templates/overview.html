@@ -9,7 +9,7 @@
 {% from "_ui.html" import page_head, note, card, lacks %}
 {% from "_run.html" import running %}
 {% block head %}
-{% call page_head(t("overview.title"), crumbs=[(day | long_date, none)]) %}
+{% call page_head(t("overview.title"), day | long_date) %}
 {% if not busy and not view.trouble %}<form method="post" action="/run"><button class="btn primary" type="submit">{{ t("run.now") }}</button></form>{% endif %}
 {% endcall %}
 {% endblock %}

@@ -1,5 +1,5 @@
 # Die deutschen Texte der Seiten: dieselben Schlüssel, Platzhalter ({name}) und Pluralformen wie en.toml, der Referenz.
-# Ein Text ist reiner Text; nur ein Schlüssel auf _html darf Markup tragen.
+# Ein Text ist reiner Text, ohne Markup.
 
 [base]
 local = "lokal"
@@ -20,7 +20,6 @@ settings = "Einstellungen"
 spine = "Spine ↗"
 
 [ui]
-more = "Mehr dazu"
 copy = "Kopieren"
 copied = "Kopiert"
 
@@ -28,7 +27,6 @@ copied = "Kopiert"
 weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 long_date = "{weekday}, {day}. {month}"
 months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
-time = "{day}. {month} {year}, {hhmm}"
 day = "{day}. {month} {year}"
 today = "heute, {hhmm}"
 

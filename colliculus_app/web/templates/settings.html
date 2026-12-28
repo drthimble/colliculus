@@ -4,7 +4,7 @@
 {# The page Settings (web.settings): one form over all cards, since they are few, with "Save" below
    them. The card of the language model shows, as Spine's, what is set up and whether its key is
    set, never the key. #}
-{% block head %}{{ page_head(t("settings.title"), crumbs=[(t("settings.crumb"), none)]) }}{% endblock %}
+{% block head %}{{ page_head(t("settings.title"), t("settings.crumb")) }}{% endblock %}
 {% block main %}
 {% if broken %}{{ note("warn", t("settings.unusable"), broken) }}
 {% elif failed %}{{ note("warn", text=t("settings.error", error=failed), alert=true) }}

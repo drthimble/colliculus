@@ -420,3 +420,24 @@ def test_an_open_question_keeps_its_entry_whatever_joins_it(store, wiki):
     write_chat(wiki, "s:9", date="2026-12-01")
     write_conflicts(wiki, "diy/shed", (*HEAT, ("On again.", "2026/s-9")))
     assert sync(store, "full", wiki, NEXT_DAY) == []
+
+
+def test_later_chats_that_agree_with_the_answer_do_not_ask_again_one_against_it_does(store, wiki):
+    def look(day, against=(), agree=()):
+        page = ("It is heated.", "@home/shed.md", *against)
+        write_conflicts(wiki, "diy/shed", ("Heating the shed", page, ("It is not.", "2026/s-2", *agree)))
+        return len(sync(store, "full", wiki, f"{day}T10:00:00+02:00"))
+
+    # a page of a person: Spine keeps the entry, also against the user's answer
+    write_conflicts(wiki, "diy/shed", ("Heating the shed", ("It is heated.", "@home/shed.md"), ("It is not.", "2026/s-2")))
+    search(store, wiki, found(1))
+    (question,) = store.questions(wiki="full")
+    store.answer(question.id, "Not heated.", NOW)
+    agree = [f"corrections/2026-09-10-colliculus-{question.id[2:]}"]
+    assert look("2026-09-11", agree=agree) == 0
+    for n in (12, 13, 14):
+        write_chat(wiki, f"s:{n}", date=f"2026-09-{n}")
+        agree.append(f"2026/s-{n}")
+        assert look(f"2026-09-{n}", agree=agree) == 0
+    write_chat(wiki, "s:15", date="2026-09-15")
+    assert look("2026-09-15", against=["2026/s-15"], agree=agree) == 1

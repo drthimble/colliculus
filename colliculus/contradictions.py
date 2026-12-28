@@ -74,13 +74,13 @@ class Conflict:
         return hashlib.sha256(f"{self.topic}|{ref}".encode()).hexdigest()[:16]
 
     def newer(self, judged: Judged) -> bool:
-        """Whether a source has joined it from a day after the user decided on `judged`, other than
-        the correction of that very question."""
+        """Whether a source has joined it from a day after the user decided on `judged`. Not beside
+        the correction of that very question: what stands there agrees with the user."""
         return bool(judged.decided) and any(
             source.date > judged.decided
             and self._mark(source.ref) not in judged.marks
-            and _whose(source.ref) != judged.question
             for claim in self.claims
+            if judged.question not in {_whose(source.ref) for source in claim.sources}
             for source in claim.sources
         )
 

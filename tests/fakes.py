@@ -13,7 +13,6 @@ class FakeModel:
 
     def ask_json(self, system, user, answer, tally):
         self.calls.append((system, user))
-        tally.calls += 1
         tally.input_tokens += 100
         tally.output_tokens += 10
         reply = self.replies.pop(0)

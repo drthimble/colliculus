@@ -72,17 +72,18 @@ def test_a_second_ask_is_refused_while_one_waits_or_runs():
     assert Worker(runner).ask() is False
 
 
-def test_what_spine_lacks_is_kept_for_the_page_and_the_worker_goes_on(caplog):
-    runner = FakeRunner(fail=SpineError("no_enrich", "x"))
-    worker = worked(runner)
-    assert worker.trouble == "no_enrich"
-    runner.fail, runner.done = None, threading.Event()
-    runner.waits = {"news"}
+def test_what_spine_lacks_is_no_error_and_the_worker_goes_on(caplog):
+    runner = FakeRunner(due={"news"}, fail=SpineError("no_enrich", "x"))
     worker = Worker(runner, interval=0.01)
     worker.start()
-    assert runner.done.wait(5)
+    assert runner.done.wait(5) and runner.runs == []
+    runner.done.clear()
+    runner.fail = None
+    while not runner.runs:
+        assert runner.done.wait(5)
+        runner.done.clear()
     worker.stop()
-    assert worker.trouble is None
+    assert runner.runs == [False] and caplog.text == ""
 
 
 def test_any_other_error_is_logged_by_its_type_alone(caplog):

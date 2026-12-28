@@ -23,8 +23,6 @@ class Worker:
     def __init__(self, runner: Runner, *, interval: float | None = None) -> None:
         """`interval`: seconds between two looks instead of the minutes in the settings (tests)."""
         self.runner = runner
-        # what the last look lacked: a SpineError's code, or "config"
-        self.trouble: str | None = None
         self._interval = interval
         self._wanted = False  # asked for, not begun
         self._whole = False  # what is asked for is the whole search
@@ -87,13 +85,8 @@ class Worker:
                 self.runner.run(now, everything=True, whole=self._whole)
             elif self.runner.ready(now) and self.runner.due(now):
                 self.runner.run(now)
-            self.trouble = None
-        except SpineError as exc:
-            self.trouble = exc.code
-        except ConfigError:
-            self.trouble = "config"
-        except Busy:
-            pass
+        except SpineError, ConfigError, Busy:
+            pass  # what is lacking stands on the pages, which look for themselves
         except Exception as exc:
             # the thread must live on; the text of an error may hold a question
             if not self._stopped:

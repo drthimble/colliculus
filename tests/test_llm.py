@@ -71,7 +71,7 @@ def test_the_request_holds_schema_form_sampling_and_key():
     assert system["content"].startswith("Find.")
     assert '{"items": [{"text": "text", "chats": ["text", "..."]}, "..."]}' in system["content"]
     assert user["content"] == "chats"
-    assert (tally.calls, tally.input_tokens, tally.output_tokens) == (1, 10, 3)
+    assert (tally.input_tokens, tally.output_tokens) == (10, 3)
 
 
 def test_without_a_key_no_header_is_sent():
@@ -94,7 +94,7 @@ def test_an_invalid_answer_gets_one_chance_to_be_corrected():
     assert asked.ask_json("s", "u", Reply, tally).items[0].text == "a?"
     assert [m["role"] for m in sent[1][0]["messages"]] == ["system", "user", "assistant", "user"]
     assert "items.0" in sent[1][0]["messages"][-1]["content"]
-    assert (tally.calls, tally.input_tokens) == (2, 20)
+    assert (len(sent), tally.input_tokens) == (2, 20)
     asked, sent = model("no json", "still none")
     with pytest.raises(LLMCallError, match="no valid answer"):
         asked.ask_json("s", "u", Reply, LLMTally())

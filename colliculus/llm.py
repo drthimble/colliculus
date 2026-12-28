@@ -42,7 +42,6 @@ class InvalidAnswer(LLMCallError):
 
 @dataclass
 class LLMTally:
-    calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
 
@@ -121,7 +120,6 @@ class Model:
             **llm.extra_body,
         }
         data = self._post(payload)
-        tally.calls += 1
         usage = data.get("usage") or {}
         tally.input_tokens += _count(usage, "prompt_tokens")
         tally.output_tokens += _count(usage, "completion_tokens")

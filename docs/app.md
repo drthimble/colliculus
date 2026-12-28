@@ -73,9 +73,9 @@ Without `--config` everything lies in one folder of your user: on macOS
 | `logs/` | the app's log, without questions or answers; the output of a Spine started here |
 | `app.lock`, `app.json` | one app per instance, and where it runs |
 
-What the app creates there only your own user account can read (macOS, Linux). In the folder of your
-user, each start also takes the rights of others from the database, `taste/`, `secrets/` and `logs/`; in a
-folder you chose with `--config`, what is there already keeps its rights.
+This folder, `secrets/`, `logs/` and the database are created so that only your own user account can
+read them (macOS, Linux). In it each start also takes the rights of others from the database, `taste/`,
+`secrets/` and `logs/`; in a folder you chose with `--config`, what is there already keeps its rights.
 
 A deleted question leaves nothing in the database once the language model has taken note of your
 reaction (after five of them); of a contradiction, subject, topic and sources stay until it has left

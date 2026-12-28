@@ -278,6 +278,12 @@ recurring_every_weeks = "Search for recurring questions every (weeks)"
 recurring_months = "and look back (months)"
 hint = "Looking by itself: whether there are new chats, answers or contradictions. It only searches when something is waiting. 1440 is once a day, 0 is never: then Colliculus searches only when you choose “Search now” on the overview."
 
+[settings.whole]
+title = "Whole search"
+hint = "Goes through all chats of the months set and finds what you ask again and again. It takes some minutes and many tokens. Otherwise it only runs along once the weeks set are over."
+last = "Last on {day}."
+now = "Whole search now"
+
 [settings.contradictions]
 title = "Contradictions"
 hint = "The wikis whose topic pages are read for open contradictions. Each has a list of its own on the page Questions."

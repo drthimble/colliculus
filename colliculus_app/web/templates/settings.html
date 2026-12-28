@@ -24,6 +24,7 @@
 {% call card(t("settings.questions.title"), card="questions") %}
 <div class="row form"><fieldset>{% for key, least in settings.items() %}<label class="field">{{ t("settings.questions." ~ key) }}<input type="number" name="{{ key }}" min="{{ least }}" value="{{ values[key] }}"></label>{% endfor %}</fieldset></div>
 <div class="help" data-help><p>{{ t("settings.questions.hint") }}</p></div>
+<div class="row"><div class="grow"><div class="t">{{ t("settings.whole.title") }}</div><div class="d list">{{ t("settings.whole.hint") }}{% if whole %} {{ t("settings.whole.last", day=whole | day) }}{% endif %}</div></div><button class="btn plain" type="submit" form="whole"{% if busy or check.trouble %} disabled{% endif %}>{{ t("settings.whole.now") }}</button></div>
 {% endcall %}
 {% if check.wikis %}
 {% call card(t("settings.contradictions.title"), card="contradictions") %}
@@ -59,6 +60,8 @@
 {% endcall %}
 <div class="actions"><button class="btn primary" type="submit">{{ t("settings.save") }}</button></div>
 </form>
+{# A form cannot stand in another: its button is in the card of the questions. #}
+<form id="whole" method="post" action="/run/whole" hidden></form>
 {% endif %}
 </div>
 {% endblock %}

@@ -167,20 +167,25 @@ class Runner:
         noted = [chat for chat in history if chat.asked is not None]
         return noted if 2 * len(noted) >= len(history) else []
 
-    def run(self, now: datetime, *, everything: bool = False) -> Report:
-        """Do what is due, or `everything`. Busy when a run is under way, SpineError when Spine
-        lacks something."""
+    def run(self, now: datetime, *, everything: bool = False, whole: bool = False) -> Report:
+        """Do what is due; `everything`: also what still waits to be; `whole`: that, and search the
+        whole history for recurring questions, although its weeks are not over. Busy when a
+        run is under way, SpineError when Spine lacks something."""
         if not self._lock.acquire(blocking=False):
             raise Busy
         try:
-            return self._run(now, everything)
+            return self._run(now, everything or whole, whole)
         finally:
             self._lock.release()
 
-    def _run(self, now: datetime, everything: bool) -> Report:
+    def _run(self, now: datetime, everything: bool, whole: bool) -> Report:
         spine = self.spine()
         wiki = self._look(now)
-        due = {"recurring", "news"} if everything else self._due(wiki, now)
+        due = self._due(wiki, now)
+        if everything:
+            due.add("news")
+        if whole:
+            due.add("recurring")
         if wiki.chats and not wiki.unreadable:
             self.store.forget_missing([chat.chat_id for chat in wiki.chats])
         elif wiki.unreadable:

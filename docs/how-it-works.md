@@ -20,7 +20,9 @@ a summary or a whole chat; questions made from those turned out to be about deta
   answered leaves too.
 
 The very first search reads every chat. The app looks every five minutes whether something is due;
-under **Settings** you choose other minutes, or 0 for never. **Search now** does everything at once.
+under **Settings** you choose other minutes, or 0 for never. **Search now**
+does at once what waits: new chats, answers, contradictions. The search for recurring questions only
+runs along when its weeks are over; **Whole search now** under **Settings** starts it at any time.
 
 If the language model cannot be reached, Colliculus tries again after one hour, then four, then once
 a day, and goes on where it stopped. What the model has no usable answer for is tried in smaller

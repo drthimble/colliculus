@@ -177,3 +177,20 @@ async def test_how_often_to_look_can_be_0(web, page, post):
     assert response.status_code == 303
     assert load_config(state.instance.config_path).search_every_minutes == 0
     assert 'min="0" value="0"' in await page("/settings")
+
+
+async def test_the_whole_search_starts_from_the_settings(web, page, post, monkeypatch):
+    state, client = web
+    text = await page("/settings")
+    assert "Whole search now" in text and "Last on" not in text and 'form="whole">' in text
+    asked = []
+    monkeypatch.setattr(state.worker, "ask", lambda *, whole=False: asked.append(whole) or True)
+    assert (await post(client, "/run/whole")).headers["location"] == "/overview"
+    await post(client, "/run")
+    assert asked == [True, False]
+    monkeypatch.undo()
+    state.runner.store.set_meta("recurring_at", "2026-12-27T16:46:16+01:00")
+    assert "Last on 27 December 2026." in await page("/settings")
+    await post(client, "/run/whole")  # the worker does not run by itself here: it stays asked for
+    assert 'form="whole" disabled' in await page("/settings")
+    assert (await post(client, "/run/whole")).headers["location"] == "/overview?said=busy"

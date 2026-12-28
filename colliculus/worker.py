@@ -27,6 +27,7 @@ class Worker:
         self.trouble: str | None = None
         self._interval = interval
         self._wanted = False  # asked for, not begun
+        self._whole = False  # what is asked for is the whole search
         self._active = False  # looking or running because of it
         self._stopped = False
         self._wake = threading.Event()
@@ -45,10 +46,12 @@ class Worker:
         self._stopped = True
         self._wake.set()
 
-    def ask(self) -> bool:
-        """Have everything done now. False while a run is under way or about to start."""
+    def ask(self, *, whole: bool = False) -> bool:
+        """Have everything done now that waits; `whole`: with the search of the whole history.
+        False while a run is under way or about to start."""
         if self.busy:
             return False
+        self._whole = whole
         self._wanted = True
         self._wake.set()
         return True
@@ -81,7 +84,7 @@ class Worker:
         self._active, self._wanted = self._wanted, False
         try:
             if self._active:
-                self.runner.run(now, everything=True)
+                self.runner.run(now, everything=True, whole=self._whole)
             elif self.runner.ready(now) and self.runner.due(now):
                 self.runner.run(now)
             self.trouble = None

@@ -24,9 +24,9 @@ class FakeRunner:
     def ready(self, now):
         return self.is_ready
 
-    def run(self, now, *, everything=False):
+    def run(self, now, *, everything=False, whole=False):
         assert isinstance(now, datetime) and now.tzinfo is not None
-        self.runs.append(everything)
+        self.runs.append("whole" if whole else everything)
         self.waits = set()
         self.done.set()
 
@@ -141,4 +141,16 @@ def test_the_minutes_go_by_the_clock_also_while_the_computer_slept(monkeypatch):
     assert not runner.done.wait(0.05)
     clock[0] += 60
     assert runner.done.wait(5)
+    worker.stop()
+
+
+def test_the_whole_search_is_asked_for_by_itself():
+    runner = with_minutes(FakeRunner(), 0)
+    worker = Worker(runner)
+    worker.start()
+    for whole, run in ((True, "whole"), (False, True)):
+        runner.done.clear()
+        while not worker.ask(whole=whole):
+            threading.Event().wait(0.01)
+        assert runner.done.wait(5) and runner.runs[-1] == run
     worker.stop()

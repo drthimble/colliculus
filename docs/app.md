@@ -18,7 +18,7 @@ light or dark as your system is set.
 - **What you like**: your own words, what the language model noted of your reactions, and the
   questions never to ask again.
 - **Access**: the token and what each client needs to connect ([clients.md](clients.md)).
-- **Settings**: which Spine Colliculus reads, how often to search, a language model of its own, and
+- **Settings**: which Spine Colliculus reads, how often to search, **Whole search now**, a language model of its own, and
   who reaches `/mcp`.
 - **Spine**: opens the running Spine in a new tab.
 

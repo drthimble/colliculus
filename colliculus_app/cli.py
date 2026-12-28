@@ -114,7 +114,7 @@ def _once(config: Path, db: Path, folder: Path) -> int:
     now = datetime.now().astimezone()
     with closing(Store(db)) as store:
         runner = Runner(lambda: load_config(config), store, folder)
-        report = runner.run(now, everything=True)
+        report = runner.run(now, whole=True)
         print(
             f"{report.new} new, {report.again} asked again, {report.answers} answers, {report.chats} chats read; "
             f"{report.tokens_in} tokens in, {report.tokens_out} out"

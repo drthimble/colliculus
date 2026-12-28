@@ -84,6 +84,12 @@ async def run(request: Request) -> Response:
     return RedirectResponse("/overview" if asked else "/overview?said=busy", status_code=303)
 
 
+async def run_whole(request: Request) -> Response:
+    # "Whole search now" on the page Settings; the overview shows how it goes.
+    asked = app_state(request).worker.ask(whole=True)
+    return RedirectResponse("/overview" if asked else "/overview?said=busy", status_code=303)
+
+
 async def panel(request: Request) -> Response:
     # The poll of the page while a search is under way: the page anew once it is over.
     if app_state(request).worker.busy:
@@ -166,5 +172,6 @@ routes = [
     Route("/overview/companions", companions),
     Route("/overview/spine/start", start_spine, methods=["POST"]),
     Route("/run", run, methods=["POST"]),
+    Route("/run/whole", run_whole, methods=["POST"]),
     Route("/run", panel),
 ]

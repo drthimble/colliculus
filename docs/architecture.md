@@ -86,6 +86,8 @@ Thalamus runs on the same packages. The texts use Spine's words, then Thalamus'.
 - **Follow-up**: a question that came from the answer to another one, its **parent**.
 - **Put off**: hidden until a day, by **Later** or, a repeated one, by its answer.
 - **Run** or, on the pages, **search**: one pass over what is due.
+- **Whole search**: a run that also searches the whole history for recurring questions before its weeks
+  are over.
 - **Taste**: the three texts that say what the user likes to be asked and what never again.
 - **Client**: a program that connects to `/mcp`; **agent**: the one that talks with the user.
 - **Home wiki**, **chat file**, **topic**: as in

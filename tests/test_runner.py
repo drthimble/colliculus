@@ -65,7 +65,7 @@ def test_the_first_run_reads_every_chat_the_next_search_looks_back_twelve_months
     assert (report.chats, report.tokens_in, report.errors) == (4, 200, ())
     assert runner.due(NOW) == set()
     runner.use(lambda s, u: seen.append(u) or NONE)
-    runner.run(NOW, everything=True)
+    runner.run(NOW, whole=True)
     assert [f"Chat {n}" in seen[-1] for n in (1, 2, 3, 4)] == [False, True, True, True]
 
 
@@ -104,8 +104,12 @@ def test_a_run_does_only_what_is_due_unless_all_is_wanted(runner, home):
     runner.use()
     assert runner.run(NOW).chats == 0
     chats(home, "2026-09-10", start=2)
-    runner.use(NONE, NO_NEWS)
+    runner.use(NO_NEWS)  # no search of the whole history: its weeks are not over
     assert runner.run(NOW, everything=True).chats == 1
+    chats(home, "2026-09-10", start=3)
+    runner.use(NONE, NO_NEWS)
+    assert runner.run(NOW, whole=True).chats == 1
+    assert "recurring" not in runner.due(NOW + timedelta(weeks=3))
 
 
 def test_the_order_and_what_every_way_gets(runner, home, store, tmp_path):

@@ -24,6 +24,7 @@ from colliculus.config import (
     load_config,
 )
 from colliculus.config_edit import edit_config
+from colliculus.recurring import SCANNED
 from colliculus.spine import SpineError
 from colliculus_app.web.render import render
 from colliculus_app.web.state import AppState, app_state
@@ -89,6 +90,8 @@ async def _page(
         else None,
         key_set="api_key_file" in config.llm or "api_key_env" in config.llm,
         settings={key: LEAST.get(key, 1) for key in SETTINGS},
+        whole=state.runner.store.get_meta(SCANNED),  # when the last whole search was
+        busy=state.worker.busy,
         failed=error,
         said=request.query_params.get("said"),
     )

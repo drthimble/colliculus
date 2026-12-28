@@ -277,6 +277,12 @@ recurring_every_weeks = "Nach Wiederkehrendem suchen alle (Wochen)"
 recurring_months = "und zurückschauen (Monate)"
 hint = "Von selbst nachsehen: ob es neue Chats, Antworten oder Widersprüche gibt. Gesucht wird nur, wenn etwas ansteht. 1440 heißt einmal am Tag, 0 nie: Dann sucht Colliculus nur, wenn du auf der Übersicht „Jetzt suchen“ wählst."
 
+[settings.whole]
+title = "Große Suche"
+hint = "Geht alle Chats der eingestellten Monate durch und findet, was du immer wieder fragst. Das dauert einige Minuten und braucht viele Tokens. Sie läuft sonst nur mit, wenn die eingestellten Wochen um sind."
+last = "Zuletzt am {day}."
+now = "Große Suche jetzt"
+
 [settings.contradictions]
 title = "Widersprüche"
 hint = "Die Wikis, deren Themenseiten nach offenen Widersprüchen durchgesehen werden. Jedes hat auf der Seite Fragen seine eigene Liste."

@@ -80,7 +80,7 @@ you have a question for me?"*
 | `colli app --no-browser` | the same without opening the browser |
 | `colli app --url` | prints the address of the running app; it holds the key, so keep it to yourself |
 | `colli app --quit` | stops it |
-| `colli run` | searches once, now, without the app |
+| `colli run` | searches once, now, all chats, without the app |
 | `colli run --dry` | the same on a copy: shows what it would find and changes nothing |
 | `colli corrections` | prints what became of the contradictions, as JSON for Spine |
 

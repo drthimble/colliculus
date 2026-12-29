@@ -45,6 +45,10 @@ neither. Spine can start Colliculus, and Colliculus can start Spine.
 
 ## Install
 
+> **Not released yet.** 0.1.0 is in development: it is neither on PyPI nor in a released Dr.Thimble.
+> To try it now, install it from source, from the branch `develop`, beside a Spine that is also from
+> its `develop`.
+
 - **Users:** install [Dr.Thimble](https://github.com/drthimble/drthimble); it brings Colliculus along.
   Then switch on **Start Colliculus with Spine** in Spine's settings, page **Data & instance**: it
   starts Colliculus and tells it where Spine lies.
@@ -54,7 +58,7 @@ neither. Spine can start Colliculus, and Colliculus can start Spine.
   (Python 3.14 or later):
 
   ```bash
-  git clone https://github.com/drthimble/colliculus.git
+  git clone -b develop https://github.com/drthimble/colliculus.git
   cd colliculus
   uv sync --locked
   ```

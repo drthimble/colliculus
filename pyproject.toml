@@ -53,6 +53,7 @@ Changelog = "https://github.com/drthimble/colliculus/blob/main/CHANGELOG.md"
 
 [project.scripts]
 colli = "colliculus_app.cli:main"
+colliculus = "colliculus_app.cli:main"  # the full name runs too, as thalamus does beside thal
 drthimble-colliculus = "colliculus_app.cli:main"  # the package's name, so that uvx drthimble-colliculus works
 
 [dependency-groups]

@@ -380,6 +380,7 @@ def test_include_is_entered_on_start(tmp_path, capsys):
     assert (tmp_path / "logs" / "colliculus.log").read_text().count("is taken") == 1
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows makes up a home folder for any ~name")
 def test_an_include_of_an_unknown_user_is_named(tmp_path, capsys):
     config = config_file(tmp_path)
     before = config.read_bytes()

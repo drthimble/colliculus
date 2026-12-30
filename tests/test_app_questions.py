@@ -138,7 +138,7 @@ async def test_the_search_is_on_the_overview(web, page):
 
 async def test_settled_questions_with_what_came_out_and_what_followed(web, page, post):
     state, client = web
-    assert "Nothing settled yet." in await page("/done")
+    assert "Nothing discussed yet." in await page("/done")
     id = add(state, "Which heater?", 1)
     state.runner.store.answer(id, "Only for lemons.", NOW, followups=("Frost-free?",))
     text = await page("/done")

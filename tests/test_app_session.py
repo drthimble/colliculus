@@ -68,9 +68,9 @@ async def test_language_from_cookie_and_header(web, login, post):
     state, client = web
     await login(client, state)
     r = await client.get("/done", headers={"Accept-Language": "de-DE,de;q=0.9,en;q=0.8"})
-    assert '<html lang="de">' in r.text and "Erledigt" in r.text
+    assert '<html lang="de">' in r.text and "Besprochen" in r.text
     r = await client.get("/done")
-    assert '<html lang="en">' in r.text and "Settled" in r.text
+    assert '<html lang="en">' in r.text and "Discussed" in r.text
     r = await post(client, "/language", {"lang": "de", "next": "/connect"})
     assert r.status_code == 303 and r.headers["location"] == "/connect"
     cookie = r.headers["set-cookie"]
@@ -150,7 +150,7 @@ async def test_the_sidebar_names_the_release(web, page, monkeypatch):
 async def test_each_page_has_its_head(web, page):
     for path, title in (
         ("/questions", "Questions"),
-        ("/done", "Settled"),
+        ("/done", "Discussed"),
         ("/taste", "What you like"),
         ("/connect", "Access"),
         ("/settings", "Settings"),

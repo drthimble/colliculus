@@ -1,4 +1,4 @@
-"""The page Settled: the questions the user talked about, each with what came out and the questions
+"""The page Discussed: the questions the user talked about, each with what came out and the questions
 that followed. One that repeats stands here from its answer until it comes back. The list only grows,
 so it is folded, grouped by month and shown in pages, with a filter and a search for words."""
 

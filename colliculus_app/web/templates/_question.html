@@ -11,9 +11,9 @@
 {% if question.every %}<span class="chip" data-chip="repeat">↻ {{ t("questions.repeat.chip", count=question.every) }}</span>{% endif %}
 {%- endmacro %}
 
-{# The field for that; none in the list of a wiki, where each is asked once. #}
-{% macro repeat_form(question) -%}
-{% if question.wiki == "home" %}<form method="post" action="/questions/{{ question.id }}/repeat" title="{{ t('questions.repeat.hint') }}"><fieldset>{{ days_field(question.every) }}<button class="btn plain" type="submit">{{ t("questions.repeat.save") }}</button></fieldset></form>{% endif %}
+{# The field for that; none in the list of a wiki, where each is asked once. A caller adds fields. #}
+{% macro repeat_form(question, action=none) -%}
+{% if question.wiki == "home" %}<form method="post" action="{{ action or '/questions/' ~ question.id ~ '/repeat' }}" title="{{ t('questions.repeat.hint') }}"><fieldset>{% if caller %}{{ caller() }}{% endif %}{{ days_field(question.every) }}<button class="btn plain" type="submit">{{ t("questions.repeat.save") }}</button></fieldset></form>{% endif %}
 {%- endmacro %}
 
 {% macro days_field(every) -%}

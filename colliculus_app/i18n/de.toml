@@ -28,6 +28,7 @@ weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"
 long_date = "{weekday}, {day}. {month}"
 months = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
 day = "{day}. {month} {year}"
+month = "{month} {year}"
 today = "heute, {hhmm}"
 
 [locked]
@@ -198,7 +199,22 @@ title = "Erledigt"
 help = "Worüber du gesprochen hast, und was dabei herauskam."
 empty = "Noch nichts erledigt."
 followups = "Daraus entstand:"
+back = "kommt am {day} wieder"
+shows = "Welche"
+search = "Suche: Wörter in der Frage oder in dem, was herauskam"
+find = "Suchen"
+reset = "Ohne Suche"
+no_match = "Nichts gefunden."
+pages = "Seiten"
+page = "Seite {number} von {pages}"
+before = "Zurück"
+after = "Weiter"
 delete = "Löschen"
+
+[done.show]
+all = "Alle"
+closed = "Abgeschlossen"
+back = "Kommt wieder"
 
 [taste]
 title = "Was du magst"

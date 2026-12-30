@@ -132,7 +132,7 @@ async def add(request: Request) -> Response:
 
 
 async def repeat(request: Request) -> Response:
-    # "Repeat every … days", here and on the page Settled.
+    # "Repeat every … days"; the page Settled has its own (done.py), which stays there.
     done = app_state(request).runner.store.repeat(
         request.path_params["id"], await days_of(request)
     )

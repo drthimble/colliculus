@@ -25,3 +25,13 @@
 .field.days{padding-bottom:0}
 .field.days input{width:68px}
 .actions fieldset{align-items:center}
+
+/* A settled question: a row of its month's card that folds, with the marker of details.fold. Its day
+   stands below it, as the second line of any row. */
+.settled{border-top:1px solid var(--line2)}
+.settled>summary{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;min-height:0;border-radius:0}
+.settled:last-child:not([open])>summary{border-radius:0 0 11px 11px}
+.settled>summary h4{margin:0;font-size:inherit;font-weight:500;overflow-wrap:anywhere}
+.settled>summary span{grid-column:2;font-size:13px;color:var(--muted)}
+.settled>summary .chip{font-size:11px}
+.settled>.question{padding:0 16px 16px 35px}

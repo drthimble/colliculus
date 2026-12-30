@@ -28,6 +28,7 @@ weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", 
 long_date = "{weekday}, {month} {day}"
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 day = "{day} {month} {year}"
+month = "{month} {year}"
 today = "today, {hhmm}"
 
 [locked]
@@ -199,7 +200,22 @@ title = "Settled"
 help = "What you talked about, and what came out."
 empty = "Nothing settled yet."
 followups = "It led to:"
+back = "comes back on {day}"
+shows = "Which ones"
+search = "Search: words in the question or in what came out"
+find = "Search"
+reset = "Clear search"
+no_match = "Nothing found."
+pages = "Pages"
+page = "Page {number} of {pages}"
+before = "Back"
+after = "Next"
 delete = "Delete"
+
+[done.show]
+all = "All"
+closed = "Closed"
+back = "Coming back"
 
 [taste]
 title = "What you like"

@@ -75,6 +75,19 @@ def day(moment: str) -> str:
     )
 
 
+def month(moment: str) -> str:
+    """The month of an ISO date, or of its first seven characters, "November 2026" (format.month),
+    in the language of the page being rendered; a text that is none, as it is."""
+    try:
+        value = date.fromisoformat(moment[:7] + "-01")
+    except ValueError:
+        return moment
+    texts = catalog(_language.get())
+    return texts.t(
+        "format.month", month=texts.list("format.months")[value.month - 1], year=value.year
+    )
+
+
 def moment(when: str) -> str:
     """An ISO timestamp as a tile names it: "today, 14:10" (format.today), on another day the day
     alone; a text that is none, as it is."""
@@ -103,6 +116,7 @@ env = Environment(loader=PackageLoader("colliculus_app.web"), autoescape=True)
 env.globals["t"] = t
 env.filters["long_date"] = long_date
 env.filters["day"] = day
+env.filters["month"] = month
 env.filters["moment"] = moment
 env.globals["language_names"] = LANGUAGE_NAMES
 env.globals["companion"] = COMPANION

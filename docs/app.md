@@ -15,7 +15,9 @@ light or dark as your system is set.
   of your own.
   For a contradiction, **Delete** and **Never again** also have Spine take it off its wiki page.
 - **Settled**: what you talked about, what came out, and which questions followed. A number of days brings one
-  back.
+  back; until that day it stays here, with the day. The list is folded and grouped by month, 25 to a page;
+  **Closed** and **Coming back** narrow it down, and the search finds words in the questions and in what
+  came out.
 - **What you like**: your own words, what the language model noted of your reactions, and the
   questions never to ask again.
 - **Access**: the token and what each client needs to connect ([clients.md](clients.md)).

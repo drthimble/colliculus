@@ -27,6 +27,7 @@ files; with an older Spine, Colliculus finds nothing.
 - You can enter questions of your own, in the browser or through your agent.
 - The app shows and sorts the questions in the browser, in English and German: put one off, delete
   it, or have it never asked again. On **What you like** you say what you want to talk about.
+  **Settled** keeps what came out, by month, with a search.
 - Spine starts it with **Start Colliculus with Spine** and tells it where its `spine.toml` lies;
   Colliculus can open and start Spine, and links to Thalamus while Spine starts that too. By hand: `colli app --include <spine.toml>` once, then
   `colli app`.

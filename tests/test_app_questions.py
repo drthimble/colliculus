@@ -19,7 +19,7 @@ def add(state, text, *numbers, about="drilling"):
 def shown(page):
     return [
         html.unescape(text)
-        for text in re.findall(r'data-question="[^"]+">\s*<h3>([^<]*)</h3>', page)
+        for text in re.findall(r'data-question="[^"]+">\s*(?:<summary>)?<h[34]>([^<]*)</h', page)
     ]
 
 
@@ -257,13 +257,121 @@ async def test_a_number_on_settled_brings_a_question_back_and_0_settles_it(web, 
     store, id = state.runner.store, add(state, "Once?", 1)
     store.answer(id, "Fine.", date.today().isoformat() + "T10:00:00+02:00")
     store.settle(store.pending()[0][1].id, "Fine.", [], NOW)
-    assert f'action="/questions/{id}/repeat"' in await page("/done")
-    await post(client, f"/questions/{id}/repeat", {"days": "30"})
-    assert shown(await page("/done")) == []
+    assert f'action="/done/{id}/repeat"' in await page("/done")
+    await post(client, f"/done/{id}/repeat", {"days": "30"})
     text = await page("/questions")
     assert "Once?" in text and "↻ every 30 days" in text  # among those put off
     await post(client, f"/questions/{id}/repeat", {"days": "0"})
     assert shown(await page("/done")) == ["Once?"]
+
+
+async def test_settled_shows_a_repeated_question_until_it_comes_back(web, page):
+    state, _ = web
+    store, id = state.runner.store, add(state, "Often?", 1)
+    store.repeat(id, 30)
+    assert shown(await page("/done")) == []  # nobody talked about it yet
+    store.answer(id, "The old one is fine.", NOW)
+    for _ in range(2):  # before the run thought about the answer, and after it
+        store.later(id, "2999-01-31")
+        text = await page("/done", "de")
+        assert shown(text) == ["Often?"] and "The old one is fine." in text
+        assert "↻ alle 30 Tage" in text and "kommt am 31. Januar 2999 wieder" in text
+        assert f'action="/done/{id}/delete"' not in text
+        for _, answer in store.pending():
+            store.settle(answer.id, "Fine.", [], NOW)
+    store.later(id, "2026-01-01")  # it is back: open again
+    assert shown(await page("/done")) == [] and shown(await page("/questions")) == ["Often?"]
+
+
+def settle(state, text, date, *, answer="Fine.", every=0):
+    id = add(state, text, 1)
+    state.runner.store.repeat(id, every)
+    state.runner.store.answer(id, answer, f"{date}T10:00:00+02:00")
+    return id
+
+
+async def test_settled_is_folded_by_month_and_in_pages(web, page):
+    state, _ = web
+    for n in range(1, 29):
+        settle(state, f"May {n}?", f"2026-05-{n:02}")
+    settle(state, "April?", "2026-04-30")
+    first, second = await page("/done", "de"), await page("/done?page=2", "de")
+    assert shown(first) == [f"May {n}?" for n in range(28, 3, -1)]
+    assert shown(second) == ["May 3?", "May 2?", "May 1?", "April?"]
+    assert re.findall(r"<h3>([^<]*)</h3>", second) == ["Mai 2026", "April 2026"]
+    assert "Seite 1 von 2" in first and 'href="/done?page=2"' in first
+    assert "Seite 2 von 2" in second and 'href="/done"' in second and "page=3" not in second
+    assert "<details" in first and " open>" not in first
+    for odd in ("0", "-1", "x", "²", "9" * 5000):
+        assert shown(await page(f"/done?page={odd}"))
+    assert shown(await page("/done?page=99")) == shown(second)
+
+
+async def test_settled_filters_what_is_closed_and_what_comes_back(web, page):
+    state, _ = web
+    settle(state, "Once?", "2026-05-01")
+    settle(state, "Far?", "2999-01-01", every=90)
+    settle(state, "Soon?", "2999-01-02", every=30)
+    assert shown(await page("/done?show=closed")) == ["Once?"]
+    text = await page("/done?show=back")
+    assert shown(text) == ["Soon?", "Far?"]  # the next one first, under the month it comes back
+    assert re.findall(r"<h3>([^<]*)</h3>", text) == ["February 2999", "April 2999"]
+    assert len(shown(await page("/done?show=x"))) == 3
+
+
+async def test_deleting_keeps_the_view_and_goes_to_the_question_beside(web, page, post):
+    state, client = web
+    ids = [settle(state, f"May {n}?", f"2026-05-{n:02}") for n in range(28, 0, -1)]
+    path = "/done?show=closed&q=may&page=2"
+    for id, beside in ((ids[25], ids[26]), (ids[27], ids[26]), (ids[26], "")):
+        form = re.search(
+            rf'action="(/done/{id}/delete[^"]*)"><input type="hidden" name="beside" value="([^"]*)"',
+            await page(path),
+        )
+        assert form[2] == beside
+        response = await post(client, html.unescape(form[1]), {"beside": form[2]})
+        assert response.headers["location"] == path + (f"#{beside}" if beside else "")
+    text = await page(path)  # page 2 is empty now: the last one there is
+    assert len(shown(text)) == 25 and f'id="{ids[0]}"' in text
+    response = await post(client, f"/done/{ids[0]}/delete?show=//evil.test", {"beside": "a\r\nb"})
+    assert response.headers["location"] == "/done#a%0D%0Ab"
+
+
+async def test_saving_the_days_keeps_the_view_unless_the_question_is_open_again(web, page, post):
+    state, client = web
+    today = date.today().isoformat()
+    id, other = settle(state, "One?", today), settle(state, "Two?", today)
+    old = settle(state, "Old?", "2026-01-01")
+    view = "?show=closed&q=one"
+    assert f'action="/done/{id}/repeat{html.escape(view)}"' in await page("/done" + view)
+
+    async def save(id, days, view=""):
+        data = {"days": days, "beside": other}
+        return (await post(client, f"/done/{id}/repeat{view}", data)).headers["location"]
+
+    assert await save(id, "30", "?q=one") == f"/done?q=one#{id}"
+    assert await save(id, "60", view) == f"/done{view}#{other}"  # it left this view
+    assert await save(id, "0", "?show=back") == f"/done?show=back#{other}"
+    assert shown(await page("/done?show=closed")) == ["One?", "Two?", "Old?"]
+    assert await save(old, "30") == "/questions?said=repeat"  # due already: open again
+    assert await save("q-aaaa", "30") == "/questions?said=gone"
+    assert (await post(client, f"/done/{id}/repeat", {"days": "x"})).status_code == 400
+
+
+async def test_settled_finds_words_on_all_pages_within_the_filter(web, page):
+    state, _ = web
+    settle(state, "Which heater?", "2026-01-01", answer="Only for LEMONS, <b>frost-free</b>.")
+    settle(state, "Lemons again?", "2999-01-01", every=30)
+    for n in range(1, 29):
+        settle(state, f"May {n}?", f"2026-05-{n:02}")
+    assert shown(await page("/done?q=lemon")) == ["Lemons again?", "Which heater?"]
+    assert shown(await page("/done?q=frost++HEATER")) == ["Which heater?"]
+    assert shown(await page("/done?show=back&q=lemon")) == ["Lemons again?"]
+    text = await page("/done?show=closed&q=may")
+    assert 'href="/done?show=closed&amp;q=may&amp;page=2"' in text
+    assert 'href="/done?show=back&amp;q=may"' in text and 'name="show" value="closed"' in text
+    text = await page("/done?q=%22%3E%3Cb%3E")
+    assert "Nothing found." in text and 'name="q" value="&#34;&gt;&lt;b&gt;"' in text
 
 
 @pytest.mark.parametrize(

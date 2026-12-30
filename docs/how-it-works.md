@@ -42,7 +42,7 @@ is told which.
 A question is settled with its answer, however often you asked it. A few stay open for years, such as
 whether there is a better language model by now. For those, set **Repeat every … days** on the page
 **Questions** or **Settled**, or tell your agent: the question then comes back that many days after
-each answer, with the earlier answers. After an answer to a question you asked on three days or more,
+each answer, with the earlier answers; until then it stands under **Settled**. After an answer to a question you asked on three days or more,
 your agent asks once whether it should come back.
 
 As long as the number is above 0, the question cannot be deleted, neither by you nor by an agent, and

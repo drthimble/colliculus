@@ -36,12 +36,17 @@ colli app --include ~/spine/spine.toml       # enter this spine.toml, then start
 colli app --no-browser                       # serve, but do not open the browser
 colli app --url                              # print the start URL of the running app
 colli app --quit                             # stop it
+colli app --backup-list                      # print what an update must save
 ```
 
 Spine starts Colliculus as well, with `colli app --include <spine.toml> --no-browser`, once **Start
 Colliculus with Spine** is on in its settings. Quitting Spine does not stop Colliculus: your agents
 use it with Spine closed as well. The other way round, the overview starts Spine with
 `spine-app --config <spine.toml> --no-browser`, its output in `logs/spine.log`, and never stops it.
+
+`colli app --backup-list` is for Spine's update: it prints one JSON object with the database, the
+config file, `secrets/` and `taste/` of the instance, as far as they are there, and the build of the
+installed Colliculus. It creates nothing and does not read the config file.
 
 `colli corrections [--config PATH]` is for Spine: it prints what became of the contradictions of the
 wikis ticked in **Settings**, as JSON, whether the app runs or not

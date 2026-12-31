@@ -5,7 +5,8 @@ and serves the pages and FastMCP's /mcp there with uvicorn, opening the browser 
 its page "Quit" or `colli app --quit` (which asks it over HTTP, as the page does) quits it, or until Ctrl-C or SIGTERM.
 
 Unlike Spine there is no choice of port: the clients know it, so a taken port is a start error (bind_port). uvicorn,
-the web layer and the MCP server are imported within run_app: --quit, --url and handing over need none of them."""
+the web layer and the MCP server are imported within run_app: --quit, --url, --backup-list and handing over need
+none of them."""
 # Counterparts: Thalamus' src/thalamus/app/launcher.py, close to this one, and Spine's spine_app/launcher.py. Finding,
 # waiting for and quitting a running app is the same file in all three (running.py).
 
@@ -30,6 +31,7 @@ from colliculus.config import ConfigError, load_config
 from colliculus.config_edit import edit_config
 from colliculus.llm import Model
 from colliculus.spine import LLMConfig
+from colliculus_app.backup_list import print_backup_list
 from colliculus_app.instance import Instance, InstanceError, load_or_create_secret, open_instance
 from colliculus_app.names import LOG_NAME
 from colliculus_app.running import (
@@ -67,13 +69,21 @@ class StartError(Exception):
 
 
 def main(
-    config: str | None, include: str | None, *, browser: bool = True, quit: bool = False, url: bool = False
+    config: str | None,
+    include: str | None,
+    *,
+    browser: bool = True,
+    quit: bool = False,
+    url: bool = False,
+    backup_list: bool = False,
 ) -> int:
-    """colli app [--config PATH] [--include PATH] [--no-browser | --quit | --url]. Exit code 0 once the app has
-    quit, after handing over to a running one, after --quit or once --url has printed the start URL; 1 only for --url
+    """colli app [--config PATH] [--include PATH] [--no-browser | --quit | --url | --backup-list]. Exit code 0 once
+    the app has quit, after handing over to a running one, after --quit, or once --url has printed the start URL or
+    --backup-list its JSON object; 1 only for --url
     when no app of the instance runs; 2 when the instance cannot be opened, the own file is in error (`config error:
     …`), the port is taken, another start holds the lock and does not answer within START_TIMEOUT, or --quit does not
-    see the app end within QUIT_TIMEOUT. --quit and --url create nothing, not even the instance folder.
+    see the app end within QUIT_TIMEOUT. --quit, --url and --backup-list create nothing, not even the instance
+    folder.
 
     The lock is held from before the secret is created (on the first start; later ones read it) and the port is bound
     until the server has stopped: two starts at once make one server and one secret, the other hands over to it.
@@ -82,6 +92,8 @@ def main(
         return quit_running(config, timeout=QUIT_TIMEOUT)
     if url:
         return print_url(config)
+    if backup_list:
+        return print_backup_list(config)
     try:
         instance = open_instance(config)
         handler = configure_logging(instance)

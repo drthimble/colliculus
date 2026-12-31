@@ -25,6 +25,8 @@ files; with an older Spine, Colliculus finds nothing.
   under **Settings**; with 0 only when you choose **Search now**. The long search through all
   chats runs every four weeks, or with **Whole search now** under **Settings**.
 - You can enter questions of your own, in the browser or through your agent.
+- `colli app --backup-list` names what an update must save: the database, the config file, the
+  secrets and the texts of **What you like**.
 - The app shows and sorts the questions in the browser, in English and German: put one off, delete
   it, or have it never asked again. On **What you like** you say what you want to talk about.
   **Discussed** keeps what came out, by month, with a search.

@@ -44,6 +44,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     exclusive.add_argument(
         "--url", action="store_true", help="print the start URL of the running app (exit code 1 when none runs)"
     )
+    exclusive.add_argument(
+        "--backup-list", action="store_true", help="print, as JSON, what an update must save"
+    )
     run = commands.add_parser("run", help="look for questions once, now, and print the first ones")
     run.add_argument("--config", metavar="PATH", help="the colliculus.toml of the instance; its folder is the instance")
     run.add_argument("--dry", action="store_true", help="work on a copy and change nothing")
@@ -55,6 +58,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "app":
         from colliculus_app import launcher
 
+        if args.backup_list:  # no logging: it only prints, and creates nothing
+            return launcher.main(args.config, args.include, backup_list=True)
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
         for noisy in ("httpx2", "httpcore2", "mcp", "fastmcp"):
             logging.getLogger(noisy).setLevel(logging.WARNING)

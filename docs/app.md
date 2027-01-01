@@ -46,7 +46,8 @@ use it with Spine closed as well. The other way round, the overview starts Spine
 
 `colli app --backup-list` is for Spine's update: it prints one JSON object with the database, the
 config file, `secrets/` and `taste/` of the instance, as far as they are there, and the build of the
-installed Colliculus. It creates nothing and does not read the config file.
+installed Colliculus. It creates nothing and does not read the config file. The paths are absolute,
+with links resolved; if it cannot look at one of them, it says why and exits with 2.
 
 `colli corrections [--config PATH]` is for Spine: it prints what became of the contradictions of the
 wikis ticked in **Settings**, as JSON, whether the app runs or not

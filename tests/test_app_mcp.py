@@ -209,6 +209,21 @@ async def test_five_tools_and_no_more(mcp):
     }
 
 
+async def test_every_tool_says_whether_it_writes_or_deletes(mcp):
+    hints = {
+        tool.name: (a.read_only_hint, a.destructive_hint, a.idempotent_hint, a.open_world_hint)
+        for tool in await mcp.list_tools()
+        if (a := tool.annotations)
+    }
+    assert hints == {
+        "next_questions": (True, False, True, False),
+        "answer_question": (False, False, False, False),
+        "mark_question": (False, True, False, False),
+        "repeat_question": (False, False, True, False),
+        "add_question": (False, False, True, False),
+    }
+
+
 async def test_what_was_just_answered_is_not_offered_again(mcp):
     ids = fill(mcp, 2)
     await mcp.ask("answer_question", id=ids[0], result="Yes.")

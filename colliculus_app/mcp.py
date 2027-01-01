@@ -101,7 +101,14 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
         description="Questions worth talking about with the user, the most fitting first: a few more than `count`, so "
         "that you can pick what suits the moment; keep the others for when the user says next. `topic` narrows them, "
         "`wiki` takes them from one list only: home for the user's chats, another name for the contradictions of that "
-        f"wiki. `id` (such as q-7f3k) gets exactly one. {LOOK_FIRST} {NO_WEB_SEARCH}"
+        f"wiki. `id` (such as q-7f3k) gets exactly one. {LOOK_FIRST} {NO_WEB_SEARCH}",
+        # it only notes when a question was offered, which changes their order and nothing else
+        annotations={
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
     )
     async def next_questions(
         count: int = 1, topic: str = "", id: str = "", wiki: str = ""
@@ -111,7 +118,13 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     @mcp.tool(
         description="Say what came out of the talk about a question, once it has come to an end: in a few sentences "
         "what the user said or decided and what a search brought. `followups` are questions that came up in the talk "
-        "and stayed open, each short, understood by itself and addressed to the user."
+        "and stayed open, each short, understood by itself and addressed to the user.",
+        annotations={
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
     )
     async def answer_question(
         id: str, result: str, followups: list[str] | None = None
@@ -121,7 +134,14 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     @mcp.tool(
         description="later: not now, it comes back in some days. delete: away with it; it may come back when new chats "
         "ask it. never: away, and never ask it again. delete and never only when the user says so. "
-        f"{REACHES_THE_WIKI}"
+        f"{REACHES_THE_WIKI}",
+        # for delete and never
+        annotations={
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": False,
+        },
     )
     async def mark_question(id: str, state: Literal["later", "delete", "never"]) -> dict[str, Any]:
         return await asyncio.to_thread(mark, runner, id, state)
@@ -129,7 +149,13 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     @mcp.tool(
         description=f"Have a question come back that many days after each answer (1 to {MOST_DAYS}), an open or an "
         "answered one; only when the user wants it. It cannot be deleted then. Only the user can end that, on the page "
-        "Questions. Not for contradictions: each is asked once."
+        "Questions. Not for contradictions: each is asked once.",
+        annotations={
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
     )
     async def repeat_question(id: str, days: int) -> dict[str, Any]:
         return await asyncio.to_thread(_repeat, store, id, days)
@@ -137,7 +163,13 @@ def build_server(runner: Runner, matches: Callable[[str], bool] | None = None) -
     @mcp.tool(
         description="Keep a question the user wants to be asked later, in their own words; only when they say so. "
         "`about`: what matters to them in it, half a sentence. `days`: when it should come back that many days after "
-        f"each answer (1 to {MOST_DAYS}); 0: asked once."
+        f"each answer (1 to {MOST_DAYS}); 0: asked once.",
+        annotations={
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
     )
     async def add_question(question: str, about: str = "", days: int = 0) -> dict[str, Any]:
         return await asyncio.to_thread(_add, store, question, about, days)

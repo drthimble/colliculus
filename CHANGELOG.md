@@ -3,6 +3,12 @@
 What changed in each release of Colliculus. A release counts major.feature.bugfix on its own, apart
 from Spine's and Thalamus'; each entry says which Spine it works with.
 
+## Unreleased
+
+- Every MCP tool says whether it only reads, may delete, or can be repeated safely (the MCP hints
+  `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint`), so a client can ask you
+  before a call that deletes and need not ask before one that reads.
+
 ## 0.1.0 (2027-01-01)
 
 The first release. Works with Spine 2.3.x, which writes the section "User questions" into its chat

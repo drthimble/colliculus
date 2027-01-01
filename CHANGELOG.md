@@ -3,7 +3,7 @@
 What changed in each release of Colliculus. A release counts major.feature.bugfix on its own, apart
 from Spine's and Thalamus'; each entry says which Spine it works with.
 
-## Unreleased
+## 0.1.0 (2027-01-01)
 
 The first release. Works with Spine 2.3.x, which writes the section "User questions" into its chat
 files; with an older Spine, Colliculus finds nothing.
